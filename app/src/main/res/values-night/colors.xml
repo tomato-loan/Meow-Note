@@ -1,0 +1,10 @@
+<resources>
+    <color name="splash_bg">#101318</color>
+    <color name="widget_bg">#1A1F27</color>
+    <color name="widget_text">#E4E8EF</color>
+    <color name="widget_sub">#AAB3BF</color>
+    <color name="widget_accent">#A9C8EE</color>
+    <color name="widget_on_accent">#0F2B4A</color>
+    <color name="widget_tonal">#2B3646</color>
+    <color name="widget_line">#D3D9E2</color>
+</resources>

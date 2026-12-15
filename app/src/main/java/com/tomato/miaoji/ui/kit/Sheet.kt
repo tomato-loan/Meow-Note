@@ -1,0 +1,180 @@
+package com.tomato.miaoji.ui.kit
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.tomato.miaoji.ui.theme.Motion
+import com.tomato.miaoji.ui.theme.Radius
+import com.tomato.miaoji.ui.theme.Space
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+// 底部弹窗控制器：close() 先播放收起动画，再回调 onDismiss
+@Stable
+class SheetState internal constructor(private val scope: CoroutineScope, private val onDismiss: () -> Unit, private val view: android.view.View? = null) {
+    internal val offset = Animatable(1f)
+    internal var height by mutableFloatStateOf(0f)
+    internal var closing by mutableStateOf(false)
+    internal var dragging by mutableStateOf(false)
+
+    val progress: Float get() = 1f - offset.value
+
+    fun close(then: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            offset.animateTo(1f, Motion.fastSpatial())
+            onDismiss()
+            then()
+        }
+    }
+
+    internal fun dragBy(dy: Float) {
+        if (height <= 0f) return
+        val before = offset.value
+        val after = (before + dy / height).coerceIn(0f, 1f)
+        if (view != null && (before - 0.35f) * (after - 0.35f) < 0f) Haptics.play(view, if (after > before) Buzz.Threshold else Buzz.ThresholdBack)
+        scope.launch { offset.snapTo(after) }
+    }
+
+    internal fun settle(velocity: Float) {
+        dragging = false
+        if (velocity > 1400f || offset.value > 0.35f) close()
+        else scope.launch { offset.animateTo(0f, Motion.defaultSpatial(), initialVelocity = -velocity / height.coerceAtLeast(1f)) }
+    }
+}
+
+@Composable
+fun rememberSheetState(onDismiss: () -> Unit): SheetState {
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    return remember { SheetState(scope, onDismiss, view) }
+}
+
+// 自绘底部弹窗：独立窗口、跟随键盘、拖拽有阻尼且不越界，避免系统弹窗满屏时的抖动
+@Composable
+fun MiaoSheet(
+    state: SheetState,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!rememberHostSettled()) return
+    Dialog(
+        onDismissRequest = { state.close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnBackPress = false),
+    ) {
+        BareWindow()
+        BackHandler { state.close() }
+        LaunchedEffect(Unit) { state.offset.animateTo(0f, Motion.defaultSpatial()) }
+
+        val scheme = MaterialTheme.colorScheme
+        val nested = remember(state) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y < 0 && state.offset.value > 0f && source == NestedScrollSource.UserInput) {
+                        state.dragBy(available.y); return Offset(0f, available.y)
+                    }
+                    return Offset.Zero
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y > 0 && source == NestedScrollSource.UserInput) {
+                        state.dragging = true; state.dragBy(available.y); return Offset(0f, available.y)
+                    }
+                    return Offset.Zero
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (state.offset.value > 0f) { state.settle(available.y); return available }
+                    return Velocity.Zero
+                }
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val maxH = maxHeight
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) }
+                    .background(scheme.scrim.copy(alpha = ScrimAlpha))
+                    .clickable(interactionSource = null, indication = null) { state.close() }
+            )
+            Box(
+                Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.statusBars).padding(top = Space.x5),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Surface(
+                    color = scheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl),
+                    modifier = modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = maxH)
+                        .onSizeChanged { state.height = it.height.toFloat() }
+                        .graphicsLayer { translationY = state.offset.value * state.height.coerceAtLeast(size.height) }
+                        .nestedScroll(nested)
+                        .draggable(
+                            rememberDraggableState { state.dragging = true; state.dragBy(it) },
+                            Orientation.Vertical,
+                            onDragStopped = { v -> state.settle(v) },
+                        ),
+                ) {
+                    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+                        Box(Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(scheme.outlineVariant))
+                        }
+                        CompositionLocalProvider(LocalSegmentColor provides scheme.surfaceContainerHigh) {
+                            Column(Modifier.weight(1f, fill = false), content = content)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,3 @@
+# 喵记 Baseline Profile 规则（手写通配规则，未经宏基准生成）
+HSPLcom/tomato/miaoji/**->**(**)**
+Lcom/tomato/miaoji/**;

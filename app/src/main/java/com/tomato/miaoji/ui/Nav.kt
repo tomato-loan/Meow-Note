@@ -1,0 +1,100 @@
+package com.tomato.miaoji.ui
+
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+sealed interface Route : java.io.Serializable {
+    val depth: Int get() = 1
+
+    data object Home : Route { override val depth = 0 }
+    data class Editor(
+        val id: String,
+        val origin: String,
+        val folder: String = "",
+        val secret: Boolean = false,
+        val text: String = "",
+        val image: String = "",
+        val title: String = "",
+    ) : Route
+    data class Search(val query: String = "") : Route
+    data object Stats : Route
+    data object Folders : Route
+    data object Trash : Route
+    data object Settings : Route
+    data class Auth(val mode: AuthMode = AuthMode.Login) : Route
+    data object Profile : Route
+    data object Developer : Route
+    data object History : Route
+    data class Logs(val crash: Boolean) : Route
+    data class Revisions(val id: String) : Route
+    data object Calendar : Route
+    data object Tags : Route
+    data object Attachments : Route
+    data object DevOptions : Route
+    data object Data : Route
+}
+
+enum class AuthMode { Login, Register, Reset }
+
+class Navigator(private val scope: CoroutineScope, restored: List<Route> = listOf(Route.Home)) {
+    val stack = mutableStateListOf<Route>().apply { addAll(restored) }
+    val forward = mutableStateOf(true)
+    val snack = SnackbarHostState()
+    // 由宿主注入的震动入口，撤销等 Snackbar 操作用
+    var buzz: (com.tomato.miaoji.ui.kit.Buzz) -> Unit = {}
+    val current: Route get() = stack.last()
+
+    fun go(r: Route) {
+        if (stack.last() == r) return
+        forward.value = true
+        stack.add(r)
+    }
+
+    fun replace(r: Route) {
+        forward.value = true
+        stack[stack.lastIndex] = r
+    }
+
+    fun back(): Boolean {
+        if (stack.size <= 1) return false
+        forward.value = false
+        stack.removeAt(stack.lastIndex)
+        return true
+    }
+
+    fun home() {
+        forward.value = false
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    fun toast(msg: String, action: String? = null, onAction: () -> Unit = {}) {
+        scope.launch {
+            snack.currentSnackbarData?.dismiss()
+            val r = snack.showSnackbar(msg, action, duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) {
+                if (action == "撤销") buzz(com.tomato.miaoji.ui.kit.Buzz.Undo)
+                onAction()
+            }
+        }
+    }
+}
+
+// 保存页面路径，不把分享来的长文或笔记正文塞进系统状态。未落盘的短模板只保留种子。
+@androidx.compose.runtime.Composable
+fun rememberNavigator(scope: CoroutineScope): Navigator = androidx.compose.runtime.saveable.rememberSaveable(
+    saver = androidx.compose.runtime.saveable.listSaver<Navigator, Route>(
+        save = { nav -> nav.stack.map { route ->
+            if (route is Route.Editor) route.copy(text = if (route.origin in listOf("tag", "daily")) route.text else "",
+                title = route.title.take(120)) else route
+        } },
+        restore = { Navigator(scope, it) },
+    ),
+) { Navigator(scope) }
+
+val LocalNav = staticCompositionLocalOf<Navigator> { error("Navigator missing") }

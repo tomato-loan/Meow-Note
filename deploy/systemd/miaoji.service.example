@@ -1,0 +1,13 @@
+# 可选：用 systemd 代替 server/start.sh 的 bash 循环来守护云端服务（线上目前用的是 start.sh）
+[Unit]
+Description=Miaoji cloud API
+After=network-online.target
+
+[Service]
+EnvironmentFile=/srv/miaoji/server/.env
+ExecStart=/usr/bin/python3 /srv/miaoji/server/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

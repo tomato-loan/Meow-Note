@@ -1,0 +1,41 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+.DS_Store
+*.apk
+*.aab
+*.ap_
+*.dex
+# 发布包只保留 release/ 下明确的这一个
+!release/喵记-v1.0.0.apk
+
+# 签名（永远不要提交）
+*.jks
+*.keystore
+ks.pass
+keystore.properties
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+!.env.example
+
+# 服务数据与日志
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+logs/
+server/asr/models/

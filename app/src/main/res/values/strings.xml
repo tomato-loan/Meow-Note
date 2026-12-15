@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">喵记</string>
+    <string name="new_note">新建笔记</string>
+    <string name="new_todo">新建待办</string>
+    <string name="search">搜索</string>
+    <string name="tile_label">喵记闪念</string>
+    <string name="widget_desc">查看最近的笔记，快速新建笔记或待办</string>
+</resources>

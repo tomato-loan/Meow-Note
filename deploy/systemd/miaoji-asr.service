@@ -1,0 +1,19 @@
+[Unit]
+Description=Miaoji speech recognition
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=asr
+EnvironmentFile=/etc/miaoji-asr.env
+ExecStart=/opt/miaoji-asr/venv/bin/python /opt/miaoji-asr/server.py
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target
