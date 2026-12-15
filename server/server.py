@@ -38,6 +38,10 @@ os.makedirs(LOG_DIR, exist_ok=True)
 _local = threading.local()
 _log_hits = {}
 _mail_lock = threading.Lock()
+_login_fails = {}
+_fail_lock = threading.Lock()
+LOGIN_WINDOW = 15 * 60
+LOGIN_MAX_FAILS = 10
 
 
 def db():
@@ -120,17 +124,43 @@ class ApiError(Exception):
         self.status, self.code, self.msg = status, code, msg
 
 
+def mask(email):
+    name, _, domain = email.partition("@")
+    return name[:3] + "***@" + domain
+
+
+def mail_log(to, subject, result):
+    # 只记录时间、打码后的收件人、主题和结果，不记录验证码与授权码
+    try:
+        with open(os.path.join(DATA, "mail.log"), "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{mask(to)}\t{subject}\t{result}\n")
+    except OSError:
+        pass
+
+
 def send_mail(to, subject, html):
     if not SMTP_USER or not SMTP_PASS:
-        raise ApiError(503, "mail_unavailable", "邮件服务未配置")
+        mail_log(to, subject, "未配置发信账号")
+        raise ApiError(503, "mail_unavailable", "邮件服务暂时不可用，请稍后再试")
     msg = MIMEText(html, "html", "utf-8")
     msg["From"] = formataddr((str(Header("喵记", "utf-8")), SMTP_USER))
     msg["To"] = to
     msg["Subject"] = Header(subject, "utf-8")
-    with _mail_lock:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=20) as s:
-            s.login(SMTP_USER, SMTP_PASS)
-            s.sendmail(SMTP_USER, [to], msg.as_string())
+    try:
+        with _mail_lock:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=20) as s:
+                s.login(SMTP_USER, SMTP_PASS)
+                s.sendmail(SMTP_USER, [to], msg.as_string())
+    except smtplib.SMTPRecipientsRefused:
+        mail_log(to, subject, "收件地址被拒收")
+        raise ApiError(400, "bad_recipient", "这个邮箱无法接收邮件，请检查是否输错")
+    except smtplib.SMTPAuthenticationError:
+        mail_log(to, subject, "发信账号登录失败")
+        raise ApiError(502, "mail_failed", "邮件发送失败，请稍后再试")
+    except (smtplib.SMTPException, OSError) as e:
+        mail_log(to, subject, f"发送失败 {type(e).__name__}")
+        raise ApiError(502, "mail_failed", "邮件发送失败，请稍后再试")
+    mail_log(to, subject, "已发送")
 
 
 def code_mail(code, purpose):
@@ -289,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_any("DELETE")
 
     def ping(self):
-        self.reply(200, {"ok": True, "time": now(), "version": 1})
+        self.reply(200, {"ok": True, "time": now(), "version": 1, "mail": bool(SMTP_USER and SMTP_PASS)})
 
     def send_code(self):
         b = self.body()
@@ -333,10 +363,25 @@ class Handler(BaseHTTPRequestHandler):
         b = self.body()
         email = norm_email(b.get("email"))
         c = db()
+        pw = b.get("password") or ""
+        cutoff = now() - LOGIN_WINDOW
+        with _fail_lock:
+            recent = [t for t in _login_fails.get(email, []) if t > cutoff]
+            _login_fails[email] = recent
+        if len(recent) >= LOGIN_MAX_FAILS:
+            raise ApiError(429, "too_many_attempts", "密码错误次数过多，请 15 分钟后再试，或找回密码")
         u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-        if not u or not check_pw(b.get("password") or "", u["pw"]):
+        if not u:
             time.sleep(0.4)
-            raise ApiError(401, "bad_login", "邮箱或密码不正确")
+            raise ApiError(404, "no_user", "这个邮箱还没有注册，请检查是否输错")
+        # 首尾多打的空格不算错：先按原样校验，不通过再去掉首尾空格校验一次
+        if not (check_pw(pw, u["pw"]) or (pw != pw.strip() and check_pw(pw.strip(), u["pw"]))):
+            with _fail_lock:
+                _login_fails.setdefault(email, []).append(now())
+            time.sleep(0.4)
+            raise ApiError(401, "wrong_password", "密码不正确")
+        with _fail_lock:
+            _login_fails.pop(email, None)
         tok = issue_token(u["id"], b.get("device") or "")
         c.commit()
         self.reply(200, {"ok": True, "token": tok, "user": user_json(u)})

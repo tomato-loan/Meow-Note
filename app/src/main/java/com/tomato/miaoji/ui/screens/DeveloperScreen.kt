@@ -55,6 +55,7 @@ import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
 
 private const val REPO = "https://github.com/tomato-loan/Meow-Note"
+private const val LICENSE = "$REPO/blob/main/LICENSE"
 private const val STUDIO = "https://yiyigf.cn/"
 
 private data class Dev(val name: String, val role: String, val avatar: Int, val qq: String, val bili: String, val badge: String? = null)
@@ -62,7 +63,7 @@ private data class Dev(val name: String, val role: String, val avatar: Int, val 
 private val androidDev = Dev("番茄酱诶", "喵记的设计与开发者", R.drawable.dev_avatar, "3758208070", "https://b23.tv/s2fNWzc")
 
 private val harmonyDevs = listOf(
-    Dev("奕奕", "HarmonyOS 版本的移植开发者，鸿蒙版本开发中", R.drawable.dev_yiyi, "1450788363", "https://bili2233.cn/r0liAAU", badge = "开发中"),
+    Dev("奕奕", "HarmonyOS 版本的移植开发者", R.drawable.dev_yiyi, "1450788363", "https://bili2233.cn/r0liAAU", badge = "开发中"),
     Dev("無限進步∞）", "提供机型测试与 UI 改进", R.drawable.dev_wuxianjinbu, "2392979412", "https://b23.tv/Lg0VCAK"),
 )
 
@@ -95,10 +96,15 @@ fun DeveloperScreen() {
             RepoCard { open(REPO) }
         }
 
-        SectionLabel("HarmonyOS 版本 · 开发中")
+        SectionLabel("HarmonyOS 版本")
         Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             harmonyDevs.forEach { d -> MemberCard(d, onQq = qq, onBili = open) }
             StudioCard { open(STUDIO) }
+        }
+
+        SectionLabel("开源许可")
+        Group {
+            ListRow("MIT 许可证", value = null, feedback = Buzz.Open, subtitle = "可自由使用、修改和分发，保留版权声明即可") { open(LICENSE) }
         }
 
         SectionLabel("参考与致谢")
@@ -126,7 +132,11 @@ private fun RepoCard(onClick: () -> Unit) {
         }
         Spacer(Modifier.size(Space.l))
         Column(Modifier.weight(1f)) {
-            Text("开源仓库", style = MaterialTheme.typography.titleMedium, color = scheme.inverseOnSurface)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("开源仓库", style = MaterialTheme.typography.titleMedium, color = scheme.inverseOnSurface)
+                Spacer(Modifier.size(Space.s))
+                Tag("MIT", tint = scheme.inverseOnSurface)
+            }
             Text("tomato-loan/Meow-Note", style = MaterialTheme.typography.bodyMedium, color = scheme.inverseOnSurface.copy(alpha = SubAlpha), maxLines = 1)
         }
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, "打开仓库", tint = scheme.inverseOnSurface)

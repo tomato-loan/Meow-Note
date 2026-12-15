@@ -15,7 +15,7 @@ captures/
 *.ap_
 *.dex
 # 发布包只保留 release/ 下明确的这一个
-!release/喵记-v1.0.0.apk
+!release/喵记-v1.0.1.apk
 
 # 签名（永远不要提交）
 *.jks

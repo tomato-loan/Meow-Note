@@ -107,8 +107,39 @@ private val emailRe = Regex("""^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$""")
 
 fun pwProblem(p: String): String? = when {
     p.length < 8 -> "密码至少 8 位"
+    p.first().isWhitespace() || p.last().isWhitespace() -> "密码首尾不能有空格"
     !p.any { it.isLetter() } || !p.any { it.isDigit() } -> "密码需同时包含字母和数字"
     else -> null
+}
+
+// 常见邮箱域名，用来发现 qq.con、gmial.com 这类手误
+private val knownDomains = listOf(
+    "qq.com", "foxmail.com", "163.com", "126.com", "yeah.net", "139.com", "sina.com", "sohu.com",
+    "gmail.com", "outlook.com", "hotmail.com", "icloud.com", "yahoo.com",
+)
+
+private fun editDistance(a: String, b: String): Int {
+    val d = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        var prev = d[0]; d[0] = i
+        for (j in 1..b.length) {
+            val cur = d[j]
+            d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+            prev = cur
+        }
+    }
+    return d[b.length]
+}
+
+// 域名与常见邮箱只差一两个字母时，给出建议的完整邮箱；否则返回 null
+fun domainSuggestion(email: String): String? {
+    val at = email.lastIndexOf('@')
+    if (at <= 0 || at == email.lastIndex) return null
+    val domain = email.substring(at + 1).lowercase()
+    if (domain in knownDomains) return null
+    val best = knownDomains.minBy { editDistance(domain, it) }
+    val limit = if (best.length >= 9) 2 else 1
+    return if (editDistance(domain, best) <= limit) email.substring(0, at + 1) + best else null
 }
 
 // 0 到 3：长度、字母数字混合、含符号或超过 12 位
@@ -137,8 +168,12 @@ fun AuthScreen(start: AuthMode) {
     var showPw by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
-    var cooldown by remember { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var cooldown by rememberSaveable { mutableIntStateOf(0) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    // 报错旁的快捷操作：register 去注册，reset 找回密码
+    var errorAction by rememberSaveable { mutableStateOf<String?>(null) }
+    // 验证码实际发往的邮箱，显示在验证码输入框下方，填错时一眼能看出来
+    var sentTo by rememberSaveable { mutableStateOf("") }
     var emailChecked by rememberSaveable { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
     val dens = LocalDensity.current
@@ -155,30 +190,39 @@ fun AuthScreen(start: AuthMode) {
     val emailOk = emailValid()
     val scheme = MaterialTheme.colorScheme
 
-    fun fail(msg: String) {
+    fun fail(msg: String, action: String? = null) {
         error = msg
+        errorAction = action
         haptic.performHapticFeedback(HapticFeedbackType.Reject)
         scope.launch { for (x in listOf(14f, -10f, 6f, -3f, 0f)) shake.animateTo(x, Motion.fastSpatial()) }
     }
 
-    fun switch(m: AuthMode) { mode = m; error = null; password = ""; code = ""; emailChecked = false }
+    fun switch(m: AuthMode) { mode = m; error = null; errorAction = null; password = ""; code = ""; emailChecked = false; sentTo = ""; cooldown = 0 }
+
+    fun apiFail(e: ApiException) = when (e.code) {
+        "no_user" -> fail("这个邮箱还没有注册，请检查是否输错", if (mode == AuthMode.Login) "register" else null)
+        "wrong_password" -> fail("密码不正确", "reset")
+        "email_taken" -> fail(e.message ?: "该邮箱已注册", "login")
+        else -> fail(e.message ?: "操作失败")
+    }
 
     fun run(block: suspend () -> Unit) {
-        error = null; busy = true
+        error = null; errorAction = null; busy = true
         scope.launch {
-            try { block() } catch (e: ApiException) { fail(e.message ?: "操作失败") } catch (_: Exception) { fail("操作失败，请稍后再试") }
+            try { block() } catch (e: ApiException) { apiFail(e) } catch (_: Exception) { fail("操作失败，请稍后再试") }
             busy = false
         }
     }
 
     fun sendCode() {
         if (!emailValid()) { fail("邮箱格式不正确，请检查后再获取验证码"); return }
-        error = null; sending = true
+        error = null; errorAction = null; sending = true
         scope.launch {
             try {
                 cooldown = app.account.sendCode(email, if (mode == AuthMode.Reset) "reset" else "register")
-                nav.toast("验证码已发送至 ${email.trim()}")
-            } catch (e: ApiException) { fail(e.message ?: "发送失败") }
+                sentTo = email.trim().lowercase()
+                nav.toast("验证码已发送")
+            } catch (e: ApiException) { apiFail(e) }
             sending = false
         }
     }
@@ -256,13 +300,34 @@ fun AuthScreen(start: AuthMode) {
                 val grow = expandVertically(fold, expandFrom = Alignment.Top) + fadeIn(Motion.defaultEffects())
                 val shrink = shrinkVertically(fold, shrinkTowards = Alignment.Top) + fadeOut(Motion.fastEffects())
                 Column {
-                    Field(email, { email = it.filterNot { c -> c.isWhitespace() || c in "\u200b\u200c\u200d\u2060\ufeff" }.take(120); error = null }, "邮箱", Icons.Rounded.AlternateEmail, KeyboardType.Email,
+                    val suggestion = if (emailOk) domainSuggestion(email.trim()) else null
+                    val emailSupport: (@Composable () -> Unit)? = when {
+                        suggestion != null -> {
+                            {
+                                Text(
+                                    "是不是 $suggestion？点按改正",
+                                    style = MaterialTheme.typography.bodyMedium, color = scheme.primary,
+                                    modifier = Modifier.clickable { email = suggestion; error = null; errorAction = null },
+                                )
+                            }
+                        }
+                        emailChecked && email.isNotEmpty() && !emailOk -> { { Text("邮箱格式不正确", style = MaterialTheme.typography.bodyMedium) } }
+                        else -> null
+                    }
+                    val codeSupport: (@Composable () -> Unit)? = when {
+                        sentTo.isEmpty() -> null
+                        sentTo == email.trim().lowercase() -> { { Text("验证码已发送至 $sentTo", style = MaterialTheme.typography.bodyMedium) } }
+                        else -> { { Text("邮箱已修改，请重新获取验证码", style = MaterialTheme.typography.bodyMedium, color = scheme.error) } }
+                    }
+                    Field(email, { email = it.filterNot { c -> c.isWhitespace() || c in "\u200b\u200c\u200d\u2060\ufeff" }.take(120); error = null; errorAction = null }, "邮箱", Icons.Rounded.AlternateEmail, KeyboardType.Email,
                         isError = emailChecked && email.isNotEmpty() && !emailOk,
+                        supporting = emailSupport,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) emailChecked = false else if (email.isNotEmpty()) emailChecked = true })
                     AnimatedVisibility(mode != AuthMode.Login, enter = grow, exit = shrink) {
                         Field(
                             code, { v -> code = v.filter { it.isDigit() }.take(6) }, "6 位验证码", Icons.Rounded.Key, KeyboardType.NumberPassword,
                             modifier = Modifier.padding(top = Space.m),
+                            supporting = codeSupport,
                             trailing = {
                                 TextButton(onClick = tapped { sendCode() }, enabled = cooldown == 0 && !sending, modifier = Modifier.padding(end = Space.xs)) {
                                     AnimatedContent(
@@ -277,7 +342,7 @@ fun AuthScreen(start: AuthMode) {
                         Field(nickname, { nickname = it.replace("\n", "").take(20) }, "昵称（选填）", Icons.Rounded.Person, KeyboardType.Text, modifier = Modifier.padding(top = Space.m))
                     }
                     OutlinedTextField(
-                        password, { password = it.take(64); error = null },
+                        password, { password = it.take(64); error = null; errorAction = null },
                         label = { Text(if (mode == AuthMode.Login) "密码" else "新密码") },
                         leadingIcon = { Icon(Icons.Rounded.Lock, null) },
                         singleLine = true, shape = RoundedCornerShape(Radius.l),
@@ -306,7 +371,16 @@ fun AuthScreen(start: AuthMode) {
                     ) {
                         Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.onErrorContainer)
                         Spacer(Modifier.width(Space.m))
-                        Text(last, style = MaterialTheme.typography.bodyLarge, color = scheme.onErrorContainer)
+                        Text(last, style = MaterialTheme.typography.bodyLarge, color = scheme.onErrorContainer, modifier = Modifier.weight(1f))
+                        val act = errorAction
+                        if (act != null) {
+                            Spacer(Modifier.width(Space.s))
+                            TextButton(onClick = tapped {
+                                when (act) { "register" -> switch(AuthMode.Register); "reset" -> switch(AuthMode.Reset); else -> switch(AuthMode.Login) }
+                            }) {
+                                Text(when (act) { "register" -> "去注册"; "reset" -> "找回密码"; else -> "去登录" }, color = scheme.onErrorContainer, style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
                     }
                 }
 
@@ -383,10 +457,11 @@ private fun Field(
     isError: Boolean = false,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    supporting: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(Radius.l),
-        leadingIcon = { Icon(icon, null) }, trailingIcon = trailing, isError = isError,
+        leadingIcon = { Icon(icon, null) }, trailingIcon = trailing, isError = isError, supportingText = supporting,
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
         modifier = modifier.fillMaxWidth(),
     )

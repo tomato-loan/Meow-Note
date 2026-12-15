@@ -195,7 +195,7 @@ fun SettingsScreen() {
                 val sbm = ctx.getSystemService(android.app.StatusBarManager::class.java)
                 runCatching {
                     sbm.requestAddTileService(android.content.ComponentName(ctx, com.tomato.miaoji.data.QuickTile::class.java), "喵记闪念",
-                        android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_stat_paw), ctx.mainExecutor) { code ->
+                        android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_tile_quick_note), ctx.mainExecutor) { code ->
                         nav.toast(when (code) { android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "已添加到快速设置"; android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "快速设置中已有此磁贴"; else -> "未添加" })
                     }
                 }.onFailure { nav.toast("无法自动添加，请在快速设置的编辑页手动添加") }

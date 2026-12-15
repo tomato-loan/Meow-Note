@@ -6,14 +6,15 @@
 
 安卓上的 Markdown 笔记、待办与日记。
 
-[![版本](https://img.shields.io/badge/版本-1.0.0-3b6ea8)](release/)
+[![版本](https://img.shields.io/badge/版本-1.0.1-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
+[![许可证](https://img.shields.io/badge/许可证-MIT-2ea44f)](LICENSE)
 [![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?logo=android&logoColor=white)](#下载)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7f52ff?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285f4?logo=jetpackcompose&logoColor=white)](gradle/libs.versions.toml)
 [![鸿蒙版](https://img.shields.io/badge/HarmonyOS-开发中-c0392b)](#致谢)
 [![官网](https://img.shields.io/badge/官网-note.tomato.loan-555)](https://note.tomato.loan)
 
-[官网](https://note.tomato.loan) · [下载 APK](release/喵记-v1.0.0.apk) · [报告问题](https://github.com/tomato-loan/Meow-Note/issues)
+[官网](https://note.tomato.loan) · [下载 APK](https://github.com/tomato-loan/Meow-Note/releases/latest) · [更新日志](CHANGELOG.md) · [报告问题](https://github.com/tomato-loan/Meow-Note/issues)
 
 </div>
 
@@ -58,15 +59,20 @@
 
 | 方式 | 说明 |
 | --- | --- |
-| 仓库内安装包 | [`release/喵记-v1.0.0.apk`](release/喵记-v1.0.0.apk)（3.3 MB） |
+| GitHub Release | [v1.0.1](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.0.1)，附 APK 与 SHA-256 校验文件 |
+| 仓库内安装包 | [`release/喵记-v1.0.1.apk`](release/喵记-v1.0.1.apk)（3.3 MB） |
 | 官网 | <https://note.tomato.loan>（之后的版本可在应用内直接更新） |
 
 - 系统要求：Android 7.0（API 24）及以上的手机和平板。
-- 包名 `com.tomato.miaoji`，versionName 1.0.0，versionCode 1。
-- SHA-256：`b07889874d6ce0b92fc4e357b6636fc5d963f51fe2e629b2df75875116b4bb72`
+- 包名 `com.tomato.miaoji`，versionName 1.0.1，versionCode 1000。
+- SHA-256：`24781b0106e59376095a246b951593e9ca1287a9188d5fc53da566f7ecad6fb7`
 - 签名证书 SHA-256：`81:00:DE:B0:04:86:5F:66:36:E7:0E:BC:07:4F:A9:D1:22:92:27:73:C6:0F:06:87:8F:7B:83:08:5E:E4:B0:C8`
 
-> **装过测试版？** 正式版更换了签名，且版本号从 1 重新开始，无法覆盖安装测试版。请先在旧版导出备份或确认已登录同步，卸载测试版后再安装正式版，然后登录或从备份恢复。
+> **装过测试版？** 1.0.1 起安装包带有签名轮换记录，Android 9 及以上的手机可以直接覆盖安装测试版，数据保留。Android 7 和 8 请先在旧版导出备份或确认已登录同步，卸载测试版后再安装。
+>
+> versionCode 从 1000 起，比所有测试版都大，所以系统允许覆盖安装。
+
+更新内容见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 从源码构建
 
@@ -221,6 +227,10 @@ buildConfigField("String", "API_BASE", "\"https://你的域名/api\"")   // 云�
 ├── release/             正式版安装包
 └── docs/screenshots/    截图
 ```
+
+## 开源许可
+
+喵记以 [MIT 许可证](LICENSE) 开源：可以自由使用、复制、修改、合并、发布、分发、再授权和销售，只需在副本中保留版权声明和许可声明。软件按“原样”提供，不附带任何担保。
 
 ## 参与贡献
 

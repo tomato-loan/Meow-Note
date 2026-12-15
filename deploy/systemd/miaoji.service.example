@@ -1,4 +1,4 @@
-# 可选：用 systemd 代替 server/start.sh 的 bash 循环来守护云端服务（线上目前用的是 start.sh）
+# 线上（note.tomato.loan）已改用 systemd 守护：授权码放在仅 root 可读（600）的 EnvironmentFile 里，开机自启；也可继续用 server/start.sh（两者二选一）
 [Unit]
 Description=Miaoji cloud API
 After=network-online.target
