@@ -6,12 +6,11 @@
 
 安卓上的 Markdown 笔记、待办与日记。
 
-[![版本](https://img.shields.io/badge/版本-1.0.1-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
+[![版本](https://img.shields.io/badge/版本-1.0.2-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2ea44f)](LICENSE)
 [![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?logo=android&logoColor=white)](#下载)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7f52ff?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285f4?logo=jetpackcompose&logoColor=white)](gradle/libs.versions.toml)
-[![鸿蒙版](https://img.shields.io/badge/HarmonyOS-开发中-c0392b)](#致谢)
 [![官网](https://img.shields.io/badge/官网-note.tomato.loan-555)](https://note.tomato.loan)
 
 [官网](https://note.tomato.loan) · [下载 APK](https://github.com/tomato-loan/Meow-Note/releases/latest) · [更新日志](CHANGELOG.md) · [报告问题](https://github.com/tomato-loan/Meow-Note/issues)
@@ -59,12 +58,12 @@
 
 | 方式 | 说明 |
 | --- | --- |
-| GitHub Release | [v1.0.1](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.0.1)，附 APK 与 SHA-256 校验文件 |
-| 仓库内安装包 | [`release/喵记-v1.0.1.apk`](release/喵记-v1.0.1.apk)（3.3 MB） |
+| GitHub Release | [v1.0.2](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.0.2)，附 APK 与 SHA-256 校验文件 |
+| 仓库内安装包 | [`release/喵记-v1.0.2.apk`](release/喵记-v1.0.2.apk)（3.3 MB） |
 | 官网 | <https://note.tomato.loan>（之后的版本可在应用内直接更新） |
 
 - 系统要求：Android 7.0（API 24）及以上的手机和平板。
-- 包名 `com.tomato.miaoji`，versionName 1.0.1，versionCode 1000。
+- 包名 `com.tomato.miaoji`，versionName 1.0.2，versionCode 1001。
 - SHA-256：`24781b0106e59376095a246b951593e9ca1287a9188d5fc53da566f7ecad6fb7`
 - 签名证书 SHA-256：`81:00:DE:B0:04:86:5F:66:36:E7:0E:BC:07:4F:A9:D1:22:92:27:73:C6:0F:06:87:8F:7B:83:08:5E:E4:B0:C8`
 
@@ -241,7 +240,6 @@ buildConfigField("String", "API_BASE", "\"https://你的域名/api\"")   // 云�
 ## 致谢
 
 - 开发者：**番茄酱诶**，负责设计、开发与维护。
-- HarmonyOS 版本开发者：**奕奕**。鸿蒙版本开发中。
 - 本项目在 Claude Opus 5.5 的辅助下编写。
 - 依赖的开源项目：[Jetpack Compose](https://developer.android.com/compose)、[Material 3](https://m3.material.io)、[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)；单元测试使用 JUnit 与 org.json。
 - 截图中的背景图版权归 ©NEXON Games & Yostar 所有，仅用于展示自定义背景功能。

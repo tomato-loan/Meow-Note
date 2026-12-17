@@ -5,6 +5,9 @@ import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.rounded.School
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.kit.Buzz
@@ -118,7 +121,7 @@ fun SettingsScreen() {
             sync.error != null -> "同步失败"
             sync.lastSync > 0 -> "${Fmt.relative(sync.lastSync)}同步"
             else -> null
-        }, error = user != null && sync.error != null) { nav.go(if (user != null) Route.Profile else Route.Auth()) }
+        }, error = user != null && sync.error != null, running = user != null && sync.running) { nav.go(if (user != null) Route.Profile else Route.Auth()) }
 
         SectionLabel("外观")
         Group {
@@ -268,36 +271,49 @@ fun SettingsScreen() {
 }
 
 
-// 账号卡：曲奇头像、昵称与同步状态点，底色取低层容器，右上角一枚淡色曲奇作标识
+// 账号卡：圆形头像右下角挂同步状态徽标（正常为主色云朵，同步中为同步箭头，失败为错误色），昵称一行、状态一行，整卡可点
 @Composable
-private fun ProfileCard(name: String?, email: String?, avatar: android.graphics.Bitmap?, syncText: String?, error: Boolean, onClick: () -> Unit) {
+private fun ProfileCard(name: String?, email: String?, avatar: android.graphics.Bitmap?, syncText: String?, error: Boolean, running: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Box(
-        Modifier.padding(horizontal = Space.l).fillMaxWidth().pressScale(source, 0.97f).clip(RoundedCornerShape(Radius.xxl))
-            .background(scheme.surfaceContainerHigh)
-            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = tapped(action = onClick)),
+    val cardColor = scheme.surfaceContainerHigh
+    Row(
+        Modifier.padding(horizontal = Space.page).fillMaxWidth().pressScale(source, 0.97f).clip(RoundedCornerShape(Radius.xl))
+            .background(cardColor)
+            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = tapped(action = onClick))
+            .heightIn(min = Dim.row + Space.x3)
+            .padding(start = Space.l, end = Space.m, top = Space.l, bottom = Space.l),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(Space.xl), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(avatar, name ?: "喵", Dim.avatarM)
-            Spacer(Modifier.size(Space.l))
-            Column(Modifier.weight(1f)) {
-                Text(name ?: "登录喵记", style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val sub = syncText ?: email ?: if (name == null) "同步笔记到云端" else null
-                if (sub != null) Row(Modifier.padding(top = Space.xxs), verticalAlignment = Alignment.CenterVertically) {
-                    if (syncText != null) {
-                        Box(Modifier.size(Space.s).clip(CircleShape).background(if (error) scheme.error else scheme.primary))
-                        Spacer(Modifier.size(Space.s))
-                    }
-                    Text(sub, style = MaterialTheme.typography.bodyLarge, color = if (error) scheme.error else scheme.onSurfaceVariant, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Box {
+            Avatar(avatar, name ?: "喵", ProfileAvatar)
+            if (syncText != null) {
+                val badge by androidx.compose.animation.animateColorAsState(if (error) scheme.error else scheme.primary, com.tomato.miaoji.ui.theme.Motion.defaultEffects(), label = "syncBadge")
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = Space.xs, y = Space.xs).size(SyncBadge)
+                        .border(Space.xxs, cardColor, CircleShape).padding(Space.xxs).clip(CircleShape).background(badge),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val icon = when { error -> Icons.Rounded.CloudOff; running -> Icons.Rounded.Sync; else -> Icons.Rounded.CloudDone }
+                    Icon(icon, null, tint = if (error) scheme.onError else scheme.onPrimary, modifier = Modifier.size(Dim.iconXs))
                 }
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
         }
+        Spacer(Modifier.size(Space.l))
+        Column(Modifier.weight(1f)) {
+            Text(name ?: "登录喵记", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val sub = syncText ?: email ?: if (name == null) "登录后笔记会同步到云端" else null
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = if (error) scheme.error else scheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = Space.xxs))
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
     }
 }
+
+// 账号卡令牌：头像 56dp，同步徽标 22dp（含 2dp 描边与卡片底色隔开）
+private val ProfileAvatar = Dim.dial
+private val SyncBadge = 24.dp
 
 // 设置页顶部的两枚快捷入口：色调图标加标题，按压轻缩
 @Composable

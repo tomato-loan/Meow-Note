@@ -56,6 +56,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.core.animate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -266,9 +268,12 @@ fun HomeScreen() {
             onRefresh = { if (user != null) app.sync.now() else nav.go(Route.Auth()) },
             modifier = Modifier.fillMaxSize().nestedScroll(hideDock),
             indicator = {
+                // Standalone 样式：去掉圆形底座与投影，只留会变形的加载形状
                 PullToRefreshDefaults.LoadingIndicator(
                     state = pull, isRefreshing = sync.running,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = headerDp),
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    elevation = 0.dp,
                 )
             },
         ) {
@@ -428,7 +433,7 @@ fun HomeScreen() {
         // 速拨菜单打开时的遮罩
         val scrim by animateFloatAsState(if (dial) 1f else 0f, Motion.defaultEffects(), label = "scrim")
         if (scrim > 0.01f) Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(MaterialTheme.colorScheme.scrim.copy(alpha = DialScrim))
+            Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(MaterialTheme.colorScheme.scrim.copy(alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) DialScrimDark else DialScrim))
                 .clickable(interactionSource = null, indication = null) { dial = false }
         )
 
@@ -479,15 +484,15 @@ fun HomeScreen() {
             }
         }
 
-        // 速拨：四个动作沿圆弧包住主按钮展开
-        RadialDial(
+        // 速拨：四个动作在主按钮上方竖排展开，最常用的今日日记离手指最近
+        VerticalDial(
             open = dial,
             center = fabCenter - rootOrigin,
             items = listOf(
-                DialItem(Icons.Rounded.Today, "今日日记") { openDaily(nav) },
-                DialItem(Icons.Rounded.Mic, "语音速记") { newNote(origin = "voice") },
-                DialItem(Icons.Rounded.Dashboard, "从模板新建") { newNote(origin = "template") },
                 DialItem(Icons.Rounded.Checklist, "清单笔记") { newNote(text = "- [ ] ") },
+                DialItem(Icons.Rounded.Dashboard, "从模板新建") { newNote(origin = "template") },
+                DialItem(Icons.Rounded.Mic, "语音速记") { newNote(origin = "voice") },
+                DialItem(Icons.Rounded.Today, "今日日记") { openDaily(nav) },
             ),
             onPick = { d -> buzz(Buzz.Fab); dial = false; d.onClick() },
         )
@@ -981,77 +986,76 @@ private fun BarAction(icon: ImageVector, label: String, modifier: Modifier, enab
 
 private class DialItem(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
-// 圆弧速拨：动作沿主按钮左上方的四分之一圆排开，底下一圈色带随展开扫出；每项错峰从主按钮中心弹出
+// 竖排速拨：动作在主按钮正上方右对齐排成一列，离手指最近的是今日日记；展开时自下而上错峰弹出，收起时一起淡出
 @Composable
-private fun RadialDial(open: Boolean, center: Offset, items: List<DialItem>, onPick: (DialItem) -> Unit) {
+private fun VerticalDial(open: Boolean, center: Offset, items: List<DialItem>, onPick: (DialItem) -> Unit) {
     if (!center.isSpecified) return
-    val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val band = remember { Animatable(0f) }
-    LaunchedEffect(open) { band.animateTo(if (open) 1f else 0f, if (open) Motion.defaultSpatial() else Motion.fastEffects()) }
-    if (band.value <= 0.001f && !open) return
-    val radius = with(density) { DialRadius.toPx() }
-    val ring = with(density) { DialRing.toPx() }
-    val track = scheme.surfaceContainerHigh
+    val life = remember { Animatable(0f) }
+    LaunchedEffect(open) { life.animateTo(if (open) 1f else 0f, Motion.fastEffects()) }
+    if (life.value <= 0.001f && !open) return
+    val right = center.x + with(density) { (Dim.dial / 2).toPx() }
+    val bottom = center.y - with(density) { (Dim.dial / 2 + Space.l).toPx() }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().drawBehind {
-            val r = radius * (0.6f + 0.4f * band.value)
-            drawArc(
-                track.copy(alpha = band.value.coerceIn(0f, 1f)), startAngle = 180f - DialPad, sweepAngle = (90f + DialPad * 2) * band.value.coerceIn(0f, 1f), useCenter = false,
-                topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = ring, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        })
-        items.forEachIndexed { i, d ->
-            val angle = Math.toRadians(90.0 + 90.0 * i / (items.size - 1).coerceAtLeast(1))
-            DialEntry(d, open, i, Offset((kotlin.math.cos(angle) * radius).toFloat(), (-kotlin.math.sin(angle) * radius).toFloat()), center) { onPick(d) }
+        Column(
+            Modifier.layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+                layout(c.maxWidth, c.maxHeight) {
+                    p.place((right - p.width).roundToInt().coerceAtLeast(0), (bottom - p.height).roundToInt().coerceAtLeast(0))
+                }
+            },
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            items.forEachIndexed { i, d -> DialEntry(d, open, items.size - 1 - i) { onPick(d) } }
         }
     }
 }
 
-private val DialRadius = 132.dp
-private val DialRing = 76.dp
 private const val DialScrim = 0.42f
-private const val DialPad = 14f
+// 深色模式下遮罩加深，避免背后卡片文字从速拨项之间透出来
+private const val DialScrimDark = 0.6f
 
+// 速拨项：图标加文字的胶囊按钮，整颗可点；位移和缩放走 spatial 弹簧，透明度走 effects 不回弹
 @Composable
-private fun DialEntry(d: DialItem, open: Boolean, order: Int, target: Offset, center: Offset, onClick: () -> Unit) {
+private fun DialEntry(d: DialItem, open: Boolean, order: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val p = remember { Animatable(0f) }
+    val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
+    val move = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
     LaunchedEffect(open) {
-        if (open) { kotlinx.coroutines.delay(order * DialStagger); p.animateTo(1f, Motion.fastSpatial()) } else p.animateTo(0f, Motion.fastEffects())
+        val target = if (open) 1f else 0f
+        if (reduce) { move.snapTo(target); fade.snapTo(target); return@LaunchedEffect }
+        if (open) kotlinx.coroutines.delay(order * DialStagger)
+        kotlinx.coroutines.coroutineScope {
+            launch { move.animateTo(target, if (open) Motion.fastSpatial() else Motion.fastEffects()) }
+            launch { fade.animateTo(target, Motion.fastEffects()) }
+        }
     }
     val source = remember { MutableInteractionSource() }
-    val density = LocalDensity.current
-    val gap = with(density) { (Dim.dial / 2 + DialLabelGap).toPx() }
-    val len = kotlin.math.hypot(target.x, target.y).coerceAtLeast(1f)
-    // 标签沿半径方向放在按钮外侧，四个标签互不遮挡
-    val outward = Offset(target.x / len * gap, target.y / len * gap)
-    Box(
-        Modifier.size(Dim.dial).graphicsLayer {
-            val v = p.value
-            translationX = center.x + target.x * v - size.width / 2f
-            translationY = center.y + target.y * v - size.height / 2f
-            alpha = v.coerceIn(0f, 1f); scaleX = 0.4f + 0.6f * v; scaleY = scaleX
-        }.pressScale(source, 0.88f).clip(CircleShape).background(scheme.secondaryContainer)
-            .clickable(interactionSource = source, indication = ripple(), enabled = open, onClick = tapped(action = onClick)),
-        contentAlignment = Alignment.Center,
-    ) { Icon(d.icon, d.label, tint = scheme.onSecondaryContainer) }
-    Text(
-        d.label, style = MaterialTheme.typography.labelLarge, color = scheme.inverseOnSurface, maxLines = 1,
-        modifier = Modifier.graphicsLayer {
-            val v = p.value
-            translationX = center.x + (target.x + outward.x) * v - size.width / 2f - if (target.x < -1f) size.width / 2f * kotlin.math.abs(target.x / len) else 0f
-            translationY = center.y + (target.y + outward.y) * v - size.height / 2f
-            alpha = (v * 1.4f - 0.4f).coerceIn(0f, 1f)
-        }.clip(CircleShape).background(scheme.inverseSurface).padding(horizontal = Space.s, vertical = Space.xxs),
-    )
+    val rise = with(LocalDensity.current) { DialRise.toPx() }
+    Row(
+        Modifier.graphicsLayer {
+            alpha = fade.value.coerceIn(0f, 1f)
+            translationY = (1f - move.value) * rise
+            scaleX = 0.72f + 0.28f * move.value; scaleY = scaleX
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+        }.pressScale(source, 0.94f).clip(CircleShape).background(scheme.primaryContainer)
+            .clickable(interactionSource = source, indication = ripple(), enabled = open, role = androidx.compose.ui.semantics.Role.Button, onClick = tapped(action = onClick))
+            .heightIn(min = Dim.dial).padding(start = Space.xl, end = Space.xxl),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(d.icon, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(Dim.icon))
+        Spacer(Modifier.size(Space.m))
+        Text(d.label, style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer, maxLines = 1)
+    }
 }
 
-private val DialLabelGap = 20.dp
+// 速拨令牌：入场上浮距离与逐项错峰
+private val DialRise = 24.dp
 private const val DialStagger = 30L
 
-// 主按钮：点按新建，长按展开圆弧速拨；展开时圆角变大并旋转为关闭
+// 主按钮：点按新建，长按展开竖排速拨；展开时圆角变大并旋转为关闭
 @Composable
 private fun Fab(open: Boolean, isTodo: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme

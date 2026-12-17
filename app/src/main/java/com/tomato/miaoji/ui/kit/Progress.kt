@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
@@ -60,8 +59,8 @@ fun Busy(modifier: Modifier = Modifier, size: Dp = Dim.icon, color: Color = Load
     LoadingIndicator(modifier.size(size), color = color)
 }
 
-// 整块区域等待：带容器的加载形状
+// 整块区域等待：不带底座的 Standalone 加载形状，标准 48dp
 @Composable
 fun BusyBlock(modifier: Modifier = Modifier) {
-    ContainedLoadingIndicator(modifier)
+    LoadingIndicator(modifier.size(Dim.touch))
 }

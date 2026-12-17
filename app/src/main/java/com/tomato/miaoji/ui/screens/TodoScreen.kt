@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.tomato.miaoji.ui.screens
 
 import androidx.compose.runtime.getValue
@@ -80,6 +82,12 @@ import com.tomato.miaoji.ui.kit.ProgressRing
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -112,6 +120,12 @@ import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.launch
 
 // 按截止时间分组：已逾期、今天、明天、以后、未设时间
 private fun sections(open: List<Todo>, now: Long = System.currentTimeMillis()): List<Pair<String, List<Todo>>> {
@@ -297,11 +311,13 @@ private fun SwipeTodo(t: Todo, modifier: Modifier, onToggle: () -> Unit, onDelet
     val buzz = rememberBuzz()
     var fired by remember(state) { mutableStateOf(false) }
     var crossed by remember(state) { mutableStateOf(false) }
+    var asking by remember(state) { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(state, state.currentValue) {
         if (fired) return@LaunchedEffect
         when (state.currentValue) {
             // 快速甩动时 target/current 可能在同一帧变化，拖动中的阈值震动来不及触发，删除时补一次
-            SwipeToDismissBoxValue.EndToStart -> { fired = true; if (!crossed) buzz(Buzz.Threshold); onDelete() }
+            SwipeToDismissBoxValue.EndToStart -> { fired = true; if (!crossed) buzz(Buzz.Threshold); asking = true }
             SwipeToDismissBoxValue.StartToEnd -> { fired = true; onToggle(); state.snapTo(SwipeToDismissBoxValue.Settled) }
             else -> Unit
         }
@@ -335,11 +351,62 @@ private fun SwipeTodo(t: Todo, modifier: Modifier, onToggle: () -> Unit, onDelet
             }
         },
     ) { TodoRow(t, onToggle, onEdit, onStar) }
+    // 左滑删除先确认：取消或返回时卡片弹回原位，可以再次左滑
+    if (asking) com.tomato.miaoji.ui.kit.ConfirmDialog(
+        title = "删除这条待办？",
+        text = "“${t.text.take(ConfirmPreview)}${if (t.text.length > ConfirmPreview) "…" else ""}”${if (t.steps.isNotEmpty()) "和它的 ${t.steps.size} 个子步骤" else ""}会被删除，删除后可在底部提示里撤销。",
+        confirm = "删除", danger = true,
+        onDismiss = { if (asking) { asking = false; scope.launch { state.reset(); fired = false; crossed = false } } },
+        onConfirm = { asking = false; onDelete() },
+    )
 }
+
+// 列表里的子步骤计数：点一下就地展开或收起子步骤，箭头随之翻转；触控区补足 48dp
+@Composable
+private fun StepToggle(done: Int, total: Int, open: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val all = done == total
+    val rot by animateFloatAsState(if (open) 180f else 0f, Motion.fastSpatial(), label = "stepChev")
+    val source = remember { MutableInteractionSource() }
+    val tint = if (all) scheme.primary else scheme.onSurfaceVariant
+    // 外层保证 48dp 可点高度，里面是和时间标签同款的浅底胶囊；图标按字号缩放，大字下不显得缩水
+    val icon = with(androidx.compose.ui.platform.LocalDensity.current) { MaterialTheme.typography.labelLarge.fontSize.toDp() * StepIconScale }
+    val pill by animateColorAsState(if (open) scheme.secondaryContainer else scheme.surfaceContainerHigh, Motion.fastEffects(), label = "stepPill")
+    Box(
+        Modifier.heightIn(min = Dim.touch).pressScale(source, 0.94f)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = tapped(Buzz.Segment, onClick))
+            .semantics { stateDescription = if (open) "已展开" else "已收起" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.clip(CircleShape).background(pill).padding(start = Space.s, end = Space.xs, top = Space.xxs, bottom = Space.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Checklist, null, tint = tint, modifier = Modifier.size(icon))
+            Spacer(Modifier.width(Space.xs))
+            Text("子步骤 $done/$total", style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, softWrap = false)
+            Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(icon * 1.25f).graphicsLayer { rotationZ = rot })
+        }
+    }
+}
+
+// 子步骤开关图标相对字号的倍数
+private const val StepIconScale = 1.15f
+
+// 删除确认框里引用待办原文的最大字数
+private const val ConfirmPreview = 40
 
 @Composable
 private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val app = MiaojiApp.instance
+    val buzz = rememberBuzz()
+    var stepsOpen by rememberSaveable(t.id) { mutableStateOf(false) }
+    val onStep: (Int) -> Unit = { i ->
+        val st = t.steps[i]
+        buzz(if (st.done) Buzz.Uncheck else Buzz.Check)
+        app.store.saveTodo(t.copy(steps = t.steps.toMutableList().also { it[i] = st.copy(done = !st.done) }))
+    }
     val overdue = !t.done && t.dueAt in 1 until System.currentTimeMillis()
     val source = remember { MutableInteractionSource() }
     Row(
@@ -351,10 +418,10 @@ private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: (
             .clickable(interactionSource = source, indication = androidx.compose.material3.ripple()) { onEdit() }
             .heightIn(min = TodoRowMin)
             .padding(start = Space.xs, end = Space.xs, top = Space.xs, bottom = Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
-        CheckCircle(t.done, onClick = onToggle)
-        Column(Modifier.weight(1f).padding(horizontal = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        CheckCircle(t.done, description = if (t.done) "标为未完成" else "完成", onClick = onToggle)
+        Column(Modifier.weight(1f).padding(start = Space.xs, end = Space.xs, top = Space.m, bottom = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             val color by animateColorAsState(if (t.done) scheme.outline else scheme.onSurface, Motion.defaultEffects(), label = "todoText")
             // 完成时删除线从左向右划过
             val strike by animateFloatAsState(if (t.done) 1f else 0f, Motion.defaultSpatial(), label = "strike")
@@ -376,9 +443,28 @@ private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: (
                     }
                 },
             )
-            if ((t.dueAt > 0 && !t.done) || t.steps.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            // 大字号下时间和子步骤放不下一行时整体换行，不把文字挤成竖排
+            if ((t.dueAt > 0 && !t.done) || t.steps.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.s), itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (t.dueAt > 0 && !t.done) Tag(Fmt.due(t.dueAt), Icons.Rounded.Schedule, tint = if (overdue) scheme.error else scheme.onSurfaceVariant)
-                if (t.steps.isNotEmpty()) Tag("${t.steps.count { it.done }}/${t.steps.size} 步", Icons.Rounded.Checklist, tint = if (t.steps.all { it.done }) scheme.primary else scheme.onSurfaceVariant)
+                if (t.steps.isNotEmpty()) StepToggle(t.steps.count { it.done }, t.steps.size, stepsOpen) { stepsOpen = !stepsOpen }
+            }
+            // 子步骤就地展开：在列表里直接勾选，不用进编辑页
+            androidx.compose.animation.AnimatedVisibility(
+                visible = stepsOpen && t.steps.isNotEmpty(),
+                enter = androidx.compose.animation.expandVertically(Motion.defaultSpatial()) + fadeIn(Motion.fastEffects()),
+                exit = androidx.compose.animation.shrinkVertically(Motion.fastSpatial()) + fadeOut(Motion.fastEffects()),
+            ) {
+                Column {
+                    t.steps.forEachIndexed { i, st ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = Dim.touch), verticalAlignment = Alignment.CenterVertically) {
+                            CheckCircle(st.done, description = st.text) { onStep(i) }
+                            Text(st.text, style = MaterialTheme.typography.bodyMedium, color = if (st.done) scheme.outline else scheme.onSurface,
+                                textDecoration = if (st.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
         if (!t.done) {
@@ -390,13 +476,15 @@ private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: (
 }
 
 @Composable
-fun CheckCircle(checked: Boolean, onClick: () -> Unit) {
+fun CheckCircle(checked: Boolean, description: String? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val tap = tapped(action = onClick)
     val fill by animateFloatAsState(if (checked) 1f else 0f, Motion.bouncy(), label = "check")
     val source = remember { MutableInteractionSource() }
     Box(
         Modifier.size(48.dp).pressScale(source, 0.85f).clip(CircleShape)
-            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(bounded = false), onClick = tapped(action = onClick)),
+            .toggleable(value = checked, interactionSource = source, indication = androidx.compose.material3.ripple(bounded = false), role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { tap() })
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -440,9 +528,14 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
     var important by rememberSaveable { mutableStateOf(initial?.important ?: false) }
     var pickDate by remember { mutableStateOf(false) }
     var added by remember { mutableIntStateOf(0) }
-    var steps by remember { mutableStateOf(initial?.steps ?: emptyList()) }
-    var step by remember { mutableStateOf("") }
+    var steps by rememberSaveable(stateSaver = StepsSaver) { mutableStateOf(initial?.steps ?: emptyList()) }
+    var step by rememberSaveable { mutableStateOf("") }
+    // 子步骤收在选项里：已有子步骤时默认展开，否则点“子步骤”选项再展开
+    var showSteps by rememberSaveable { mutableStateOf(initial?.steps?.isNotEmpty() == true) }
     val focus = remember { FocusRequester() }
+    val stepFocus = remember { FocusRequester() }
+    var focusStep by remember { mutableStateOf(false) }
+    LaunchedEffect(focusStep, showSteps) { if (focusStep && showSteps) { runCatching { stepFocus.requestFocus() }; focusStep = false } }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     fun askNotify() {
@@ -458,11 +551,12 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
         app.store.saveTodo(t)
         buzz(Buzz.Confirm)
         if (due > System.currentTimeMillis() && !t.done) Reminders.set(app, "todo", t.id, due) else Reminders.cancel(app, "todo", t.id)
-        if (initial == null) { text = ""; due = 0; important = false; steps = emptyList(); step = ""; added++ } else sheet.close()
+        if (initial == null) { text = ""; due = 0; important = false; steps = emptyList(); step = ""; showSteps = false; added++; runCatching { focus.requestFocus() } } else sheet.close()
     }
 
     MiaoSheet(sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.page).padding(bottom = Space.l)) {
+        // 内容区单独滚动，“添加/保存”钉在底表底部：横屏弹出键盘时按钮也始终可见
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Space.page)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (initial == null) "新建待办" else "编辑待办", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 AnimatedContent(added, transitionSpec = {
@@ -499,17 +593,26 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 SheetChip("重要", Icons.Rounded.Flag, important) { buzz(if (important) Buzz.Off else Buzz.On); important = !important }
+                SheetChip(if (steps.isEmpty()) "子步骤" else "子步骤 ${steps.size}", Icons.Rounded.Checklist, showSteps || steps.isNotEmpty()) {
+                    buzz(Buzz.Segment)
+                    if (!showSteps) { showSteps = true; focusStep = true } else if (steps.isEmpty() && step.isBlank()) showSteps = false else focusStep = true
+                }
                 SheetChip(if (due > 0) Fmt.due(due) else "提醒时间", Icons.Rounded.Schedule, due > 0) { pickDate = true }
                 if (due == 0L) quickTimes().forEach { (label, at) -> SheetChip(label, Icons.Rounded.Bolt, false) { buzz(Buzz.Segment); due = at; askNotify() } }
                 else SheetChip("清除", Icons.Rounded.Close, false) { buzz(Buzz.Off); due = 0 }
             }
-            StepList(steps, step, onStep = { step = it.take(200) }, onChange = { steps = it }) {
-                if (step.isNotBlank()) { steps = steps + Step(step.trim()); step = "" }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showSteps,
+                enter = androidx.compose.animation.expandVertically(Motion.defaultSpatial()) + fadeIn(Motion.fastEffects()),
+                exit = androidx.compose.animation.shrinkVertically(Motion.fastSpatial()) + fadeOut(Motion.fastEffects()),
+            ) {
+                StepList(steps, step, stepFocus, onStep = { step = it.take(200) }, onChange = { steps = it }) {
+                    if (step.isNotBlank()) { steps = steps + Step(step.trim()); step = "" }
+                }
             }
-            Spacer(Modifier.size(Space.l))
-            Button(onClick = tapped { save() }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(if (initial == null) "添加" else "保存", style = MaterialTheme.typography.titleMedium)
-            }
+        }
+        Button(onClick = tapped { save() }, enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.m).heightIn(min = 52.dp)) {
+            Text(if (initial == null) "添加" else "保存", style = MaterialTheme.typography.titleMedium)
         }
     }
 
@@ -536,23 +639,27 @@ fun SheetChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
+// 子步骤在旋转、进程回收后保留：存成“文字+完成状态”的扁平列表
+private val StepsSaver = androidx.compose.runtime.saveable.listSaver<List<Step>, Any>(
+    save = { list -> list.flatMap { listOf(it.text, it.done) } },
+    restore = { flat -> flat.chunked(2).map { Step(it[0] as String, it[1] as Boolean) } },
+)
+
 // 子步骤：拆分一项待办，逐步勾选
 @Composable
-private fun StepList(steps: List<Step>, draft: String, onStep: (String) -> Unit, onChange: (List<Step>) -> Unit, onAdd: () -> Unit) {
+private fun StepList(steps: List<Step>, draft: String, focus: FocusRequester, onStep: (String) -> Unit, onChange: (List<Step>) -> Unit, onAdd: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val buzz = rememberBuzz()
     Column(Modifier.fillMaxWidth().padding(top = Space.m).animateContentSize(Motion.sizeSpatial)) {
-        if (steps.isNotEmpty()) Text("子步骤 ${steps.count { it.done }}/${steps.size}", style = MaterialTheme.typography.titleSmall, color = scheme.primary,
-            modifier = Modifier.padding(start = Space.xs, bottom = Space.xs))
         steps.forEachIndexed { i, st ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                CheckCircle(st.done) { buzz(if (st.done) Buzz.Uncheck else Buzz.Check); onChange(steps.toMutableList().also { it[i] = st.copy(done = !st.done) }) }
+                CheckCircle(st.done, description = st.text) { buzz(if (st.done) Buzz.Uncheck else Buzz.Check); onChange(steps.toMutableList().also { it[i] = st.copy(done = !st.done) }) }
                 Text(st.text, style = MaterialTheme.typography.bodyLarge, color = if (st.done) scheme.outline else scheme.onSurface,
                     textDecoration = if (st.done) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
                 IconButton(onClick = tapped(Buzz.Back) { onChange(steps.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Rounded.Close, "删除步骤", tint = scheme.onSurfaceVariant) }
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.m), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.l)).background(scheme.surfaceContainerHighest).padding(start = Space.m), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Add, null, tint = scheme.primary)
             Spacer(Modifier.width(Space.m))
             androidx.compose.foundation.text.BasicTextField(
@@ -561,8 +668,8 @@ private fun StepList(steps: List<Step>, draft: String, onStep: (String) -> Unit,
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { onAdd() }),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner -> Box { if (draft.isEmpty()) Text("添加子步骤", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant); inner() } },
+                modifier = Modifier.weight(1f).focusRequester(focus).bringIntoViewOnFocus(steps.size),
+                decorationBox = { inner -> Box { if (draft.isEmpty()) Text("添加子步骤，回车继续下一步", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant); inner() } },
             )
             if (draft.isNotBlank()) TextButton(onClick = tapped(action = onAdd)) { Text("添加") }
         }
@@ -571,3 +678,16 @@ private fun StepList(steps: List<Step>, draft: String, onStep: (String) -> Unit,
 
 // 待办行最小高度：单行文字加 48dp 勾选区，上下各留 4dp
 private val TodoRowMin = 56.dp
+
+// 输入框获得焦点、键盘弹起改变可视区域、或刚回车加了一步（trigger 变化）时把自己滚进视野，横屏小高度下也能看到正在输入的内容
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.bringIntoViewOnFocus(trigger: Any?): Modifier = composed {
+    val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    LaunchedEffect(focused, ime, trigger) { if (focused) { kotlinx.coroutines.delay(BringIntoViewDelay); req.bringIntoView() } }
+    this.bringIntoViewRequester(req).onFocusChanged { focused = it.isFocused }
+}
+
+// 等键盘动画落定后再滚动，避免滚到半途的位置
+private const val BringIntoViewDelay = 120L

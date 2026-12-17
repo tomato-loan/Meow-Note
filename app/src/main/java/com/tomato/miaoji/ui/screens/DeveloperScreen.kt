@@ -56,18 +56,12 @@ import com.tomato.miaoji.ui.theme.Space
 
 private const val REPO = "https://github.com/tomato-loan/Meow-Note"
 private const val LICENSE = "$REPO/blob/main/LICENSE"
-private const val STUDIO = "https://yiyigf.cn/"
 
-private data class Dev(val name: String, val role: String, val avatar: Int, val qq: String, val bili: String, val badge: String? = null)
+private data class Dev(val name: String, val role: String, val avatar: Int, val qq: String, val bili: String)
 
 private val androidDev = Dev("番茄酱诶", "喵记的设计与开发者", R.drawable.dev_avatar, "3758208070", "https://b23.tv/s2fNWzc")
 
-private val harmonyDevs = listOf(
-    Dev("奕奕", "HarmonyOS 版本的移植开发者", R.drawable.dev_yiyi, "1450788363", "https://bili2233.cn/r0liAAU", badge = "开发中"),
-    Dev("無限進步∞）", "提供机型测试与 UI 改进", R.drawable.dev_wuxianjinbu, "2392979412", "https://b23.tv/Lg0VCAK"),
-)
-
-// 开发者页：大头像居中，品牌色联系卡片与深色仓库卡片形成层次，其余成员和致谢放在下方
+// 开发者页：大头像居中，品牌色联系卡片与深色仓库卡片形成层次，许可与致谢放在下方
 @Composable
 fun DeveloperScreen() {
     val ctx = LocalContext.current
@@ -94,12 +88,6 @@ fun DeveloperScreen() {
             }
             Spacer(Modifier.size(Space.m))
             RepoCard { open(REPO) }
-        }
-
-        SectionLabel("HarmonyOS 版本")
-        Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            harmonyDevs.forEach { d -> MemberCard(d, onQq = qq, onBili = open) }
-            StudioCard { open(STUDIO) }
         }
 
         SectionLabel("开源许可")
@@ -157,64 +145,6 @@ private fun Contact(icon: Int, title: String, sub: String, brand: Color, modifie
         Spacer(Modifier.weight(1f))
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-// 成员卡片：头像、昵称与分工，右侧两枚品牌色圆形按钮
-@Composable
-private fun MemberCard(dev: Dev, onQq: (String) -> Unit, onBili: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.xl)).background(scheme.surfaceContainerLow)
-            .heightIn(min = CardMin).padding(start = Space.l, end = Space.m, top = Space.m, bottom = Space.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CookieImage(painterResource(dev.avatar), "${dev.name}的头像", Dim.avatarS + Space.m)
-        Column(Modifier.weight(1f).padding(horizontal = Space.l)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(dev.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                dev.badge?.let {
-                    Spacer(Modifier.size(Space.s))
-                    Tag(it, tint = scheme.tertiary)
-                }
-            }
-            Text(dev.role, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        BrandDot(R.drawable.ic_qq, "QQ", Brand.qq) { onQq(dev.qq) }
-        Spacer(Modifier.size(Space.s))
-        BrandDot(R.drawable.ic_bilibili, "哔哩哔哩", Brand.bilibili) { onBili(dev.bili) }
-    }
-}
-
-@Composable
-private fun BrandDot(icon: Int, label: String, brand: Color, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    Box(
-        Modifier.size(Dim.touch).pressScale(source, PressedTile).clip(CircleShape).background(brand.copy(alpha = BrandTint))
-            .clickable(interactionSource = source, indication = ripple(), onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), label, tint = brand, modifier = Modifier.size(Dim.iconS + Space.xxs)) }
-}
-
-// 奕奕工坊：品牌字标固定放在白底小块上，深色模式下也能看清
-@Composable
-private fun StudioCard(onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().pressScale(source, PressedCard).clip(RoundedCornerShape(Radius.xl)).background(scheme.surfaceContainerLow)
-            .clickable(interactionSource = source, indication = ripple(), onClick = onClick)
-            .heightIn(min = CardMin).padding(horizontal = Space.l, vertical = Space.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(Dim.avatarS + Space.m).clip(RoundedCornerShape(Radius.m)).background(Color.White).padding(Space.xs), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.yiyigf_wordmark), "奕奕工坊标志", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth())
-        }
-        Column(Modifier.weight(1f).padding(horizontal = Space.l)) {
-            Text("奕奕工坊", style = MaterialTheme.typography.titleMedium)
-            Text("专注 HarmonyOS 原生应用开发的团队", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
-        }
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, "访问官网", tint = scheme.outline)
     }
 }
 

@@ -339,19 +339,17 @@ private fun RowTrailing(value: String?, trailing: (@Composable () -> Unit)?, sho
 private const val DisabledAlpha = 0.38f
 private val ValueMaxWidth = 180.dp
 
-// 头像：图片完整裁切进曲奇形，按下时起伏收平并轻转
+// 头像：正圆裁切，按下时轻缩回应；描一圈淡色轮廓，白底头像也不会和卡片底色糊在一起
 @Composable
 fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val depth by animateFloatAsState(if (pressed) 0.005f else AvatarShape.depth, Motion.fastSpatial(), label = "cookie")
-    val turn by animateFloatAsState(if (pressed) 0.12f else 0f, Motion.defaultSpatial(), label = "turn")
-    val shape = CookieShape(lobes = AvatarShape.lobes, depth = depth, turn = turn)
     Box(
         modifier
             .size(size)
-            .clip(shape)
+            .then(if (onClick != null) Modifier.pressScale(source, AvatarPressed) else Modifier)
+            .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
+            .border(AvatarRing, MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha), CircleShape)
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = tapped(action = onClick)) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -369,24 +367,28 @@ fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifie
     }
 }
 
-// 任意图片完整裁切进曲奇形，按下时形状收平
+// 任意图片裁成正圆头像（开发者页、登录页标志），按下时轻缩
 @Composable
 fun CookieImage(painter: androidx.compose.ui.graphics.painter.Painter, description: String?, size: Dp, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val depth by animateFloatAsState(if (pressed) 0.005f else AvatarShape.depth, Motion.fastSpatial(), label = "ci")
-    val turn by animateFloatAsState(if (pressed) 0.15f else 0f, Motion.defaultSpatial(), label = "cit")
     Image(
         painter, description, contentScale = ContentScale.Crop,
-        modifier = modifier.size(size).clip(CookieShape(AvatarShape.lobes, depth, turn))
+        modifier = modifier.size(size).pressScale(source, AvatarPressed).clip(CircleShape)
+            .border(AvatarRing, MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha), CircleShape)
             .clickable(interactionSource = source, indication = null) {},
     )
 }
 
-// 空状态：图形弹入并轻微回转，文案随后浮入；replay 传当前筛选等内容 key，换筛选时即使文案相同也重播
+// 头像令牌：按压缩放、轮廓线宽与透明度
+private const val AvatarPressed = 0.94f
+private val AvatarRing = 1.dp
+private const val AvatarRingAlpha = 0.6f
+
+// 空状态：四角曲奇图形弹入并轻微回转，文案随后浮入；replay 传当前筛选等内容 key，换筛选时即使文案相同也重播
 @Composable
 fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, replay: Any? = null, compact: Boolean = false, action: (@Composable () -> Unit)? = null) {
     val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
+    val blob = BlobShape
     val enter = remember(title, icon, replay) { Animatable(if (reduce) 1f else 0f) }
     val text = remember(title, icon, replay) { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(title, icon, replay) {
@@ -399,7 +401,7 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
     if (compact) {
         // 横屏等矮屏：图标与文字并排，避免被底部操作栏挡住
         Row(modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            Box(Modifier.size(44.dp).graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * enter.value; scaleY = scaleX }.clip(BlobShape).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * enter.value; scaleY = scaleX }.clip(blob).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
             }
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).graphicsLayer { alpha = text.value.coerceIn(0f, 1f) })
@@ -416,7 +418,7 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
             Modifier.size(104.dp).graphicsLayer {
                 val v = enter.value
                 scaleX = 0.5f + 0.5f * v; scaleY = scaleX; rotationZ = (1f - v) * -60f; alpha = v.coerceIn(0f, 1f)
-            }.clip(BlobShape).background(MaterialTheme.colorScheme.tertiaryContainer),
+            }.clip(blob).background(MaterialTheme.colorScheme.tertiaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(44.dp).graphicsLayer { rotationZ = (1f - enter.value) * 60f })

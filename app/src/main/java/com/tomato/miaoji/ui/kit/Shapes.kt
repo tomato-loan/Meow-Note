@@ -1,9 +1,12 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tomato.miaoji.ui.kit
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.toShape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
@@ -35,6 +38,7 @@ data class CookieShape(val lobes: Int = 10, val depth: Float = 0.06f, val turn: 
 // 深度乘瓣数平方即谷底曲率，取 1.4 时轮廓全程平滑
 private const val SOFTNESS = 1.4f
 
-val BlobShape = CookieShape(lobes = 7, depth = 0.05f)
-val AvatarShape = CookieShape(lobes = 8, depth = 0.04f)
+// 空状态与强调图形：M3 Expressive 的四角曲奇（4-sided cookie），全 App 只用在空状态这一处
+val BlobShape: Shape
+    @androidx.compose.runtime.Composable get() = androidx.compose.material3.MaterialShapes.Cookie4Sided.toShape()
 val BadgeShape = CookieShape(lobes = 6, depth = 0.05f)
