@@ -94,6 +94,8 @@ fi
 if [ -n "$DRY" ]; then
   step "试运行结束：构建和检查通过，没有推送和上传"
   git checkout -q -- "$UPDATE_JSON" 2>/dev/null || true
+  git checkout -q -- "$REPO_APK" 2>/dev/null || rm -f "$REPO_APK"   # 试运行不留下安装包改动
+  echo "试运行的安装包：$APK_SRC"
   exit 0
 fi
 
