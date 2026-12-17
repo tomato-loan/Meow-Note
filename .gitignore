@@ -39,3 +39,6 @@ venv/
 *.log
 logs/
 server/asr/models/
+
+# 发布说明草稿（只给 release.sh 读）
+.release-notes
