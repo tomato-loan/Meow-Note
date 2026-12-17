@@ -46,9 +46,10 @@ CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' "$GRADLE_FILE")
 TAG="v$VER"
 echo "项目 $APP_NAME，版本 $VER（versionCode $CODE），仓库 $GH_REPO"
 [ -s "$NOTES_FILE" ] || die "缺少更新说明：$NOTES_FILE（每行一条）"
-[ -n "$DRY" ] || [ -n "${GH_TOKEN:-}" ] || die "没有 GH_TOKEN 环境变量"
+GITHUB_FROM=${GITHUB_FROM:-here}     # here：本机推 GitHub；elsewhere：本机连 GitHub 太慢，交给 gh-publish.sh 在别处推
+[ -n "$DRY" ] || [ "$GITHUB_FROM" != here ] || [ -n "${GH_TOKEN:-}" ] || die "没有 GH_TOKEN 环境变量"
 
-step "1/7 密钥检查"
+step "1/6 密钥检查"
 PAT='ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'
 [ -n "${SECRET_PATTERNS:-}" ] && PAT="$PAT|$SECRET_PATTERNS"
 git add -A
@@ -60,7 +61,7 @@ fi
 git reset -q
 echo "通过"
 
-step "2/7 构建 release 包"
+step "2/6 构建 release 包"
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 chmod +x gradlew
 ./gradlew ":$MODULE:assembleRelease" --console=plain -q 2>&1 | grep -vE '^w: ' || true
@@ -74,7 +75,7 @@ SIZE=$(stat -c %s "$REPO_APK")
 echo "$SHA  $APK_NAME-$VER.apk" > "/tmp/$APK_NAME-$VER.apk.sha256"
 echo "APK $SIZE 字节，SHA-256 $SHA"
 
-step "3/7 更新 update.json"
+step "3/6 更新 update.json"
 SITE_APK_FILE="$APK_NAME-$VER.apk"
 if [ -n "$UPDATE_JSON" ]; then
   NOW=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M')
@@ -96,48 +97,25 @@ if [ -n "$DRY" ]; then
   exit 0
 fi
 
-step "4/7 提交并推送 GitHub"
+step "4/7 提交"
 git add -A
 git add -f "$REPO_APK"
 git -c user.name="${GIT_NAME:-release-bot}" -c user.email="${GIT_EMAIL:-release@localhost}" \
   commit -q -m "$APP_NAME $VER" || echo "没有新改动需要提交"
 git tag -f "$TAG" >/dev/null
-GH_AUTH=(-c credential.helper= -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$GH_TOKEN"; }; f')
-for i in 1 2 3; do
-  git "${GH_AUTH[@]}" push -q origin "HEAD:$BRANCH" && git "${GH_AUTH[@]}" push -q -f origin "$TAG" && break
-  [ "$i" = 3 ] && die "推送 GitHub 失败三次"
-  echo "推送失败，10 秒后重试（第 $i 次）"; sleep 10
-done
 COMMIT=$(git rev-parse --short HEAD)
 echo "提交 $COMMIT，标签 $TAG"
-
-step "5/7 GitHub Release"
-API="https://api.github.com/repos/$GH_REPO"
-H=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -sS --retry 3)
-BODY=$(sed 's/^/- /' "$NOTES_FILE" | jq -Rs .)
-RID=$(curl "${H[@]}" "$API/releases/tags/$TAG" | jq -r '.id // empty')
-if [ -z "$RID" ]; then
-  RID=$(curl "${H[@]}" -X POST "$API/releases" \
-    -d "{\"tag_name\":\"$TAG\",\"name\":\"$APP_NAME $VER\",\"body\":$BODY}" | jq -r .id)
-else
-  curl "${H[@]}" -X PATCH "$API/releases/$RID" -d "{\"name\":\"$APP_NAME $VER\",\"body\":$BODY}" >/dev/null
-fi
-[ -n "$RID" ] && [ "$RID" != null ] || die "创建 Release 失败"
-ASSET_APK="${RELEASE_ASSET_NAME:-$APK_NAME}-v$VER.apk"
-for f in "$ASSET_APK" "$ASSET_APK.sha256"; do
-  AID=$(curl "${H[@]}" "$API/releases/$RID/assets" | jq -r --arg n "$f" '.[]|select(.name==$n)|.id')
-  [ -n "$AID" ] && curl "${H[@]}" -X DELETE "$API/releases/assets/$AID" >/dev/null
-done
-UP="https://uploads.github.com/repos/$GH_REPO/releases/$RID/assets"
-curl "${H[@]}" -H "Content-Type: application/vnd.android.package-archive" \
-  --data-binary @"$REPO_APK" "$UP?name=$(jq -rn --arg s "$ASSET_APK" '$s|@uri')" >/dev/null
-echo "$SHA  $ASSET_APK" > "/tmp/$ASSET_APK.sha256"
-curl "${H[@]}" -H "Content-Type: text/plain" --data-binary @"/tmp/$ASSET_APK.sha256" \
-  "$UP?name=$(jq -rn --arg s "$ASSET_APK.sha256" '$s|@uri')" >/dev/null
 RELEASE_URL="https://github.com/$GH_REPO/releases/tag/$TAG"
-echo "$RELEASE_URL"
+if [ "$GITHUB_FROM" = here ]; then
+  "$(dirname "$0")/gh-publish.sh" "$REPO_DIR" "$GH_REPO" "$BRANCH" "$APP_NAME" "$REPO_APK" "${RELEASE_ASSET_NAME:-$APK_NAME}-v$VER.apk"
+else
+  git bundle create "/tmp/$(basename "$REPO_DIR")-$VER.bundle" "origin/$BRANCH..HEAD" "$TAG" 2>/dev/null \
+    || git bundle create "/tmp/$(basename "$REPO_DIR")-$VER.bundle" --all
+  echo "GitHub 部分交给别处：取回 /tmp/$(basename "$REPO_DIR")-$VER.bundle 和 $REPO_DIR/$REPO_APK、$NOTES_FILE，"
+  echo "在能快速连 GitHub 的机器上 git fetch 这个 bundle 后运行 tools/gh-publish.sh"
+fi
 
-step "6/7 官网"
+step "5/6 官网"
 if [ -n "$SITE_HOST" ]; then
   SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 "$SITE_HOST")
   "${SSH[@]}" "mkdir -p '$SITE_DIR/$SITE_APK_DIR'"
@@ -154,7 +132,7 @@ else
   echo "未配置官网，跳过"
 fi
 
-step "7/7 线上核对"
+step "6/6 线上核对"
 FAIL=0
 if [ -n "$SITE_URL" ]; then
   U="$SITE_URL/$SITE_APK_DIR/$(jq -rn --arg s "$SITE_APK_FILE" '$s|@uri')"
@@ -166,8 +144,6 @@ if [ -n "$SITE_URL" ]; then
     [ "$LC" = "$CODE" ] && echo "update.json：versionCode $LC" || { echo "update.json 还是 $LC"; FAIL=1; }
   fi
 fi
-N=$(curl "${H[@]}" "$API/releases/$RID" | jq '.assets|length')
-[ "$N" -ge 2 ] && echo "GitHub Release：$N 个附件" || { echo "GitHub Release 附件不全"; FAIL=1; }
 [ "$FAIL" = 0 ] || die "线上核对没通过，看上面哪一项"
 
 cat <<EOF
