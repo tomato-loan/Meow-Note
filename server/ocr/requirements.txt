@@ -1,0 +1,5 @@
+numpy
+pillow
+opencv-python
+rapidocr_onnxruntime==1.4.4
+rapidocr

@@ -58,8 +58,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.newId
+import com.tomato.miaoji.quick.Actions
 import com.tomato.miaoji.ui.kit.LocalAnimScope
 import com.tomato.miaoji.ui.kit.LocalSharedScope
 import com.tomato.miaoji.ui.screens.AppLockScreen
@@ -98,6 +101,13 @@ class MainActivity : ComponentActivity() {
             val settings by MiaojiApp.instance.prefs.settings.collectAsState()
             MiaojiTheme(settings) { AppRoot(incoming) }
         }
+    }
+
+    // 所有“打开别的页面等结果”（相机、相册、文件选择）都走这里：这时不算离开喵记，不显示悬浮球
+    @Deprecated("ActivityResult API 内部仍调用此方法")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        com.tomato.miaoji.quick.FloatBall.holdForResult()
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -151,9 +161,13 @@ private fun routeFor(intent: Intent, nav: Navigator, openTodo: () -> Unit, openQ
             }
         }
         com.tomato.miaoji.data.ACTION_QUICK -> openQuick()
-        "com.tomato.miaoji.NEW_NOTE" -> nav.go(Route.Editor(newId(), "share"))
-        "com.tomato.miaoji.NEW_TODO" -> { nav.home(); openTodo() }
-        "com.tomato.miaoji.SEARCH" -> nav.go(Route.Search())
+        Actions.NEW_NOTE -> nav.go(Route.Editor(newId(), "share"))
+        Actions.NEW_TODO -> { nav.home(); openTodo() }
+        Actions.SEARCH -> nav.go(Route.Search())
+        Actions.SCAN -> if (nav.current !is Route.Scan) nav.go(Route.Scan(auto = true))
+        Actions.DAILY -> com.tomato.miaoji.ui.screens.openDaily(nav)
+        Actions.VOICE -> nav.go(Route.Editor(newId(), "voice"))
+        Actions.CHECKLIST -> nav.go(Route.Editor(newId(), "share", text = "- [ ] "))
         Intent.ACTION_VIEW -> {
             val kind = intent.getStringExtra("open_kind"); val id = intent.getStringExtra("open_id")
             if (kind == "note" && id != null && app.store.note(id) != null) nav.go(Route.Editor(id, "share"))
@@ -197,9 +211,23 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
         update = runCatching { app.updater.check() }.getOrNull()
     }
 
+    // 悬浮快记默认开启，但要系统授权才能显示：只提示一次，告诉用户去哪里开
+    LaunchedEffect(locked) {
+        if (locked) return@LaunchedEffect
+        kotlinx.coroutines.delay(FloatHintDelay)
+        val p = app.prefs
+        if (p.floatHinted || !p.settings.value.floatBall || p.settings.value.tour and com.tomato.miaoji.data.Tour.HOME == 0 || com.tomato.miaoji.quick.FloatBall.canDraw(ctx)) return@LaunchedEffect
+        p.floatHinted = true
+        nav.toast("允许喵记显示在其他应用上层，离开喵记也能随手记一笔", "去开启") {
+            runCatching { ctx.startActivity(com.tomato.miaoji.quick.FloatBall.permissionIntent(ctx)) }
+        }
+    }
+
     LaunchedEffect(incoming.value) {
         val i = incoming.value ?: return@LaunchedEffect
         incoming.value = null
+        // 从悬浮球、快捷方式进来的新动作：先收起上次没关的速记弹窗，免得盖住新页面
+        if (i.action != Intent.ACTION_MAIN && i.action != Intent.ACTION_VIEW) { quickTodo = false; quick = false }
         routeFor(i, nav, openTodo = { quickTodo = true }, openQuick = { quick = true })
     }
 
@@ -224,7 +252,8 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
         androidx.compose.ui.platform.LocalHapticFeedback provides gated,
         com.tomato.miaoji.ui.kit.LocalBackdrop provides (appSettings.wallpaper != 0L),
     ) {
-        Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { testTagsAsResourceId = true }) {
         Box(Modifier.fillMaxSize()) {
             com.tomato.miaoji.ui.kit.WallpaperLayer(appSettings)
             // 宽屏（≥840dp）左侧常驻笔记列表，右侧显示其余页面；窄屏为单栏堆栈
@@ -311,6 +340,9 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
     }
 }
 
+// 启动后多久提示开启悬浮快记，避开更新弹窗和新手引导的第一眼
+private const val FloatHintDelay = 4000L
+
 @Composable
 private fun PanePlaceholder() {
     com.tomato.miaoji.ui.kit.EmptyState(
@@ -320,7 +352,7 @@ private fun PanePlaceholder() {
 }
 
 @Composable
-private fun Screen(route: Route) {
+internal fun Screen(route: Route) {
     val id = when (route) {
         is Route.Editor -> route.id
         is Route.Revisions -> route.id
@@ -360,5 +392,6 @@ private fun Screen(route: Route) {
         Route.Attachments -> com.tomato.miaoji.ui.screens.AttachmentsScreen()
         Route.DevOptions -> com.tomato.miaoji.ui.screens.DevOptionsScreen()
         Route.Data -> com.tomato.miaoji.ui.screens.DataScreen()
+        is Route.Scan -> com.tomato.miaoji.ui.screens.ScanScreen(route)
     }
 }

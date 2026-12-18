@@ -38,7 +38,7 @@ data class CookieShape(val lobes: Int = 10, val depth: Float = 0.06f, val turn: 
 // 深度乘瓣数平方即谷底曲率，取 1.4 时轮廓全程平滑
 private const val SOFTNESS = 1.4f
 
-// 空状态与强调图形：M3 Expressive 的四角曲奇（4-sided cookie），全 App 只用在空状态这一处
+// 空状态与强调图形：M3 Expressive 的四角曲奇（4-sided cookie），全 App 只用在空状态和悬浮快记的悬浮球两处
 val BlobShape: Shape
     @androidx.compose.runtime.Composable get() = androidx.compose.material3.MaterialShapes.Cookie4Sided.toShape()
 val BadgeShape = CookieShape(lobes = 6, depth = 0.05f)

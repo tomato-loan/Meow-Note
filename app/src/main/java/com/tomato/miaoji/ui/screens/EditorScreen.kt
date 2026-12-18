@@ -159,6 +159,7 @@ fun EditorScreen(route: Route.Editor) {
     var info by remember { mutableStateOf(false) }
     var sketch by remember { mutableStateOf(false) }
     var voice by remember { mutableStateOf(false) }
+    var scanText by remember { mutableStateOf(false) }
     var outline by remember { mutableStateOf(false) }
     var templates by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
@@ -338,6 +339,7 @@ fun EditorScreen(route: Route.Editor) {
             }
             "sketch" -> { keyboard?.hide(); sketch = true }
             "voice" -> { keyboard?.hide(); voice = true }
+            "scan" -> { keyboard?.hide(); scanText = true }
             "date" -> doc.insertText(SimpleDateFormat("yyyy年M月d日 EEEE", Locale.CHINA).format(Date()))
             "time" -> doc.insertText(SimpleDateFormat("HH:mm", Locale.CHINA).format(Date()))
             "template" -> { keyboard?.hide(); templates = true }
@@ -345,7 +347,7 @@ fun EditorScreen(route: Route.Editor) {
             "outline" -> { keyboard?.hide(); outline = true }
         }
         // 从面板插入文字格式后回到键盘继续写，打开对话框或外部页面的工具保持现状
-        if (panel && t.id !in setOf("image", "camera", "sketch", "voice", "template", "outline", "find", "table")) showKeyboard()
+        if (panel && t.id !in setOf("image", "camera", "scan", "sketch", "voice", "template", "outline", "find", "table")) showKeyboard()
     }
 
     fun openWiki(title: String) {
@@ -516,6 +518,12 @@ fun EditorScreen(route: Route.Editor) {
     }
 
     if (voice) VoiceSheet(onDismiss = { voice = false }) { text -> reading = false; doc.insertText(text) }
+    if (scanText) ScanSheet(onDismiss = { scanText = false }) { text, image ->
+        reading = false
+        panel = false  // 收起工具箱，让刚插入的文字露出来
+        doc.insertText(text)
+        if (image.isNotEmpty()) doc.insertImage(image)
+    }
 
     if (outline) {
         val st = rememberSheetState { outline = false }

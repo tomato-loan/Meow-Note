@@ -54,6 +54,7 @@ class MiaojiApp : Application() {
         Reminders.channel(this)
         QuickCapture.channels(this)
         if (prefs.settings.value.quickCapture) QuickCapture.show(this)
+        com.tomato.miaoji.quick.FloatBall.install(this)
         store.onChange = {
             sync.schedule()
             NoteWidget.refresh(this)

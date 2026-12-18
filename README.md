@@ -6,7 +6,7 @@
 
 安卓上的 Markdown 笔记、待办与日记。
 
-[![版本](https://img.shields.io/badge/版本-1.0.2-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
+[![版本](https://img.shields.io/badge/版本-1.1.0-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2ea44f)](LICENSE)
 [![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?logo=android&logoColor=white)](#下载)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7f52ff?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
@@ -51,20 +51,23 @@
 - **私密笔记与应用锁**：4 位数字密码，可用指纹或面容解锁。
 - **云端同步**：邮箱注册登录后自动同步，可设为仅在 Wi-Fi 下同步；不登录也能完整使用本地功能。
 - **大纲、查找替换、专注模式**，以及支持 `tag:`、`in:`、`has:` 语法的搜索。
-- **小组件与分享**：桌面小组件查看笔记与待办，其他应用的内容可直接分享到喵记。
+- **从别的应用分享进来**：在微信、浏览器里点分享、选“存到喵记”就存成笔记；链接自动带上网页标题，图片存为附件，不用离开原应用。
+- **拍照识字**：拍纸质笔记、白板或书页，云端识别并还原标题、段落和清单，校对后存成笔记，或在编辑器的工具箱和快捷栏里一键插进正文；没网或服务繁忙时自动改用手机内置的离线模型。
+- **悬浮快记**：离开喵记后屏幕边上留一颗悬浮球（可换成自己的图片）。轻点展开半弧菜单，或按住滑到想要的功能松手；新建笔记、待办、闪念、拍照识字都在弹出的悬浮面板里完成，面板里就是完整的编辑器和工具箱，写完点球收起，不用切回喵记。拖到屏幕底部的 × 可暂时收起。
+- **小组件**：桌面小组件查看笔记与待办。
 - **备份与导出**：备份可加密或存到 WebDAV，单篇笔记可导出为 Markdown 或 PDF。
 
 ## 下载
 
 | 方式 | 说明 |
 | --- | --- |
-| GitHub Release | [v1.0.2](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.0.2)，附 APK 与 SHA-256 校验文件 |
-| 仓库内安装包 | [`release/喵记-v1.0.2.apk`](release/喵记-v1.0.2.apk)（3.3 MB） |
+| GitHub Release | [v1.1.0](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.1.0)，附 APK 与 SHA-256 校验文件 |
+| 仓库内安装包 | [`release/喵记-v1.1.0.apk`](release/喵记-v1.1.0.apk)（约 23 MB） |
 | 官网 | <https://note.tomato.loan>（之后的版本可在应用内直接更新） |
 
 - 系统要求：Android 7.0（API 24）及以上的手机和平板。
-- 包名 `com.tomato.miaoji`，versionName 1.0.2，versionCode 1001。
-- SHA-256：`24781b0106e59376095a246b951593e9ca1287a9188d5fc53da566f7ecad6fb7`
+- 包名 `com.tomato.miaoji`，versionName 1.1.0，versionCode 1002。
+- SHA-256：`5783049eccb589423f9b2535861b80deebd91b1d4396c505167a038c727d6fa7`
 - 签名证书 SHA-256：`81:00:DE:B0:04:86:5F:66:36:E7:0E:BC:07:4F:A9:D1:22:92:27:73:C6:0F:06:87:8F:7B:83:08:5E:E4:B0:C8`
 
 > **装过测试版？** 1.0.1 起安装包带有签名轮换记录，Android 9 及以上的手机可以直接覆盖安装测试版，数据保留。Android 7 和 8 请先在旧版导出备份或确认已登录同步，卸载测试版后再安装。

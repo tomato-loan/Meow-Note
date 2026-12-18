@@ -13,11 +13,13 @@ android {
         applicationId = "com.tomato.miaoji"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1001
-        versionName = "1.0.2"
+        versionCode = 1002
+        versionName = "1.1.0"
         buildConfigField("String", "SITE_BASE", "\"https://note.tomato.loan\"")
         buildConfigField("String", "API_BASE", "\"https://note.tomato.loan/api\"")
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
+        // 拍照识字的离线模型带原生库：只打包手机用的两种 ARM 架构，控制安装包体积（x86_64 模拟器靠系统自带的 ARM 转译运行）
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -57,6 +59,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.mlkit.text.chinese)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

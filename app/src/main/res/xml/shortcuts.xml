@@ -6,6 +6,9 @@
     <shortcut android:shortcutId="new_todo" android:enabled="true" android:icon="@drawable/ic_shortcut_todo" android:shortcutShortLabel="@string/new_todo">
         <intent android:action="com.tomato.miaoji.NEW_TODO" android:targetPackage="com.tomato.miaoji" android:targetClass="com.tomato.miaoji.ui.MainActivity" />
     </shortcut>
+    <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/ic_shortcut_scan" android:shortcutShortLabel="@string/scan">
+        <intent android:action="com.tomato.miaoji.SCAN" android:targetPackage="com.tomato.miaoji" android:targetClass="com.tomato.miaoji.ui.MainActivity" />
+    </shortcut>
     <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_shortcut_search" android:shortcutShortLabel="@string/search">
         <intent android:action="com.tomato.miaoji.SEARCH" android:targetPackage="com.tomato.miaoji" android:targetClass="com.tomato.miaoji.ui.MainActivity" />
     </shortcut>

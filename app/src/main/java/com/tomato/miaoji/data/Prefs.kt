@@ -40,7 +40,27 @@ data class Settings(
     val hiddenCards: Set<String> = emptySet(),
     val diaryStyle: DiaryStyle = DiaryStyle.Classic,
     val pinnedTags: Set<String> = emptySet(),
+    // 悬浮快记：离开喵记时显示的悬浮球，默认开启（仍需系统授予悬浮窗权限）
+    val floatBall: Boolean = true,
+    val floatAlpha: Float = FloatDefaults.ALPHA,
+    val floatSize: Int = 1,
+    val floatDock: Boolean = true,
+    val floatActions: List<String> = FloatDefaults.ACTIONS,
+    // 自定义悬浮球：图片文件名（空为默认样式），floatImageCut 为真时裁成圆形，否则按原图轮廓显示（适合透明背景的图）
+    val floatImage: String = "",
+    val floatImageCut: Boolean = true,
+    // 拍照识字先用云端识别（更准），没网或繁忙时自动改用本机
+    val cloudOcr: Boolean = true,
 )
+
+// 悬浮快记默认值：闲置不透明度、弧形菜单上的快捷功能
+object FloatDefaults {
+    const val ALPHA = 0.86f
+    const val MIN_ALPHA = 0.3f
+    const val MIN_ACTIONS = 2
+    const val MAX_ACTIONS = 5
+    val ACTIONS = listOf("note", "todo", "scan", "quick", "daily")
+}
 
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("miaoji", Context.MODE_PRIVATE)
@@ -82,6 +102,14 @@ class Prefs(ctx: Context) {
         hiddenCards = sp.getStringSet("hiddenCards", emptySet()).orEmpty(),
         diaryStyle = DiaryStyle.entries.firstOrNull { it.name == sp.getString("diaryStyle", null) } ?: DiaryStyle.Classic,
         pinnedTags = sp.getStringSet("pinnedTags", emptySet()).orEmpty(),
+        floatBall = sp.getBoolean("floatBall", true),
+        floatAlpha = sp.getFloat("floatAlpha", FloatDefaults.ALPHA),
+        floatSize = sp.getInt("floatSize", 1),
+        floatDock = sp.getBoolean("floatDock", true),
+        floatActions = sp.getString("floatActions", null)?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.size >= FloatDefaults.MIN_ACTIONS } ?: FloatDefaults.ACTIONS,
+        floatImage = sp.getString("floatImage", "").orEmpty(),
+        floatImageCut = sp.getBoolean("floatImageCut", true),
+        cloudOcr = sp.getBoolean("cloudOcr", true),
     )
 
     fun update(f: (Settings) -> Settings) {
@@ -100,6 +128,9 @@ class Prefs(ctx: Context) {
             .putFloat("wallHue", n.wallHue).putFloat("wallSat", n.wallSat).putInt("tour", n.tour)
             .putString("cardOrder", n.cardOrder).putStringSet("hiddenCards", n.hiddenCards)
             .putString("diaryStyle", n.diaryStyle.name).putStringSet("pinnedTags", n.pinnedTags)
+            .putBoolean("floatBall", n.floatBall).putFloat("floatAlpha", n.floatAlpha).putInt("floatSize", n.floatSize)
+            .putBoolean("floatDock", n.floatDock).putString("floatActions", n.floatActions.joinToString(","))
+            .putString("floatImage", n.floatImage).putBoolean("floatImageCut", n.floatImageCut).putBoolean("cloudOcr", n.cloudOcr)
             .apply()
         _s.value = n
     }
@@ -209,6 +240,20 @@ class Prefs(ctx: Context) {
     var lastDavBackup: Long
         get() = sp.getLong("dav_last", 0)
         set(v) = sp.edit().putLong("dav_last", v).apply()
+
+    // 悬浮球位置：贴靠左右哪一边，以及纵向位置占屏幕高度的比例，旋转和换屏后仍落在同一相对位置
+    var floatRight: Boolean
+        get() = sp.getBoolean("floatRight", true)
+        set(v) = sp.edit().putBoolean("floatRight", v).apply()
+
+    var floatY: Float
+        get() = sp.getFloat("floatY", 0.62f)
+        set(v) = sp.edit().putFloat("floatY", v).apply()
+
+    // 是否已提示过开启悬浮窗权限（只提示一次）
+    var floatHinted: Boolean
+        get() = sp.getBoolean("floatHinted", false)
+        set(v) = sp.edit().putBoolean("floatHinted", v).apply()
 
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)

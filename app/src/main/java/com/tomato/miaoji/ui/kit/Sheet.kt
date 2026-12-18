@@ -50,6 +50,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.window.DialogProperties
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
@@ -99,6 +103,37 @@ fun rememberSheetState(onDismiss: () -> Unit): SheetState {
     return remember { SheetState(scope, onDismiss, view) }
 }
 
+// 为真时底部弹窗直接画在所在的容器里（悬浮写作面板用它把待办、闪念弹窗原样放进面板），弹窗里再开的弹窗照常是独立窗口
+val LocalInlineSheet = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+private fun InlineSheet(state: SheetState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler { state.close() }
+    LaunchedEffect(Unit) { state.offset.snapTo(0f) }
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.navigationBars).padding(top = Space.l)
+            .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) },
+    ) {
+        // 面板里没有下拉收起的把手，右上角给一个明确的关闭按钮
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) {
+            CompositionLocalProvider(LocalInlineSheet provides false, LocalSegmentColor provides scheme.surfaceContainerHigh) {
+                Column(content = content)
+            }
+            androidx.compose.material3.IconButton(
+                onClick = { state.close() },
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(end = Space.s)
+                    .testTag("panel_close"),
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Close, "关闭",
+                    tint = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 // 自绘底部弹窗：独立窗口、跟随键盘、拖拽有阻尼且不越界，避免系统弹窗满屏时的抖动
 @Composable
 fun MiaoSheet(
@@ -106,6 +141,7 @@ fun MiaoSheet(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalInlineSheet.current) { InlineSheet(state, modifier, content); return }
     if (!rememberHostSettled()) return
     Dialog(
         onDismissRequest = { state.close() },
@@ -137,7 +173,8 @@ fun MiaoSheet(
             }
         }
 
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // 弹窗是独立窗口，测试标签要在这里再开一次才能被 UiAutomator 按 resource-id 找到
+        BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             val maxH = maxHeight
             Box(
                 Modifier.fillMaxSize()

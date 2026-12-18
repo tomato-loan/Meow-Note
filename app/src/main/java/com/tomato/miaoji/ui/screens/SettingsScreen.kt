@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Code
@@ -72,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import com.tomato.miaoji.BuildConfig
 import com.tomato.miaoji.MiaojiApp
@@ -143,6 +145,10 @@ fun SettingsScreen() {
             ListRow("今日日记格式", Icons.Rounded.AutoStories, value = s.diaryStyle.label) { diary = true }
             ListRow("每日目标", Icons.Rounded.EmojiEvents, value = "${s.dailyGoal} 字") { goalDialog = true }
             SwitchRow("默认阅读模式", s.openInReader, Icons.Rounded.AutoStories) { v -> app.prefs.update { it.copy(openInReader = v) } }
+            // 拍照识字默认先交给云端识别（照片识别完即丢弃），关掉后只在手机上识别
+            SwitchRow("拍照识字用云端识别", s.cloudOcr, Icons.Rounded.DocumentScanner, modifier = Modifier.testTag("settings_cloud_ocr")) { v ->
+                app.prefs.update { it.copy(cloudOcr = v) }
+            }
         }
 
         SectionLabel("整理")
@@ -204,6 +210,8 @@ fun SettingsScreen() {
                 }.onFailure { nav.toast("无法自动添加，请在快速设置的编辑页手动添加") }
             }
         }
+
+        FloatSection(s)
 
         SectionLabel("安全")
         Group {

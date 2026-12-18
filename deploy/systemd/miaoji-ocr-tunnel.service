@@ -1,0 +1,12 @@
+[Unit]
+Description=Miaoji OCR reverse tunnel to the Hong Kong server (127.0.0.1:30011 there -> here)
+After=network-online.target miaoji-ocr.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 127.0.0.1:30011:127.0.0.1:30011 root@39.109.103.124
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

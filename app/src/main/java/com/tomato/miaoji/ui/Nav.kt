@@ -38,6 +38,8 @@ sealed interface Route : java.io.Serializable {
     data object Attachments : Route
     data object DevOptions : Route
     data object Data : Route
+    // auto：从悬浮球、快捷方式进入时直接打开相机
+    data class Scan(val auto: Boolean = false) : Route
 }
 
 enum class AuthMode { Login, Register, Reset }
@@ -48,6 +50,8 @@ class Navigator(private val scope: CoroutineScope, restored: List<Route> = listO
     val snack = SnackbarHostState()
     // 由宿主注入的震动入口，撤销等 Snackbar 操作用
     var buzz: (com.tomato.miaoji.ui.kit.Buzz) -> Unit = {}
+    // 宿主可以接管提示（悬浮写作面板收起时改用系统 Toast，免得提示随面板一起消失），返回 true 表示已处理
+    var onToast: ((String) -> Boolean)? = null
     val current: Route get() = stack.last()
 
     fun go(r: Route) {
@@ -74,6 +78,7 @@ class Navigator(private val scope: CoroutineScope, restored: List<Route> = listO
     }
 
     fun toast(msg: String, action: String? = null, onAction: () -> Unit = {}) {
+        if (onToast?.invoke(msg) == true) return
         scope.launch {
             snack.currentSnackbarData?.dismiss()
             val r = snack.showSnackbar(msg, action, duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short)

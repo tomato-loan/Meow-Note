@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -484,11 +485,12 @@ fun HomeScreen() {
             }
         }
 
-        // 速拨：四个动作在主按钮上方竖排展开，最常用的今日日记离手指最近
+        // 速拨：五个动作在主按钮上方竖排展开，最常用的今日日记离手指最近
         VerticalDial(
             open = dial,
             center = fabCenter - rootOrigin,
             items = listOf(
+                DialItem(Icons.Rounded.DocumentScanner, "拍照识字", tag = "dial_scan") { nav.go(Route.Scan()) },
                 DialItem(Icons.Rounded.Checklist, "清单笔记") { newNote(text = "- [ ] ") },
                 DialItem(Icons.Rounded.Dashboard, "从模板新建") { newNote(origin = "template") },
                 DialItem(Icons.Rounded.Mic, "语音速记") { newNote(origin = "voice") },
@@ -569,7 +571,7 @@ fun HomeScreen() {
 }
 
 private fun homeTour(cards: List<HomeCard>, recallCount: Int, scrollCards: Boolean, scrollFilters: Boolean) = buildList {
-    add(CoachStep("fab", "新建笔记", "轻点加号写笔记。长按可选今日日记、语音速记、模板或清单。"))
+    add(CoachStep("fab", "新建笔记", "轻点加号写笔记。长按可选今日日记、语音速记、模板、清单或拍照识字。"))
     add(CoachStep("dock", "笔记和待办", "点按或拖动切换。切到待办后，点加号添加任务。"))
     cards.forEachIndexed { index, card ->
         val intro = if (index == 0 && scrollCards) "左右滑动切换卡片。" else ""
@@ -984,7 +986,7 @@ private fun BarAction(icon: ImageVector, label: String, modifier: Modifier, enab
     }
 }
 
-private class DialItem(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+private class DialItem(val icon: ImageVector, val label: String, val tag: String = "", val onClick: () -> Unit)
 
 // 竖排速拨：动作在主按钮正上方右对齐排成一列，离手指最近的是今日日记；展开时自下而上错峰弹出，收起时一起淡出
 @Composable
@@ -994,6 +996,8 @@ private fun VerticalDial(open: Boolean, center: Offset, items: List<DialItem>, o
     val life = remember { Animatable(0f) }
     LaunchedEffect(open) { life.animateTo(if (open) 1f else 0f, Motion.fastEffects()) }
     if (life.value <= 0.001f && !open) return
+    // 横屏等矮屏：五个选项排不下时改用 48dp 高、4dp 间距，免得最上面一项钻到状态栏下
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < DialCompactHeight
     val right = center.x + with(density) { (Dim.dial / 2).toPx() }
     val bottom = center.y - with(density) { (Dim.dial / 2 + Space.l).toPx() }
     Box(Modifier.fillMaxSize()) {
@@ -1005,9 +1009,9 @@ private fun VerticalDial(open: Boolean, center: Offset, items: List<DialItem>, o
                 }
             },
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(Space.s),
+            verticalArrangement = Arrangement.spacedBy(if (compact) Space.xs else Space.s),
         ) {
-            items.forEachIndexed { i, d -> DialEntry(d, open, items.size - 1 - i) { onPick(d) } }
+            items.forEachIndexed { i, d -> DialEntry(d, open, items.size - 1 - i, compact) { onPick(d) } }
         }
     }
 }
@@ -1018,7 +1022,7 @@ private const val DialScrimDark = 0.6f
 
 // 速拨项：图标加文字的胶囊按钮，整颗可点；位移和缩放走 spatial 弹簧，透明度走 effects 不回弹
 @Composable
-private fun DialEntry(d: DialItem, open: Boolean, order: Int, onClick: () -> Unit) {
+private fun DialEntry(d: DialItem, open: Boolean, order: Int, compact: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
     val move = remember { Animatable(0f) }
@@ -1042,7 +1046,8 @@ private fun DialEntry(d: DialItem, open: Boolean, order: Int, onClick: () -> Uni
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
         }.pressScale(source, 0.94f).clip(CircleShape).background(scheme.primaryContainer)
             .clickable(interactionSource = source, indication = ripple(), enabled = open, role = androidx.compose.ui.semantics.Role.Button, onClick = tapped(action = onClick))
-            .heightIn(min = Dim.dial).padding(start = Space.xl, end = Space.xxl),
+            .heightIn(min = if (compact) Dim.touch else Dim.dial).padding(start = Space.xl, end = Space.xxl)
+            .then(if (d.tag.isNotEmpty()) Modifier.testTag(d.tag) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(d.icon, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(Dim.icon))
@@ -1054,6 +1059,8 @@ private fun DialEntry(d: DialItem, open: Boolean, order: Int, onClick: () -> Uni
 // 速拨令牌：入场上浮距离与逐项错峰
 private val DialRise = 24.dp
 private const val DialStagger = 30L
+// 屏幕高度低于这个值（dp）时速拨改用紧凑排列
+private const val DialCompactHeight = 560
 
 // 主按钮：点按新建，长按展开竖排速拨；展开时圆角变大并旋转为关闭
 @Composable

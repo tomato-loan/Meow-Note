@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Brush
@@ -119,6 +120,7 @@ object Tools {
     val tag = Tool("tag", "标签", Icons.Rounded.Tag, keys = "bq")
     val image = Tool("image", "图片", Icons.Rounded.AddPhotoAlternate, keys = "tp")
     val camera = Tool("camera", "拍照", Icons.Rounded.PhotoCamera, keys = "pz")
+    val scan = Tool("scan", "拍照识字", Icons.Rounded.DocumentScanner, keys = "pzsz sz ocr")
     val sketch = Tool("sketch", "涂鸦", Icons.Rounded.Brush, keys = "ty")
     val voice = Tool("voice", "语音输入", Icons.Rounded.Mic, keys = "yy sr")
     val date = Tool("date", "日期", Icons.Rounded.Event, keys = "rq")
@@ -127,18 +129,18 @@ object Tools {
     val find = Tool("find", "查找替换", Icons.Rounded.FindReplace, keys = "cz th")
     val outline = Tool("outline", "大纲", Icons.AutoMirrored.Rounded.Toc, keys = "dg ml")
 
-    val primary = listOf(heading, bold, task, bullet, ordered, quote, codeBlock, link, image, voice, italic, strike, mark)
+    val primary = listOf(heading, bold, task, bullet, ordered, quote, codeBlock, link, image, scan, voice, italic, strike, mark)
 
     val groups = listOf(
         "标题" to listOf(h1, h2, h3, h4, h5, h6),
         "文字" to listOf(bold, italic, strike, mark, code, sup),
         "段落" to listOf(quote, callout, codeBlock, rule, table),
         "列表" to listOf(task, bullet, ordered, indent, outdent),
-        "插入" to listOf(link, wiki, tag, image, camera, sketch, voice, date, time, template),
+        "插入" to listOf(link, wiki, tag, image, camera, scan, sketch, voice, date, time, template),
         "工具" to listOf(outline, find),
     )
 
-    val slash = listOf(h1, h2, h3, task, bullet, ordered, quote, callout, codeBlock, table, rule, image, camera, sketch, voice, date, time, template, wiki, tag)
+    val slash = listOf(h1, h2, h3, task, bullet, ordered, quote, callout, codeBlock, table, rule, image, camera, scan, sketch, voice, date, time, template, wiki, tag)
 
     fun match(q: String): List<Tool> {
         if (q.isEmpty()) return slash
