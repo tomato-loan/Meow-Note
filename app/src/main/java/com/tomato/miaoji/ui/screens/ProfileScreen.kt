@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Sync
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,6 +76,7 @@ fun ProfileScreen() {
     val sync by app.sync.state.collectAsState()
     val notes by app.store.notes.collectAsState()
     val todos by app.store.todos.collectAsState()
+    val shares by app.shares.links.collectAsState()
     var editName by remember { mutableStateOf(false) }
     var editBio by remember { mutableStateOf(false) }
     var changePw by remember { mutableStateOf(false) }
@@ -208,6 +211,17 @@ fun ProfileScreen() {
             ListRow("昵称", Icons.Rounded.Badge, value = u.nickname) { editName = true }
             ListRow("个性签名", Icons.Rounded.Edit, value = u.bio.ifBlank { "未填写" }) { editBio = true }
             ListRow("邮箱", Icons.Rounded.Email, value = u.email)
+        }
+        SectionLabel("分享")
+        Group {
+            ListRow(
+                "我的分享",
+                Icons.Rounded.Link,
+                value = shares.size.takeIf { it > 0 }?.toString(),
+                modifier = Modifier.testTag("profile_shares_row"),
+            ) {
+                nav.go(com.tomato.miaoji.ui.Route.Shares)
+            }
         }
         SectionLabel("同步")
         Group {

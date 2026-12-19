@@ -161,7 +161,9 @@ private fun routeFor(intent: Intent, nav: Navigator, openTodo: () -> Unit, openQ
                         val note = text.replace(url, "").trim()
                         val clip = runCatching {
                             com.tomato.miaoji.data.Clip.fetch(url)
-                        }.onFailure { app.log("剪藏失败：$url ${it.message}") }.getOrNull()
+                        }
+                            .onFailure { app.log("剪藏失败：$url ${it.message}") }
+                            .getOrNull()
                         if (clip == null) {
                             nav.go(Route.Editor(newId(), "share", text = text))
                             nav.toast("无法读取网页标题，已保存链接")
@@ -495,6 +497,7 @@ internal fun Screen(route: Route) {
         Route.Settings -> SettingsScreen()
         is Route.Auth -> AuthScreen(route.mode)
         Route.Profile -> ProfileScreen()
+        Route.Shares -> com.tomato.miaoji.ui.screens.SharesScreen()
         Route.Developer -> DeveloperScreen()
         Route.History -> HistoryScreen()
         is Route.Logs -> LogScreen(route.crash)

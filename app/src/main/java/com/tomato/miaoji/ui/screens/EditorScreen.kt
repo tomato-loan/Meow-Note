@@ -66,6 +66,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -168,6 +169,7 @@ fun EditorScreen(route: Route.Editor) {
     var focusMode by rememberSaveable { mutableStateOf(false) }
     var panel by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(false) }
+    var shareSheet by remember { mutableStateOf<List<Note>?>(null) }
     var info by remember { mutableStateOf(false) }
     var sketch by remember { mutableStateOf(false) }
     var voice by remember { mutableStateOf(false) }
@@ -633,6 +635,20 @@ fun EditorScreen(route: Route.Editor) {
                                 Icon(Icons.AutoMirrored.Rounded.Redo, "重做")
                             }
                         }
+                    }
+                    IconButton(
+                        modifier = Modifier.testTag("editor_share_button"),
+                        onClick =
+                            tapped {
+                                keyboard?.hide()
+                                panel = false
+                                persist()
+                                if (requireSignIn(nav))
+                                    shareSheet =
+                                        shareableNotes(nav, listOf(note)).takeIf { it.isNotEmpty() }
+                            },
+                    ) {
+                        Icon(Icons.Rounded.Share, "分享")
                     }
                     IconButton(
                         modifier = Modifier.coachTarget(coach, "more"),
@@ -1109,6 +1125,8 @@ fun EditorScreen(route: Route.Editor) {
                     app.prefs.customTemplates.filterNot { it.first == name }.take(19)
             nav.toast("已存为模板“$name”，新建时可在模板中选用")
         }
+
+    shareSheet?.let { picked -> NoteShareSheet(picked) { shareSheet = null } }
 
     if (sheet)
         MoreSheet(

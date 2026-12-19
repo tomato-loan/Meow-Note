@@ -4,6 +4,7 @@ import android.app.Application
 import com.tomato.miaoji.data.Account
 import com.tomato.miaoji.data.Api
 import com.tomato.miaoji.data.Media
+import com.tomato.miaoji.data.NoteShares
 import com.tomato.miaoji.data.Prefs
 import com.tomato.miaoji.data.QuickCapture
 import com.tomato.miaoji.data.Reminders
@@ -30,6 +31,7 @@ class MiaojiApp : Application() {
     lateinit var api: Api
     lateinit var account: Account
     lateinit var sync: Sync
+    lateinit var shares: NoteShares
     lateinit var updater: Updater
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -53,12 +55,14 @@ class MiaojiApp : Application() {
         )
         account = Account(prefs, api, cacheDir)
         sync = Sync(this, store, prefs, api, media, ::log)
+        shares = NoteShares(this, store, prefs, api, sync, ::log)
         Reminders.channel(this)
         QuickCapture.channels(this)
         if (prefs.settings.value.quickCapture) QuickCapture.show(this)
         com.tomato.miaoji.quick.FloatBall.install(this)
         store.onChange = {
             sync.schedule()
+            shares.schedulePush()
             NoteWidget.refresh(this)
         }
         account.onSignedIn = {
@@ -71,6 +75,13 @@ class MiaojiApp : Application() {
         scope.launch {
             account.refresh()
             sync.schedule(800)
+        }
+        // 退出登录后清掉本机的分享缓存；登录后拉取我的分享，补推离线期间的改动
+        scope.launch {
+            account.user.collect { u ->
+                if (u == null) shares.clear()
+                else runCatching { shares.refresh() }.onFailure { log("分享列表刷新失败") }
+            }
         }
     }
 

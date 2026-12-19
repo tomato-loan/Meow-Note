@@ -1,0 +1,9 @@
+<main class="page gate">
+  <form class="gate-card" method="post" action="/s/{{id}}/unlock">
+    <svg class="gate-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    <h1>输入访问密码</h1>
+    <label class="field"><span>访问密码</span><input type="password" name="password" maxlength="32" autocomplete="off" required autofocus></label>
+    {{error}}
+    <button class="btn filled" type="submit">查看</button>
+  </form>
+</main>

@@ -41,6 +41,8 @@ sealed interface Route : java.io.Serializable {
 
     data object Profile : Route
 
+    data object Shares : Route
+
     data object Developer : Route
 
     data object History : Route
@@ -111,7 +113,8 @@ class Navigator(private val scope: CoroutineScope, restored: List<Route> = listO
                 snack.showSnackbar(
                     msg,
                     action,
-                    duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                    duration =
+                        if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
                 )
             if (r == SnackbarResult.ActionPerformed) {
                 if (action == "撤销") buzz(com.tomato.miaoji.ui.kit.Buzz.Undo)

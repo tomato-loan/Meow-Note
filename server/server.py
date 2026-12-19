@@ -18,6 +18,8 @@ from email.utils import formataddr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
+import share
+
 HOST = os.environ.get("MJ_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MJ_PORT", "18820"))
 DATA = os.environ.get("MJ_DATA", "/www/miaoji-data")
@@ -26,6 +28,8 @@ SMTP_HOST = os.environ.get("MJ_SMTP_HOST", "smtp.qq.com")
 SMTP_PORT = int(os.environ.get("MJ_SMTP_PORT", "465"))
 SMTP_USER = os.environ.get("MJ_SMTP_USER", "")
 SMTP_PASS = os.environ.get("MJ_SMTP_PASS", "")
+# 分享被举报时的提醒收件地址；未设置时发给发信账号自己
+REPORT_TO = os.environ.get("MJ_REPORT_TO", "")
 
 CODE_TTL = 600
 CODE_GAP = 60
@@ -91,6 +95,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS items_seq ON items(uid, seq);
         CREATE TABLE IF NOT EXISTS counters(uid INTEGER PRIMARY KEY, seq INTEGER NOT NULL);
         """)
+    share.init(c)
     c.commit()
 
 
@@ -328,6 +333,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def route(self, method):
         path = self.path.split("?")[0].rstrip("/")
+        if path.startswith(("/s/", "/r/")):
+            return share.public(self, method, path, db, DATA, self.report_mail)
         for prefix in ("/miaoji/api", "/api"):
             if path.startswith(prefix):
                 path = path[len(prefix) :]
@@ -344,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_any(self, method):
         try:
             self.route(method)
-        except ApiError as e:
+        except (ApiError, share.ShareError) as e:
             self.reply(e.status, {"ok": False, "code": e.code, "message": e.msg})
         except smtplib.SMTPException:
             self.reply(
@@ -712,6 +719,35 @@ class Handler(BaseHTTPRequestHandler):
             f.write(head + text)
         self.reply(200, {"ok": True, "file": f"{day}/{name}"})
 
+    @staticmethod
+    def report_mail(subject, html):
+        send_mail(REPORT_TO or SMTP_USER, subject, html)
+
+    def share_create(self):
+        u = self.auth()
+        self.reply(200, {"ok": True, "share": share.create(db(), u["id"], self.body())})
+
+    def share_content(self):
+        u = self.auth()
+        n = share.push_content(db(), u["id"], self.body())
+        self.reply(200, {"ok": True, "updated": n})
+
+    def share_list(self):
+        u = self.auth()
+        self.reply(200, {"ok": True, "shares": share.list_mine(db(), u["id"])})
+
+    def share_settings(self):
+        u = self.auth()
+        self.reply(
+            200, {"ok": True, "shares": share.settings(db(), u["id"], self.body())}
+        )
+
+    def share_revoke(self):
+        u = self.auth()
+        self.reply(
+            200, {"ok": True, "revoked": share.revoke(db(), u["id"], self.body())}
+        )
+
     def stats(self):
         u = self.auth()
         c = db()
@@ -738,6 +774,11 @@ ROUTES = {
     ("POST", "/delete"): Handler.delete_account,
     ("GET", "/stats"): Handler.stats,
     ("POST", "/log"): Handler.upload_log,
+    ("POST", "/share"): Handler.share_create,
+    ("POST", "/share/content"): Handler.share_content,
+    ("GET", "/shares"): Handler.share_list,
+    ("POST", "/share/settings"): Handler.share_settings,
+    ("POST", "/share/revoke"): Handler.share_revoke,
 }
 
 if __name__ == "__main__":

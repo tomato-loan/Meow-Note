@@ -103,6 +103,8 @@ fun NoteCard(
     highlight: String = "",
     reveal: Boolean = false,
     modifier: Modifier = Modifier,
+    // 卡片底部追加的一行，我的分享用来放分享方式与有效期
+    footer: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -238,6 +240,7 @@ fun NoteCard(
                         modifier = Modifier.size(16.dp),
                     )
             }
+            footer?.invoke()
         }
     }
 }

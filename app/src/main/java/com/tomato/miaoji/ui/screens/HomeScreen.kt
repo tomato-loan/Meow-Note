@@ -174,6 +174,7 @@ fun HomeScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selection by remember { mutableStateOf(setOf<String>()) }
+    var shareSheet by remember { mutableStateOf<List<Note>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
     var sortMenu by rememberSaveable { mutableStateOf(false) }
@@ -797,6 +798,15 @@ fun HomeScreen() {
                             nav.toast("至少选择 2 条笔记才能合并")
                         }
                     },
+                    onShare = {
+                        if (requireSignIn(nav)) {
+                            val picked = shareableNotes(nav, shown.filter { it.id in selection })
+                            if (picked.isNotEmpty()) {
+                                shareSheet = picked
+                                selection = emptySet()
+                            }
+                        }
+                    },
                     onDelete = { confirmDelete = true },
                 )
             else
@@ -893,6 +903,7 @@ fun HomeScreen() {
     }
 
     if (cardsSheet) HomeCardsSheet { cardsSheet = false }
+    shareSheet?.let { picked -> NoteShareSheet(picked) { shareSheet = null } }
     if (addTodo) TodoSheet(initial = null, onDismiss = { addTodo = false })
 
     if (confirmMerge) {
@@ -1271,7 +1282,9 @@ private fun StripNote(
                         "换一条",
                         tint = color,
                         modifier =
-                            Modifier.size(Dim.iconS).graphicsLayer { rotationY = turn.value * 180f },
+                            Modifier.size(Dim.iconS).graphicsLayer {
+                                rotationY = turn.value * 180f
+                            },
                     )
                 }
             }
@@ -1649,7 +1662,7 @@ private fun DockItem(icon: ImageVector, label: String, active: Float, onClick: (
     }
 }
 
-// 多选操作条：四个等宽操作，图标在上文字在下
+// 多选操作条：五个等宽操作，图标在上文字在下
 @Composable
 private fun SelectionBar(
     count: Int,
@@ -1660,6 +1673,7 @@ private fun SelectionBar(
     folders: List<com.tomato.miaoji.data.Folder>,
     onMoveTo: (com.tomato.miaoji.data.Folder?) -> Unit,
     onMerge: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1701,6 +1715,12 @@ private fun SelectionBar(
                 onClick = onMerge,
             )
             BarAction(
+                Icons.Rounded.Share,
+                "分享",
+                Modifier.weight(1f).testTag("selection_share_button"),
+                onClick = onShare,
+            )
+            BarAction(
                 Icons.Rounded.Delete,
                 "删除",
                 Modifier.weight(1f),
@@ -1712,7 +1732,7 @@ private fun SelectionBar(
 }
 
 @Composable
-private fun BarAction(
+internal fun BarAction(
     icon: ImageVector,
     label: String,
     modifier: Modifier,

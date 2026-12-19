@@ -180,3 +180,14 @@ object Brand {
     val qq = Color(0xFF12B7F5)
     val bilibili = Color(0xFFFB7299)
 }
+
+// 分享页主题色样：分享面板里给每个网页主题画的色块，取值与服务端 share/page.css 各主题的主色和纸面一致
+object SharePageSwatch {
+    val md3 = Color(0xFF2F67A7)
+    val paper = Color(0xFFF7F2E8)
+    val paperInk = Color(0xFF8C522C)
+    val night = Color(0xFF111218)
+    val nightInk = Color(0xFFADB8EB)
+    val mint = Color(0xFF3A9C89)
+    val sakura = Color(0xFFA13656)
+}

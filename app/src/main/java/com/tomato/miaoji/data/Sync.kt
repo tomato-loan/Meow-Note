@@ -145,7 +145,8 @@ class Sync(
             .put("deleted", deleted)
             .put("data", data)
 
-    private suspend fun uploadImages(notes: List<Note>) =
+    // 分享推送内容前也用它把正文插图传到云端
+    internal suspend fun uploadImages(notes: List<Note>) =
         withContext(Dispatchers.IO) {
             val sent = ctx.getSharedPreferences("uploaded", Context.MODE_PRIVATE)
             notes
