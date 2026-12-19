@@ -6,13 +6,21 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -22,8 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -44,7 +54,6 @@ import com.tomato.miaoji.data.ApiException
 import com.tomato.miaoji.data.Note
 import com.tomato.miaoji.data.NoteShare
 import com.tomato.miaoji.data.NoteShareKind
-import com.tomato.miaoji.data.NoteShareTheme
 import com.tomato.miaoji.data.NoteShareTtl
 import com.tomato.miaoji.data.ShareText
 import com.tomato.miaoji.ui.LocalNav
@@ -90,16 +99,7 @@ private fun shareText(links: List<NoteShare>) =
     if (links.size == 1) links.first().url
     else links.joinToString("\n") { "${it.title.ifBlank { "无标题" }}\n${it.url}" }
 
-fun NoteShareTheme.swatch(): Pair<Color, Color> =
-    when (this) {
-        NoteShareTheme.Md3 -> SharePageSwatch.md3 to Color.White
-        NoteShareTheme.Paper -> SharePageSwatch.paper to SharePageSwatch.paperInk
-        NoteShareTheme.Night -> SharePageSwatch.night to SharePageSwatch.nightInk
-        NoteShareTheme.Mint -> SharePageSwatch.mint to Color.White
-        NoteShareTheme.Sakura -> SharePageSwatch.sakura to Color.White
-    }
-
-// 分享面板：选分享页或直链、主题、有效期和访问密码，生成后可复制或发送链接
+// 分享面板：选分享页或直链、有效期和访问密码，生成后可复制或发送链接；表单与结果之间、各选项之间都用 MotionScheme 弹簧过渡
 @Composable
 fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
     val app = MiaojiApp.instance
@@ -113,8 +113,6 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
 
     var kind by rememberSaveable { mutableStateOf(NoteShareKind.Page) }
     val existing = single?.let { n -> links.firstOrNull { it.noteId == n.id && it.kind == kind } }
-    var theme by
-        rememberSaveable(existing?.id) { mutableStateOf(existing?.theme ?: NoteShareTheme.Md3) }
     var ttl by rememberSaveable { mutableStateOf(NoteShareTtl.Day) }
     var locked by rememberSaveable(existing?.id) { mutableStateOf(existing?.locked == true) }
     var password by rememberSaveable { mutableStateOf("") }
@@ -145,7 +143,6 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                     app.shares.create(
                         notes,
                         kind,
-                        theme,
                         ttl,
                         when {
                             kind == NoteShareKind.Raw -> ""
@@ -174,7 +171,11 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
             result,
             modifier = Modifier.weight(1f, fill = false),
             transitionSpec = {
-                fadeIn(Motion.defaultEffects()) togetherWith fadeOut(Motion.fastEffects())
+                (fadeIn(Motion.defaultEffects()) +
+                    slideInVertically(Motion.defaultSpatial()) { it / 6 } +
+                    scaleIn(Motion.defaultSpatial(), initialScale = 0.94f)) togetherWith
+                    fadeOut(Motion.fastEffects()) using
+                    SizeTransform(clip = false) { _, _ -> Motion.sizeSpatial }
             },
             label = "shareResult",
         ) { made ->
@@ -193,16 +194,26 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                 )
             else
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    ConnectedToggle(
-                        count = NoteShareKind.entries.size,
-                        selected = kind.ordinal,
-                        onSelect = { kind = NoteShareKind.entries[it] },
-                        fill = true,
-                        modifier =
-                            Modifier.padding(start = Space.page, end = Space.page, top = Space.l)
-                                .testTag("share_kind_toggle"),
-                        label = { NoteShareKind.entries[it].label },
-                    )
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(start = Space.page, end = Space.page, top = Space.l)
+                            .selectableGroup()
+                            .testTag("share_kind_toggle"),
+                        horizontalArrangement = Arrangement.spacedBy(Space.m),
+                    ) {
+                        NoteShareKind.entries.forEach { k ->
+                            ShareKindOption(
+                                k,
+                                selected = k == kind,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                if (k != kind) {
+                                    buzz(Buzz.Segment)
+                                    kind = k
+                                }
+                            }
+                        }
+                    }
                     AnimatedVisibility(
                         rawBlocked,
                         enter = expandVertically(Motion.defaultSpatial()) + fadeIn(),
@@ -222,13 +233,6 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                                     .testTag("share_raw_warning"),
                         )
                     }
-                    if (kind == NoteShareKind.Page) {
-                        ShareLabel("主题")
-                        ThemePicker(theme, Modifier.padding(horizontal = Space.page)) {
-                            buzz(Buzz.Segment)
-                            theme = it
-                        }
-                    }
                     ShareLabel("有效期")
                     ConnectedToggle(
                         count = NoteShareTtl.entries.size,
@@ -239,63 +243,63 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                             Modifier.padding(horizontal = Space.page).testTag("share_ttl_toggle"),
                         label = { NoteShareTtl.entries[it].label },
                     )
-                    if (kind == NoteShareKind.Page) {
-                        Spacer(Modifier.size(Space.l))
-                        Group {
-                            SwitchRow(
-                                "访问密码",
-                                locked,
-                                icon = Icons.Rounded.Lock,
-                                modifier = Modifier.testTag("share_password_switch"),
-                            ) {
-                                locked = it
+                    AnimatedVisibility(
+                        kind == NoteShareKind.Page,
+                        enter = expandVertically(Motion.defaultSpatial()) + fadeIn(),
+                        exit = shrinkVertically(Motion.calmSpatial()) + fadeOut(),
+                    ) {
+                        Column {
+                            Spacer(Modifier.size(Space.l))
+                            Group {
+                                SwitchRow(
+                                    "访问密码",
+                                    locked,
+                                    icon = Icons.Rounded.Lock,
+                                    modifier = Modifier.testTag("share_password_switch"),
+                                ) {
+                                    locked = it
+                                }
                             }
-                        }
-                        AnimatedVisibility(
-                            locked,
-                            enter = expandVertically(Motion.defaultSpatial()) + fadeIn(),
-                            exit = shrinkVertically(Motion.calmSpatial()) + fadeOut(),
-                        ) {
-                            OutlinedTextField(
-                                password,
-                                { password = it.take(32) },
-                                label = { Text("访问密码") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions =
-                                    KeyboardOptions(keyboardType = KeyboardType.Password),
-                                shape = MaterialTheme.shapes.large,
-                                modifier =
-                                    Modifier.fillMaxWidth()
-                                        .padding(
-                                            start = Space.page,
-                                            end = Space.page,
-                                            top = Space.m,
-                                        )
-                                        .testTag("share_password_field"),
-                            )
+                            AnimatedVisibility(
+                                locked,
+                                enter = expandVertically(Motion.defaultSpatial()) + fadeIn(),
+                                exit = shrinkVertically(Motion.calmSpatial()) + fadeOut(),
+                            ) {
+                                OutlinedTextField(
+                                    password,
+                                    { password = it.take(32) },
+                                    label = { Text("访问密码") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions =
+                                        KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    shape = MaterialTheme.shapes.large,
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(
+                                                start = Space.page,
+                                                end = Space.page,
+                                                top = Space.m,
+                                            )
+                                            .testTag("share_password_field"),
+                                )
+                            }
                         }
                     }
                 }
         }
-        if (result == null)
-            Button(
+        AnimatedVisibility(
+            result == null,
+            enter = fadeIn(Motion.defaultEffects()),
+            exit = shrinkVertically(Motion.calmSpatial()) + fadeOut(Motion.fastEffects()),
+        ) {
+            ShareCreateButton(
+                label = if (existing != null) "更新链接" else "生成链接",
+                busy = busy,
+                enabled = !rawBlocked,
                 onClick = tapped { submit() },
-                enabled = !busy && !rawBlocked,
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = Space.page, vertical = Space.l)
-                        .heightIn(min = Dim.touch)
-                        .testTag("share_create_button"),
-            ) {
-                if (busy)
-                    CircularProgressIndicator(
-                        Modifier.size(Dim.iconS),
-                        strokeWidth = 2.dp,
-                        color = LocalContentColor.current,
-                    )
-                else Text(if (existing != null) "更新链接" else "生成链接")
-            }
+            )
+        }
     }
 }
 
@@ -315,54 +319,128 @@ private fun ShareLabel(text: String) {
     )
 }
 
-// 主题色块：圆形色样在上、名称在下，选中加主色描边与对勾
+// 分享方式选项：选中时容器转为主色容器、圆角放大、图标弹到满尺寸；按下时圆角先收紧，跟手反馈
 @Composable
-fun ThemePicker(
-    selected: NoteShareTheme,
+private fun ShareKindOption(
+    kind: NoteShareKind,
+    selected: Boolean,
     modifier: Modifier = Modifier,
-    onPick: (NoteShareTheme) -> Unit,
+    onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by
+        animateDpAsState(
+            when {
+                pressed -> Radius.m
+                selected -> Radius.xl
+                else -> Radius.lx
+            },
+            Motion.fastSpatial(),
+            label = "kindRadius",
+        )
+    val container by
+        animateColorAsState(
+            if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+            Motion.defaultEffects(),
+            label = "kindContainer",
+        )
+    val content by
+        animateColorAsState(
+            if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+            Motion.defaultEffects(),
+            label = "kindContent",
+        )
+    val iconScale by
+        animateFloatAsState(
+            if (selected) 1f else 0.84f,
+            Motion.fastSpatial(),
+            label = "kindIcon",
+        )
+    Column(
+        modifier
+            .clip(RoundedCornerShape(radius))
+            .background(container)
+            .selectable(
+                selected,
+                interactionSource = interaction,
+                indication = ripple(),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .heightIn(min = ShareSheetTokens.optionHeight)
+            .padding(vertical = Space.l)
+            .testTag("share_kind_${kind.key}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        NoteShareTheme.entries.forEach { t ->
-            val on = t == selected
-            val (fill, ink) = t.swatch()
-            Column(
-                Modifier.clip(RoundedCornerShape(Radius.m))
-                    .selectable(on, role = Role.RadioButton) { onPick(t) }
-                    .widthIn(min = Dim.touch)
-                    .padding(vertical = Space.xs)
-                    .testTag("share_theme_${t.key}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(Dim.avatarS)
-                        .clip(CircleShape)
-                        .background(fill)
-                        .border(
-                            if (on) 3.dp else 1.dp,
-                            if (on) scheme.primary else scheme.outlineVariant,
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (on)
-                        Icon(
-                            Icons.Rounded.Check,
-                            null,
-                            tint = ink,
-                            modifier = Modifier.size(Dim.iconS),
-                        )
-                }
-                Text(
-                    t.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (on) scheme.primary else scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.xs),
-                )
+        Icon(
+            if (kind == NoteShareKind.Page) Icons.AutoMirrored.Rounded.Article
+            else Icons.Rounded.Link,
+            null,
+            tint = content,
+            modifier =
+                Modifier.size(ShareSheetTokens.optionIcon).graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
+        )
+        Text(
+            kind.label,
+            style = MaterialTheme.typography.titleSmall,
+            color = content,
+            modifier = Modifier.padding(top = Space.s),
+        )
+    }
+}
+
+// 生成按钮：提交中收成圆形并转圈，完成后随表单一起收起
+@Composable
+private fun ShareCreateButton(label: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.l),
+        contentAlignment = Alignment.Center,
+    ) {
+        val width by
+            animateDpAsState(
+                if (busy) ShareSheetTokens.busyButton else maxWidth,
+                Motion.defaultSpatial(),
+                label = "createWidth",
+            )
+        Button(
+            onClick = onClick,
+            enabled = enabled && !busy,
+            contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    disabledContainerColor =
+                        if (busy) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    disabledContentColor =
+                        if (busy) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                ),
+            modifier =
+                Modifier.width(width)
+                    .height(ShareSheetTokens.busyButton)
+                    .testTag("share_create_button"),
+        ) {
+            AnimatedContent(
+                busy,
+                transitionSpec = {
+                    (fadeIn(Motion.defaultEffects()) + scaleIn(Motion.fastSpatial())) togetherWith
+                        fadeOut(Motion.fastEffects())
+                },
+                label = "createContent",
+            ) { loading ->
+                if (loading)
+                    CircularProgressIndicator(
+                        Modifier.size(Dim.iconS),
+                        strokeWidth = 2.dp,
+                        color = LocalContentColor.current,
+                    )
+                else Text(label, maxLines = 1)
             }
         }
     }
@@ -379,7 +457,30 @@ private fun ShareResult(
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
+    // 生成成功的对勾：从小弹到满尺寸（fast spatial 带微回弹）
+    val mark = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { mark.animateTo(1f, Motion.fastSpatial()) }
     Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.padding(top = Space.l)
+                .align(Alignment.CenterHorizontally)
+                .graphicsLayer {
+                    scaleX = mark.value
+                    scaleY = mark.value
+                }
+                .size(ShareSheetTokens.doneMark)
+                .clip(CircleShape)
+                .background(scheme.primaryContainer)
+                .testTag("share_done_mark"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Check,
+                null,
+                tint = scheme.onPrimaryContainer,
+                modifier = Modifier.size(ShareSheetTokens.optionIcon),
+            )
+        }
         Column(
             Modifier.weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())

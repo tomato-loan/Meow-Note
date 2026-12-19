@@ -1,48 +1,53 @@
-<header class="bar">
-  <button class="icon-btn" type="button" id="focus-btn" aria-label="专注模式" title="专注模式">
+<header class="bar" id="bar">
+  <span class="bar-title" id="bar-title" aria-hidden="true">{{title}}</span>
+  <button class="icon-btn ink" type="button" id="focus-btn" aria-label="专注模式" title="专注模式">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg>
   </button>
-  <button class="icon-btn" type="button" id="report-btn" aria-label="举报" title="举报">
+  <button class="icon-btn ink" type="button" id="report-btn" aria-label="举报" title="举报">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h10l-1.6 4L16 12H6"/></svg>
   </button>
+  <div class="progress" aria-hidden="true"><span id="progress"></span></div>
 </header>
 <main class="page" id="page" data-id="{{id}}" data-version="{{version}}">
-  <article>
+  <article class="enter">
     <h1 class="title" id="note-title">{{title}}</h1>
-    <div class="author">
+    <div class="byline">
       {{avatar}}
-      <span class="nickname">{{nickname}}</span>
+      <div class="byline-text">
+        <span class="nickname">{{nickname}}</span>
+        <span class="byline-time">创建于 <time id="meta-created" data-ms="{{created_ms}}">{{created}}</time></span>
+      </div>
     </div>
-    <ul class="meta" aria-label="笔记信息">
-      <li>创建于 <time id="meta-created" data-ms="{{created_ms}}">{{created}}</time></li>
-      <li>更新于 <time id="meta-updated" data-ms="{{updated_ms}}">{{updated}}</time></li>
-      <li><span id="meta-words">{{words}}</span> 字</li>
+    <ul class="chips" aria-label="笔记信息">
+      <li class="chip">更新于&nbsp;<time id="meta-updated" data-ms="{{updated_ms}}">{{updated}}</time></li>
+      <li class="chip"><span id="meta-words">{{words}}</span>&nbsp;字</li>
       {{expires_item}}
     </ul>
     <div class="md" id="note-body">{{body}}</div>
   </article>
 </main>
 <footer class="sign">
-  <img src="/assets/img/icon-256.webp" alt="" width="28" height="28">
-  <span class="sign-text"><strong>喵记</strong><span>安卓上的 Markdown 笔记、待办与日记</span></span>
-  <a class="btn tonal small" href="{{site}}/" target="_blank" rel="noopener">访问官网</a>
+  <img src="/assets/img/icon-256.webp" alt="" width="24" height="24">
+  <span class="sign-text"><strong>该日记分享页由喵记托管</strong><span>© 2026 番茄酱诶</span></span>
+  <a class="btn text small ink" href="{{site}}/" target="_blank" rel="noopener">访问官网</a>
 </footer>
-<button class="btn tonal focus-exit" type="button" id="focus-exit">退出专注</button>
+<button class="btn focus-exit ink" type="button" id="focus-exit">退出专注</button>
+<div class="viewer" id="viewer" hidden><img alt=""></div>
 <dialog id="report" aria-labelledby="report-title">
   <form method="dialog" id="report-form">
-    <h2 id="report-title">举报</h2>
+    <div class="handle-area" id="report-handle"><div class="handle"></div><h2 id="report-title">举报</h2></div>
     <fieldset>
       <legend class="sr">举报原因</legend>
-      <label class="radio"><input type="radio" name="reason" value="违法违规"><span>违法违规</span></label>
-      <label class="radio"><input type="radio" name="reason" value="色情低俗"><span>色情低俗</span></label>
-      <label class="radio"><input type="radio" name="reason" value="广告引流"><span>广告引流</span></label>
-      <label class="radio"><input type="radio" name="reason" value="侵犯权益"><span>侵犯权益</span></label>
-      <label class="radio"><input type="radio" name="reason" value="其他"><span>其他</span></label>
+      <label class="radio ink"><input type="radio" name="reason" value="违法违规"><span class="radio-dot"></span><span>违法违规</span></label>
+      <label class="radio ink"><input type="radio" name="reason" value="色情低俗"><span class="radio-dot"></span><span>色情低俗</span></label>
+      <label class="radio ink"><input type="radio" name="reason" value="广告引流"><span class="radio-dot"></span><span>广告引流</span></label>
+      <label class="radio ink"><input type="radio" name="reason" value="侵犯权益"><span class="radio-dot"></span><span>侵犯权益</span></label>
+      <label class="radio ink"><input type="radio" name="reason" value="其他"><span class="radio-dot"></span><span>其他</span></label>
     </fieldset>
-    <label class="field"><span>补充说明</span><textarea name="detail" maxlength="500" rows="3"></textarea></label>
+    <label class="field"><textarea name="detail" maxlength="500" rows="3" placeholder=" "></textarea><span>补充说明</span></label>
     <div class="actions">
-      <button class="btn text" type="button" id="report-cancel">取消</button>
-      <button class="btn filled" type="submit" id="report-submit">提交</button>
+      <button class="btn text ink" type="button" id="report-cancel">取消</button>
+      <button class="btn filled ink" type="submit" id="report-submit">提交</button>
     </div>
   </form>
 </dialog>

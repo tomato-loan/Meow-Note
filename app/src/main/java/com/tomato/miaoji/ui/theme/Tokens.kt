@@ -181,13 +181,10 @@ object Brand {
     val bilibili = Color(0xFFFB7299)
 }
 
-// 分享页主题色样：分享面板里给每个网页主题画的色块，取值与服务端 share/page.css 各主题的主色和纸面一致
-object SharePageSwatch {
-    val md3 = Color(0xFF2F67A7)
-    val paper = Color(0xFFF7F2E8)
-    val paperInk = Color(0xFF8C522C)
-    val night = Color(0xFF111218)
-    val nightInk = Color(0xFFADB8EB)
-    val mint = Color(0xFF3A9C89)
-    val sakura = Color(0xFFA13656)
+// 分享面板：分享方式选项的最小高度与图标、提交中收成圆形的按钮直径、生成成功的对勾
+object ShareSheetTokens {
+    val optionHeight = 104.dp
+    val optionIcon = 32.dp
+    val busyButton = 56.dp
+    val doneMark = 64.dp
 }

@@ -1,6 +1,7 @@
 package com.tomato.miaoji.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
@@ -36,7 +38,6 @@ import com.tomato.miaoji.data.ApiException
 import com.tomato.miaoji.data.Note
 import com.tomato.miaoji.data.NoteShare
 import com.tomato.miaoji.data.NoteShareKind
-import com.tomato.miaoji.data.NoteShareTheme
 import com.tomato.miaoji.data.NoteShareTtl
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.Route
@@ -249,8 +250,8 @@ fun SharesScreen() {
                         ?.takeIf { it.trashedAt == 0L }
                         ?.let { { nav.go(Route.Editor(s.noteId, "share-${s.id}")) } },
                 onRevoke = { revoking = setOf(s.id) },
-                onUpdate = { ttl, theme, password ->
-                    call("已保存") { app.shares.update(listOf(s.id), ttl, theme, password) }
+                onUpdate = { ttl, password ->
+                    call("已保存") { app.shares.update(listOf(s.id), ttl, password) }
                 },
             )
         }
@@ -317,20 +318,21 @@ fun shareExpiry(s: NoteShare): String {
     }
 }
 
-// 单个分享的操作面板：链接、复制、发送、打开、改有效期和主题、访问密码、撤销
+// 单个分享的操作面板：链接、复制、发送、打开、改有效期、访问密码、撤销；有效期选中项与剩余时间随改动弹簧过渡
 @Composable
 private fun ShareActionsSheet(
     s: NoteShare,
     onDismiss: () -> Unit,
     onEdit: (() -> Unit)?,
     onRevoke: () -> Unit,
-    onUpdate: (NoteShareTtl?, NoteShareTheme?, String?) -> Unit,
+    onUpdate: (NoteShareTtl?, String?) -> Unit,
 ) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val sheet = rememberSheetState(onDismiss)
     val scheme = MaterialTheme.colorScheme
     var password by remember { mutableStateOf<Boolean?>(null) }
+    var pickedTtl by remember(s.id) { mutableStateOf<NoteShareTtl?>(null) }
     MiaoSheet(sheet, Modifier.testTag("share_actions_sheet")) {
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
@@ -393,37 +395,37 @@ private fun ShareActionsSheet(
                         bottom = Space.s,
                     ),
             )
-            Text(
+            AnimatedContent(
                 shareExpiry(s),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
+                transitionSpec = {
+                    (slideInVertically(Motion.fastSpatial()) { it / 2 } +
+                        fadeIn(Motion.defaultEffects())) togetherWith
+                        (slideOutVertically(Motion.fastSpatial()) { -it / 2 } +
+                            fadeOut(Motion.fastEffects()))
+                },
                 modifier = Modifier.padding(horizontal = Space.page),
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.s),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
-                NoteShareTtl.entries.forEach { t ->
-                    ActionPill(t.label) { onUpdate(t, null, null) }
-                }
-            }
-            if (s.kind == NoteShareKind.Page) {
+                label = "shareExpiry",
+            ) { text ->
                 Text(
-                    "主题",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = scheme.primary,
-                    modifier =
-                        Modifier.padding(
-                            start = Space.page,
-                            end = Space.page,
-                            top = Space.l,
-                            bottom = Space.s,
-                        ),
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
                 )
-                ThemePicker(s.theme, Modifier.padding(horizontal = Space.page)) {
-                    if (it != s.theme) onUpdate(null, it, null)
-                }
             }
+            ConnectedToggle(
+                count = NoteShareTtl.entries.size,
+                selected = pickedTtl?.ordinal ?: -1,
+                onSelect = {
+                    val t = NoteShareTtl.entries[it]
+                    pickedTtl = t
+                    onUpdate(t, null)
+                },
+                fill = true,
+                modifier =
+                    Modifier.padding(horizontal = Space.page, vertical = Space.s)
+                        .testTag("share_actions_ttl"),
+                label = { NoteShareTtl.entries[it].label },
+            )
             Spacer(Modifier.size(Space.l))
             Group {
                 onEdit?.let { edit -> ListRow("编辑笔记", Icons.Rounded.Edit) { sheet.close(edit) } }
@@ -436,7 +438,7 @@ private fun ShareActionsSheet(
                         password = true
                     }
                 if (s.kind == NoteShareKind.Page && s.locked)
-                    ListRow("取消访问密码", Icons.Rounded.Lock) { onUpdate(null, null, "") }
+                    ListRow("取消访问密码", Icons.Rounded.Lock) { onUpdate(null, "") }
                 ListRow(
                     "撤销分享",
                     Icons.Rounded.LinkOff,
@@ -458,7 +460,7 @@ private fun ShareActionsSheet(
             title = "访问密码",
             confirm = "保存",
             check = { if (value.length !in 4..32) "访问密码需为 4 到 32 位" else null },
-            onConfirm = { onUpdate(null, null, value) },
+            onConfirm = { onUpdate(null, value) },
         ) {
             OutlinedTextField(
                 value,

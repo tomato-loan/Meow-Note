@@ -19,7 +19,6 @@ SHARE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "share")
 SITE = os.environ.get("MJ_SITE", "https://note.tomato.loan").rstrip("/")
 
 KINDS = ("page", "raw")
-THEMES = ("md3", "paper", "night", "mint", "sakura")
 TTL_DAYS = (1, 7, 30, 0)  # 0 表示永久
 ID_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ID_RE = re.compile(r"^[A-Za-z0-9]{10}$")
@@ -58,7 +57,7 @@ def init(c):
             note_created INTEGER NOT NULL DEFAULT 0,
             note_updated INTEGER NOT NULL DEFAULT 0,
             gone INTEGER NOT NULL DEFAULT 0,
-            theme TEXT NOT NULL DEFAULT 'md3',
+            theme TEXT NOT NULL DEFAULT 'md3', -- 已停用，保留以兼容已建的表
             pw TEXT NOT NULL DEFAULT '',
             expires INTEGER NOT NULL DEFAULT 0,
             created INTEGER NOT NULL,
@@ -114,7 +113,6 @@ def share_json(r):
         "noteId": r["note_id"],
         "kind": r["kind"],
         "title": r["title"],
-        "theme": r["theme"],
         "locked": bool(r["pw"]),
         "expires": r["expires"],
         "created": r["created"],
@@ -200,7 +198,6 @@ def create(c, uid, b):
         raise ShareError(400, "empty", "空白笔记无法分享")
     if kind == "raw" and share_md.plain_problem(body):
         raise ShareError(422, "not_plain", "这篇笔记含有图片或格式，直链只支持纯文本")
-    theme = b.get("theme") if b.get("theme") in THEMES else "md3"
     expires = expires_at(b.get("ttl", 1))
     pw = clean_pw(b.get("password")) if kind == "page" else ""
     t = now()
@@ -213,13 +210,12 @@ def create(c, uid, b):
         body,
         clean_ms(b.get("created")),
         clean_ms(b.get("updated")),
-        theme,
         expires,
     )
     if row:
         keep_pw = "password" not in b
         c.execute(
-            "UPDATE shares SET title=?, body=?, note_created=?, note_updated=?, gone=0, theme=?,"
+            "UPDATE shares SET title=?, body=?, note_created=?, note_updated=?, gone=0,"
             " expires=?, pw=?, updated=? WHERE id=?",
             values
             + (row["pw"] if keep_pw else (pw_hash(pw) if pw else ""), t, row["id"]),
@@ -236,7 +232,7 @@ def create(c, uid, b):
             sid = new_id()
         c.execute(
             "INSERT INTO shares(id, uid, note_id, kind, title, body, note_created, note_updated,"
-            " theme, expires, pw, created, updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " expires, pw, created, updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (sid, uid, note_id, kind) + values + (pw_hash(pw) if pw else "", t, t),
         )
     c.commit()
@@ -278,22 +274,20 @@ def list_mine(c, uid):
 
 
 def settings(c, uid, b):
-    """批量修改有效期、主题或访问密码；只改请求里出现的字段。"""
+    """批量修改有效期或访问密码；只改请求里出现的字段。"""
     ids = clean_ids(b.get("ids"))
     sets, args = [], []
     if "ttl" in b:
         sets.append("expires=?")
         args.append(expires_at(b.get("ttl")))
-    if "theme" in b:
-        if b.get("theme") not in THEMES:
-            raise ShareError(400, "bad_theme", "主题不正确")
-        sets.append("theme=?")
-        args.append(b["theme"])
     if "password" in b:
         pw = clean_pw(b.get("password"))
         sets.append("pw=CASE WHEN kind='page' THEN ? ELSE '' END")
         args.append(pw_hash(pw) if pw else "")
     if not sets:
+        # 旧版 App 仍可能只提交主题：主题已停用，原样返回列表
+        if "theme" in b:
+            return list_mine(c, uid)
         raise ShareError(400, "nothing", "没有要修改的设置")
     marks = ",".join("?" * len(ids))
     c.execute(
@@ -387,7 +381,7 @@ def esc(s):
     return share_md.esc(s)
 
 
-def page_shell(h, status, title, main, theme="md3", nonce=None, extra_head=""):
+def page_shell(h, status, title, main, nonce=None, extra_head=""):
     nonce = nonce or secrets.token_urlsafe(16)
     send(
         h,
@@ -396,7 +390,6 @@ def page_shell(h, status, title, main, theme="md3", nonce=None, extra_head=""):
             asset("page.html"),
             {
                 "title": esc(title),
-                "theme": theme,
                 "nonce": nonce,
                 "css": asset("page.css"),
                 "js": asset("page.js"),
@@ -485,7 +478,7 @@ def render_page(h, row, data_dir):
             "body": article(row),
             "site": esc(SITE),
             "expires_item": (
-                f'<li>有效期至 <time data-ms="{row["expires"] * 1000}">'
+                f'<li class="chip">有效期至&nbsp;<time data-ms="{row["expires"] * 1000}">'
                 f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(row["expires"]))}</time></li>'
                 if row["expires"]
                 else ""
@@ -497,16 +490,21 @@ def render_page(h, row, data_dir):
         f'<meta property="og:description" content="{esc(share_md.summary(row["body"]))}">'
         f'<meta name="description" content="{esc(share_md.summary(row["body"]))}">'
     )
-    page_shell(h, 200, row["title"] or "无标题", main, row["theme"], extra_head=head)
+    page_shell(h, 200, row["title"] or "无标题", main, extra_head=head)
 
 
 def render_gate(h, row, wrong=False):
     error = '<p class="error" role="alert">密码不正确</p>' if wrong else ""
     main = fill(
         asset("gate.html"),
-        {"id": row["id"], "error": error, "title": esc(row["title"] or "无标题")},
+        {
+            "id": row["id"],
+            "error": error,
+            "wrong": " wrong" if wrong else "",
+            "title": esc(row["title"] or "无标题"),
+        },
     )
-    page_shell(h, 401 if wrong else 200, "输入访问密码", main, row["theme"])
+    page_shell(h, 401 if wrong else 200, "输入访问密码", main)
 
 
 def read_form(h, limit=4096):
@@ -619,7 +617,7 @@ def unlock(h, row, data_dir):
                 "error": '<p class="error" role="alert">尝试次数过多，请 10 分钟后再试</p>',
             },
         )
-        return page_shell(h, 429, "输入访问密码", main, row["theme"])
+        return page_shell(h, 429, "输入访问密码", main)
     form = dict(parse_qsl(read_form(h)))
     if not row["pw"] or pw_ok(form.get("password", ""), row["pw"]):
         cookie = (

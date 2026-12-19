@@ -25,19 +25,6 @@ enum class NoteShareKind(val key: String, val label: String) {
     }
 }
 
-// 分享页主题，key 与服务端 share.THEMES 一致
-enum class NoteShareTheme(val key: String, val label: String) {
-    Md3("md3", "默认"),
-    Paper("paper", "纸张"),
-    Night("night", "夜读"),
-    Mint("mint", "薄荷"),
-    Sakura("sakura", "樱粉");
-
-    companion object {
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: Md3
-    }
-}
-
 // 有效期，days 为 0 表示永久
 enum class NoteShareTtl(val days: Int, val label: String) {
     Day(1, "1 天"),
@@ -51,7 +38,6 @@ data class NoteShare(
     val noteId: String,
     val kind: NoteShareKind,
     val title: String,
-    val theme: NoteShareTheme,
     val locked: Boolean,
     // 秒级时间戳，0 为永久
     val expires: Long,
@@ -70,7 +56,6 @@ data class NoteShare(
             .put("noteId", noteId)
             .put("kind", kind.key)
             .put("title", title)
-            .put("theme", theme.key)
             .put("locked", locked)
             .put("expires", expires)
             .put("created", created)
@@ -86,7 +71,6 @@ data class NoteShare(
                 noteId = o.getString("noteId"),
                 kind = NoteShareKind.of(o.optString("kind")),
                 title = o.optString("title"),
-                theme = NoteShareTheme.of(o.optString("theme")),
                 locked = o.optBoolean("locked"),
                 expires = o.optLong("expires"),
                 created = o.optLong("created"),
@@ -162,7 +146,6 @@ class NoteShares(
     suspend fun create(
         notes: List<Note>,
         kind: NoteShareKind,
-        theme: NoteShareTheme,
         ttl: NoteShareTtl,
         password: String?,
     ): List<NoteShare> {
@@ -176,7 +159,6 @@ class NoteShares(
                     .put("body", n.body)
                     .put("created", n.created)
                     .put("updated", n.updated)
-                    .put("theme", theme.key)
                     .put("ttl", ttl.days)
             if (password != null) body.put("password", password)
             NoteShare.from(api.post("/share", body).getJSONObject("share")).also {
@@ -193,12 +175,10 @@ class NoteShares(
     suspend fun update(
         ids: Collection<String>,
         ttl: NoteShareTtl? = null,
-        theme: NoteShareTheme? = null,
         password: String? = null,
     ) {
         val body = JSONObject().put("ids", JSONArray(ids))
         ttl?.let { body.put("ttl", it.days) }
-        theme?.let { body.put("theme", it.key) }
         password?.let { body.put("password", it) }
         save(parse(api.post("/share/settings", body)))
     }
