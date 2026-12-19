@@ -474,6 +474,54 @@ if group('float'):
     u.check('没有权限时不显示悬浮球', ball() is None)
     u.shell('appops set com.tomato.miaoji SYSTEM_ALERT_WINDOW allow')
 
+# ---------------- 开发者选项：插入测试文章（1.1.0 后） ----------------
+if group('devtest'):
+    TEST_TITLES = ['接口「有时候很慢」', '重构到一半被喊去修 bug', '上一次还没跑完', '脚本手动能跑', 'SSH 连着连着就卡死', 'free 显示只剩 100 MB']
+    MSG = '该功能仅开发者测试使用，开启后已有数据将全部删除，更替为测试内容！'
+
+    def to_devopts():
+        goto_settings()
+        u.scroll_to('开发者选项', tries=24); u.tap('开发者选项', wait=2)
+
+    def sw():
+        return u.find('#test_content_switch') or u.find('插入测试文章')
+
+    def home_titles():
+        u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3)
+        seen = set()
+        for _ in range(5):
+            for n in u.nodes(u.dump()):
+                if n['text']: seen.add(n['text'])
+            u.swipe_up()
+        return seen
+
+    home_titles(); u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3); u.shot(s('home_before'))
+    to_devopts()
+    x = u.dump()
+    u.check('开发者选项里没有“内容统计”', u.find('内容统计', x=x) is None and u.find('回收站', x=x) is None, shot_name=s('devopt_top'))
+    n = u.scroll_to('插入测试文章', tries=10)
+    u.check('“插入测试文章”开关默认关闭', n is not None and not (sw() or {}).get('checked'), shot_name=s('devopt_switch_off'))
+    u.tap('插入测试文章', wait=1.5)
+    u.check('点开关弹出二次确认，文案一致', u.wait_for(MSG, timeout=5) is not None and u.find('开启') is not None, shot_name=s('devopt_confirm'))
+    u.tap('取消', wait=1.5)
+    u.check('取消后开关仍关闭，数据不动', u.find(MSG) is None and not (sw() or {}).get('checked'))
+    u.tap('插入测试文章', wait=1.5); u.wait_for(MSG, timeout=5)
+    u.tap('开启', wait=4)
+    u.check('确认后开关变为开启', bool((sw() or {}).get('checked')), shot_name=s('devopt_switch_on'))
+    after = home_titles()
+    hit = [t for t in TEST_TITLES if any(t in a for a in after)]
+    u.check('首页出现博客测试文章', len(hit) >= 3, note=f'看到 {len(hit)} 篇')
+    u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3); u.shot(s('home_test_content'))
+    u.tap(TEST_TITLES[0], wait=3, exact=False)
+    u.check('打开测试文章，正文可见', u.find('同事说', exact=False) is not None, shot_name=s('note_test_article'))
+    u.swipe_up(); u.shot(s('note_test_article_img'))
+    u.back(); u.back()
+    u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3)
+    u.tap('待办', wait=2)
+    u.check('待办里出现测试待办', u.wait_for('整理本周博客选题', timeout=5) is not None, shot_name=s('todo_test_content'))
+    to_devopts(); u.scroll_to('插入测试文章', tries=10)
+    u.check('重进开发者选项开关保持开启', bool((sw() or {}).get('checked')))
+
 u.shell('svc wifi enable; svc data enable')
 u.shell('settings put global animator_duration_scale 1')
 u.shell('settings put global always_finish_activities 0')

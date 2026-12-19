@@ -350,13 +350,13 @@ class Store(ctx: Context, private val trashDays: () -> Int = { 30 }) {
         reload()
     }
 
-    suspend fun importAll(notes: List<Note>, folders: List<Folder>, todos: List<Todo>) = withContext(dbThread) {
+    suspend fun importAll(notes: List<Note>, folders: List<Folder>, todos: List<Todo>, dirty: Boolean = true) = withContext(dbThread) {
         val w = db.writableDatabase
         w.beginTransaction()
         try {
-            folders.forEach { w.insertWithOnConflict("folders", null, folderValues(it.copy(dirty = true)), SQLiteDatabase.CONFLICT_REPLACE) }
-            notes.forEach { w.insertWithOnConflict("notes", null, noteValues(it.copy(dirty = true)), SQLiteDatabase.CONFLICT_REPLACE) }
-            todos.forEach { w.insertWithOnConflict("todos", null, todoValues(it.copy(dirty = true)), SQLiteDatabase.CONFLICT_REPLACE) }
+            folders.forEach { w.insertWithOnConflict("folders", null, folderValues(it.copy(dirty = dirty)), SQLiteDatabase.CONFLICT_REPLACE) }
+            notes.forEach { w.insertWithOnConflict("notes", null, noteValues(it.copy(dirty = dirty)), SQLiteDatabase.CONFLICT_REPLACE) }
+            todos.forEach { w.insertWithOnConflict("todos", null, todoValues(it.copy(dirty = dirty)), SQLiteDatabase.CONFLICT_REPLACE) }
             w.setTransactionSuccessful()
         } finally {
             w.endTransaction()

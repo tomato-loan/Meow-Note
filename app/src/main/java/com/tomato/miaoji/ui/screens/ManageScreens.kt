@@ -79,6 +79,9 @@ import com.tomato.miaoji.ui.kit.LocalImage
 import com.tomato.miaoji.ui.kit.PageScaffold
 import com.tomato.miaoji.ui.kit.SectionLabel
 import com.tomato.miaoji.ui.kit.rise
+import com.tomato.miaoji.ui.kit.SwitchRow
+import com.tomato.miaoji.data.TestContent
+import androidx.compose.ui.platform.testTag
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +175,8 @@ fun DevOptionsScreen() {
     val folders by app.store.folders.collectAsState()
     val todos by app.store.todos.collectAsState()
     val sync by app.sync.state.collectAsState()
+    val settings by app.prefs.settings.collectAsState()
+    var askTest by remember { mutableStateOf(false) }
     var revisions by remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) { revisions = runCatching { app.store.revisionCount() }.getOrDefault(0) }
 
@@ -264,10 +269,23 @@ fun DevOptionsScreen() {
         }
 
         SectionLabel("数据")
-        Group { storage.forEach { (k, v) -> InfoRow(k, v) { copy(k, v) } } }
-
-        SectionLabel("内容统计")
-        CountStrip(counts)
+        Group {
+            storage.forEach { (k, v) -> InfoRow(k, v) { copy(k, v) } }
+            SwitchRow("插入测试文章", settings.testContent, modifier = Modifier.testTag("test_content_switch")) { on ->
+                if (on) askTest = true else app.prefs.update { it.copy(testContent = false) }
+            }
+        }
+        if (askTest) ConfirmDialog(
+            "插入测试文章", "该功能仅开发者测试使用，开启后已有数据将全部删除，更替为测试内容！", "开启", danger = true,
+            onDismiss = { askTest = false },
+        ) {
+            askTest = false
+            scope.launch {
+                runCatching { TestContent.install(ctx, app.store, app.media) }
+                    .onSuccess { app.prefs.update { it.copy(testContent = true) } }
+                    .onFailure { nav.toast("替换失败：${it.message ?: "未知原因"}") }
+            }
+        }
 
         SectionLabel("日志")
         Group {
@@ -306,22 +324,3 @@ private fun InfoRow(k: String, v: String, onCopy: () -> Unit) {
     }
 }
 
-// 内容统计：五个数字并排成一张卡，窄屏或大字号时自动换行
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun CountStrip(counts: List<Pair<String, Int>>) {
-    val scheme = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.FlowRow(
-        Modifier.padding(horizontal = Space.page).fillMaxWidth().clip(RoundedCornerShape(Radius.xl))
-            .background(com.tomato.miaoji.ui.kit.segmentColor()).padding(vertical = Space.m, horizontal = Space.s),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        maxItemsInEachRow = 5,
-    ) {
-        counts.forEach { (k, v) ->
-            Column(Modifier.widthIn(min = 64.dp).padding(horizontal = Space.s, vertical = Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(v.toString(), style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface)
-                Text(k, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            }
-        }
-    }
-}

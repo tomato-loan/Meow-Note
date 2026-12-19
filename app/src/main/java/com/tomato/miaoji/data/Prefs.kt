@@ -51,6 +51,8 @@ data class Settings(
     val floatImageCut: Boolean = true,
     // 拍照识字先用云端识别（更准），没网或繁忙时自动改用本机
     val cloudOcr: Boolean = true,
+    // 开发者选项：是否已替换为测试内容
+    val testContent: Boolean = false,
 )
 
 // 悬浮快记默认值：闲置不透明度、弧形菜单上的快捷功能
@@ -110,6 +112,7 @@ class Prefs(ctx: Context) {
         floatImage = sp.getString("floatImage", "").orEmpty(),
         floatImageCut = sp.getBoolean("floatImageCut", true),
         cloudOcr = sp.getBoolean("cloudOcr", true),
+        testContent = sp.getBoolean("testContent", false),
     )
 
     fun update(f: (Settings) -> Settings) {
@@ -131,6 +134,7 @@ class Prefs(ctx: Context) {
             .putBoolean("floatBall", n.floatBall).putFloat("floatAlpha", n.floatAlpha).putInt("floatSize", n.floatSize)
             .putBoolean("floatDock", n.floatDock).putString("floatActions", n.floatActions.joinToString(","))
             .putString("floatImage", n.floatImage).putBoolean("floatImageCut", n.floatImageCut).putBoolean("cloudOcr", n.cloudOcr)
+            .putBoolean("testContent", n.testContent)
             .apply()
         _s.value = n
     }
