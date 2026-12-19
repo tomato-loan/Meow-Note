@@ -1,4 +1,4 @@
-"""喵记拍照识字服务（部署在四川构建机，经香港 nginx 的 /api/ocr 转发过来）。
+"""喵记拍照识字服务（经网站 nginx 的 /api/ocr 转发过来）。
 
 - 只在内存里处理照片，识别完即丢弃，不落盘。
 - 引擎：RapidOCR（PP-OCRv4 中文模型，英文为主的行再用 PP-OCRv5 补空格；ONNX Runtime CPU）。

@@ -1,4 +1,4 @@
-# 线上（note.tomato.loan）已改用 systemd 守护：授权码放在仅 root 可读（600）的 EnvironmentFile 里，开机自启；也可继续用 server/start.sh（两者二选一）
+# 用 systemd 守护：SMTP 口令放在仅 root 可读（600）的 EnvironmentFile 里，开机自启；也可用 server/start.sh（两者二选一）
 [Unit]
 Description=Miaoji cloud API
 After=network-online.target

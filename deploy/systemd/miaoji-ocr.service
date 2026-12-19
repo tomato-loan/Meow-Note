@@ -9,7 +9,7 @@ EnvironmentFile=/etc/miaoji-ocr.env
 ExecStart=/opt/miaoji-ocr/venv/bin/python /opt/miaoji-ocr/server.py
 Restart=always
 RestartSec=2
-# 构建机还跑着模拟器和 Gradle：识字最多占 8 个核、4G 内存，优先级略低
+# 与其他任务共用机器：识字最多占 8 个核、4G 内存，优先级略低
 CPUQuota=800%
 Nice=5
 MemoryMax=4G

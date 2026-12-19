@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 通用 Android 一键发布脚本（四川构建机 /www/build/tools/release.sh）
+# 通用 Android 一键发布脚本（放在构建机的 tools/release.sh）
 #
 # 用法：
 #   release.sh <项目配置.conf> [--dry-run]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 通用 Android 构建脚本（四川构建机 /www/build/tools/build.sh）
+# 通用 Android 构建脚本（放在构建机的 tools/build.sh）
 #
 # 用法：
 #   build.sh <项目配置.conf> check     只做 Kotlin 编译检查，最快，开发中用
