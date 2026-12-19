@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -262,9 +260,6 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
             val originX = anchor?.let { it[0] / constraints.maxWidth.coerceAtLeast(1) } ?: 0.5f
             // 新建待办、闪念这类短表单：面板高度跟内容走，不留下方空白
             val fitContent = loaded && !locked && nav.current == Route.Home && sheet.isNotEmpty()
-            // 短表单弹出键盘时整块面板贴到键盘上方，不在面板里垫一截空白
-            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            val lift = fitContent && WindowInsets.isImeVisible
             val originY = anchor?.let { (it[1] - top) / (constraints.maxHeight - top).coerceAtLeast(1f) } ?: 0f
 
             // 遮罩：点空白处收起
@@ -275,19 +270,19 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                     .testTag("panel_scrim"),
             )
             Box(
-                // 悬浮卡片：四角都是大圆角，离开导航栏留出同样的边距，不再像被截断的底部面板
-                Modifier.fillMaxSize().offset { IntOffset(0, if (lift) 0 else top.roundToInt()) }
+                // 悬浮卡片：四角都是大圆角，离开导航栏留出同样的边距，不再像被截断的底部面板；
+                // 位置只由悬浮球锚点决定，键盘升降时面板固定不动
+                Modifier.fillMaxSize().offset { IntOffset(0, top.roundToInt()) }
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                    .then(if (lift) Modifier.windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.statusBars) else Modifier)
                     .padding(start = FloatTokens.panelMargin, end = FloatTokens.panelMargin, bottom = FloatTokens.panelMargin),
-                contentAlignment = if (lift) Alignment.BottomCenter else Alignment.TopCenter,
+                contentAlignment = Alignment.TopCenter,
             ) {
                 Surface(
                     color = scheme.surface,
                     shape = RoundedCornerShape(Radius.xxl),
                     shadowElevation = PanelShadow,
                     modifier = Modifier.widthIn(max = PanelMaxWidth).fillMaxWidth()
-                        .padding(bottom = if (lift) 0.dp else with(density) { top.toDp() })
+                        .padding(bottom = if (fitContent) 0.dp else with(density) { top.toDp() })
                         .then(if (fitContent) Modifier.wrapContentHeight(Alignment.Top) else Modifier.fillMaxSize())
                         // 面板从球的位置长出来：缩放的原点就是球心
                         .graphicsLayer {
@@ -315,8 +310,8 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                                 if (route == Route.Home) {
                                     CompositionLocalProvider(LocalInlineSheet provides true) {
                                         when (sheet) {
-                                            SHEET_TODO -> TodoSheet(initial = null, onDismiss = { sheet = "" })
-                                            SHEET_QUICK -> QuickCaptureSheet(onDismiss = { sheet = "" })
+                                            SHEET_TODO -> TodoSheet(initial = null, onDismiss = { close() })
+                                            SHEET_QUICK -> QuickCaptureSheet(onDismiss = { close() })
                                             else -> Box(Modifier.fillMaxSize())
                                         }
                                     }
@@ -328,7 +323,9 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                         }
                         SnackbarHost(
                             nav.snack,
-                            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).imePadding()
+                            // 短表单的高度只跟内容走，提示条不能把键盘高度垫进面板里
+                            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
+                                .then(if (fitContent) Modifier else Modifier.imePadding())
                                 .padding(bottom = Space.x7, start = Space.l, end = Space.l),
                         ) { Snackbar(it, shape = RoundedCornerShape(Radius.l), containerColor = scheme.inverseSurface) }
                     }

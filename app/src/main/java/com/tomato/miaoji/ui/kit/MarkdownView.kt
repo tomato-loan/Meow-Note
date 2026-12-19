@@ -176,8 +176,8 @@ fun ProgressiveMarkdown(src: String, accent: Color, act: MdActions, modifier: Mo
     MarkdownView(if (shown >= blocks.size) blocks else blocks.subList(0, shown), accent, act, modifier, onHeadingPlaced)
 }
 
-private const val FIRST_SCREEN = 1500
-private const val BATCH_CHARS = 2400
+private const val FIRST_SCREEN = 700
+private const val BATCH_CHARS = 500
 
 // 每块的排版代价估算：表格和代码块按字数加权
 private fun weight(b: Md): Int = when (b) {
@@ -229,10 +229,12 @@ private fun MdBlock(b: Md, accent: Color, st: MdStyle, act: MdActions, onHeading
         is Md.Image -> if (b.src.startsWith("http")) {
             Text(remember(b.src) { inlineMd("[${b.alt.ifBlank { "图片链接" }}](${b.src})", accent, codeBg, mark, act) }, style = body)
         } else {
-            val bmp = rememberImage(b.src, 1440)
+            // 页面转场期间只占位，转场结束后再解码上屏，避免打开长文时解码大图、上传纹理挤占帧
+            val entered = rememberEntered()
+            val bmp = if (entered) rememberImage(b.src, 1440) else null
             val ratio = bmp?.let { (it.width.toFloat() / it.height).coerceIn(0.5f, 3f) } ?: 1.6f
             LocalImage(
-                b.src, 1440,
+                bmp,
                 Modifier.fillMaxWidth().padding(vertical = Space.xs).androidAspect(ratio).clip(RoundedCornerShape(Radius.lx)).clickable { act.onImage(b.src) },
             )
         }

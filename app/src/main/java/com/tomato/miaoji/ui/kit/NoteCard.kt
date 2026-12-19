@@ -62,7 +62,12 @@ fun rememberImage(name: String, maxSide: Int): Bitmap? {
 
 @Composable
 fun LocalImage(name: String, maxSide: Int, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
-    val bmp = rememberImage(name, maxSide)
+    LocalImage(rememberImage(name, maxSide), modifier, contentScale)
+}
+
+// 已取到（或暂未加载）的位图直接上屏，交给调用方决定何时开始解码
+@Composable
+fun LocalImage(bmp: Bitmap?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val a by animateFloatAsState(if (bmp != null) 1f else 0f, Motion.defaultEffects(), label = "img")
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         if (bmp != null) {

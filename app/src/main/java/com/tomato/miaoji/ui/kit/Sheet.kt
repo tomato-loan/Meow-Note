@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -65,7 +67,7 @@ import kotlinx.coroutines.launch
 
 // 底部弹窗控制器：close() 先播放收起动画，再回调 onDismiss
 @Stable
-class SheetState internal constructor(private val scope: CoroutineScope, private val onDismiss: () -> Unit, private val view: android.view.View? = null) {
+class SheetState internal constructor(private val scope: CoroutineScope, private val onDismiss: () -> Unit, private val view: android.view.View? = null, private val inline: Boolean = false) {
     internal val offset = Animatable(1f)
     internal var height by mutableFloatStateOf(0f)
     internal var closing by mutableStateOf(false)
@@ -76,6 +78,8 @@ class SheetState internal constructor(private val scope: CoroutineScope, private
     fun close(then: () -> Unit = {}) {
         if (closing) return
         closing = true
+        // 面板里的弹窗收起即收起整个悬浮面板：直接交给面板整体淡出，避免内容先消失只剩白块
+        if (inline) { onDismiss(); then(); return }
         scope.launch {
             offset.animateTo(1f, Motion.fastSpatial())
             onDismiss()
@@ -102,7 +106,8 @@ class SheetState internal constructor(private val scope: CoroutineScope, private
 fun rememberSheetState(onDismiss: () -> Unit): SheetState {
     val scope = rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
-    return remember { SheetState(scope, onDismiss, view) }
+    val inline = LocalInlineSheet.current
+    return remember { SheetState(scope, onDismiss, view, inline) }
 }
 
 // 为真时底部弹窗直接画在所在的容器里（悬浮写作面板用它把待办、闪念弹窗原样放进面板），弹窗里再开的弹窗照常是独立窗口
@@ -114,12 +119,11 @@ val LocalSheetCloseInset = androidx.compose.runtime.staticCompositionLocalOf { 0
 @Composable
 private fun InlineSheet(state: SheetState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     BackHandler { state.close() }
-    LaunchedEffect(Unit) { state.offset.snapTo(0f) }
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.l)
-            .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) },
-    ) {
+    val density = LocalDensity.current
+    // 关闭键图标中心对齐标题首行垂直中心：标题行高一半减去按钮一半
+    val closeLift = with(density) { MaterialTheme.typography.titleLarge.lineHeight.toDp() / 2 } - Dim.touch / 2
+    Column(modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.l)) {
         // 面板里没有下拉收起的把手，右上角给一个明确的关闭按钮
         androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) {
             CompositionLocalProvider(LocalInlineSheet provides false, LocalSegmentColor provides scheme.surfaceContainerHigh, LocalSheetCloseInset provides Dim.touch) {
@@ -127,7 +131,7 @@ private fun InlineSheet(state: SheetState, modifier: Modifier, content: @Composa
             }
             androidx.compose.material3.IconButton(
                 onClick = { state.close() },
-                modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(end = Space.s)
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).offset(y = closeLift).padding(end = Space.s)
                     .testTag("panel_close"),
             ) {
                 androidx.compose.material3.Icon(
