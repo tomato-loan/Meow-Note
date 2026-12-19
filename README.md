@@ -6,7 +6,7 @@
 
 安卓上的 Markdown 笔记、待办与日记。
 
-[![版本](https://img.shields.io/badge/版本-1.1.0-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
+[![版本](https://img.shields.io/badge/版本-1.1.1-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2ea44f)](LICENSE)
 [![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?logo=android&logoColor=white)](#下载)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7f52ff?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
@@ -39,7 +39,7 @@
 ## 功能
 
 - **Markdown 编辑**：语法实时高亮，标题、清单、表格、代码与标注块即写即见。
-- **阅读视图**：编辑与阅读一键切换，代码、列表和引用按排版呈现。
+- **阅读视图**：编辑与阅读一键切换，代码、列表和引用按排版呈现，笔记里夹带的 HTML 也能正常显示。
 - **命令面板与格式工具**：行首输入 `/` 唤出命令面板，支持拼音首字母检索；格式面板收纳 30 多个工具。
 - **待办与提醒**：按逾期、今天、明天、以后分组，可设提醒时间，到点发出通知。
 - **写作统计**：连续记录天数、近 14 天字数、近 20 周热力图和最常动笔的时段。
@@ -61,13 +61,13 @@
 
 | 方式 | 说明 |
 | --- | --- |
-| GitHub Release | [v1.1.0](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.1.0)，附 APK 与 SHA-256 校验文件 |
-| 仓库内安装包 | [`release/喵记-v1.1.0.apk`](release/喵记-v1.1.0.apk)（约 23 MB） |
+| GitHub Release | [v1.1.1](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.1.1)，附 APK 与 SHA-256 校验文件 |
+| 仓库内安装包 | [`release/喵记-v1.1.1.apk`](release/喵记-v1.1.1.apk)（约 25 MB） |
 | 官网 | <https://note.tomato.loan>（之后的版本可在应用内直接更新） |
 
 - 系统要求：Android 7.0（API 24）及以上的手机和平板。
-- 包名 `com.tomato.miaoji`，versionName 1.1.0，versionCode 1002。
-- SHA-256：`5783049eccb589423f9b2535861b80deebd91b1d4396c505167a038c727d6fa7`
+- 包名 `com.tomato.miaoji`，versionName 1.1.1，versionCode 1003。
+- SHA-256：`74a61e82b7893080a2da5f341be8c8a56b59661f597c585858ffb38ac0c14151`
 - 签名证书 SHA-256：`81:00:DE:B0:04:86:5F:66:36:E7:0E:BC:07:4F:A9:D1:22:92:27:73:C6:0F:06:87:8F:7B:83:08:5E:E4:B0:C8`
 
 > **装过测试版？** 1.0.1 起安装包带有签名轮换记录，Android 9 及以上的手机可以直接覆盖安装测试版，数据保留。Android 7 和 8 请先在旧版导出备份或确认已登录同步，卸载测试版后再安装。

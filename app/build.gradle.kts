@@ -13,8 +13,8 @@ android {
         applicationId = "com.tomato.miaoji"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1002
-        versionName = "1.1.0"
+        versionCode = 1003
+        versionName = "1.1.1"
         buildConfigField("String", "SITE_BASE", "\"https://note.tomato.loan\"")
         buildConfigField("String", "API_BASE", "\"https://note.tomato.loan/api\"")
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
