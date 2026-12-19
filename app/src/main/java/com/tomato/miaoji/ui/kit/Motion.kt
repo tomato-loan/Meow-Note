@@ -22,14 +22,25 @@ fun Modifier.tilt(max: Float = 6f): Modifier {
     val rx = remember { Animatable(0f) }
     val ry = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    return this
-        .pointerInput(Unit) {
+    return this.pointerInput(Unit) {
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down =
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 fun aim(p: Offset) {
-                    val w = size.width.coerceAtLeast(1).toFloat(); val h = size.height.coerceAtLeast(1).toFloat()
-                    scope.launch { rx.animateTo(((p.y / h) - 0.5f).coerceIn(-0.5f, 0.5f) * -2f * max, Motion.fastSpatial()) }
-                    scope.launch { ry.animateTo(((p.x / w) - 0.5f).coerceIn(-0.5f, 0.5f) * 2f * max, Motion.fastSpatial()) }
+                    val w = size.width.coerceAtLeast(1).toFloat()
+                    val h = size.height.coerceAtLeast(1).toFloat()
+                    scope.launch {
+                        rx.animateTo(
+                            ((p.y / h) - 0.5f).coerceIn(-0.5f, 0.5f) * -2f * max,
+                            Motion.fastSpatial(),
+                        )
+                    }
+                    scope.launch {
+                        ry.animateTo(
+                            ((p.x / w) - 0.5f).coerceIn(-0.5f, 0.5f) * 2f * max,
+                            Motion.fastSpatial(),
+                        )
+                    }
                 }
                 aim(down.position)
                 while (true) {
@@ -43,7 +54,8 @@ fun Modifier.tilt(max: Float = 6f): Modifier {
             }
         }
         .graphicsLayer {
-            rotationX = rx.value; rotationY = ry.value
+            rotationX = rx.value
+            rotationY = ry.value
             cameraDistance = 14f * density
         }
 }

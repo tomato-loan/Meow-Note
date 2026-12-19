@@ -8,7 +8,10 @@ import android.os.CancellationSignal
 import androidx.compose.runtime.mutableStateOf
 import com.tomato.miaoji.MiaojiApp
 
-enum class PinMode { Verify, Create }
+enum class PinMode {
+    Verify,
+    Create,
+}
 
 class PinRequest(val mode: PinMode, val title: String, val onSuccess: () -> Unit)
 
@@ -19,18 +22,31 @@ object Session {
     val pin = mutableStateOf<PinRequest?>(null)
     private var backgroundAt = 0L
 
-    fun onStop() { backgroundAt = System.currentTimeMillis() }
+    fun onStop() {
+        backgroundAt = System.currentTimeMillis()
+    }
 
     fun onStart() {
         val app = MiaojiApp.instance
         val away = backgroundAt > 0 && System.currentTimeMillis() - backgroundAt > 30_000
         if (away) secretUnlocked.value = false
-        if (app.prefs.settings.value.appLock && app.prefs.pinHash.isNotEmpty() && (backgroundAt == 0L || away)) appLocked.value = true
+        if (
+            app.prefs.settings.value.appLock &&
+                app.prefs.pinHash.isNotEmpty() &&
+                (backgroundAt == 0L || away)
+        )
+            appLocked.value = true
     }
 
     fun unlockSecret(activity: Activity?, onOk: () -> Unit) {
-        if (secretUnlocked.value) { onOk(); return }
-        verify(activity, "查看私密笔记") { secretUnlocked.value = true; onOk() }
+        if (secretUnlocked.value) {
+            onOk()
+            return
+        }
+        verify(activity, "查看私密笔记") {
+            secretUnlocked.value = true
+            onOk()
+        }
     }
 
     fun verify(activity: Activity?, title: String, onOk: () -> Unit) {
@@ -48,24 +64,44 @@ object Session {
     fun biometricAvailable(activity: Activity): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
         val pm = activity.packageManager
-        val hw = pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) ||
-            pm.hasSystemFeature(PackageManager.FEATURE_FACE) || pm.hasSystemFeature(PackageManager.FEATURE_IRIS)
+        val hw =
+            pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) ||
+                pm.hasSystemFeature(PackageManager.FEATURE_FACE) ||
+                pm.hasSystemFeature(PackageManager.FEATURE_IRIS)
         if (!hw) return false
-        val bm = activity.getSystemService(android.hardware.biometrics.BiometricManager::class.java) ?: return false
-        return bm.canAuthenticate() == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+        val bm =
+            activity.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                ?: return false
+        return bm.canAuthenticate() ==
+            android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
     }
 
     fun biometric(activity: Activity, title: String, onOk: () -> Unit, fallback: () -> Unit) {
-        if (Build.VERSION.SDK_INT < 29) { fallback(); return }
-        val prompt = BiometricPrompt.Builder(activity)
-            .setTitle(title)
-            .setNegativeButton("使用数字密码", activity.mainExecutor) { _, _ -> fallback() }
-            .build()
-        prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = onOk()
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) fallback()
-            }
-        })
+        if (Build.VERSION.SDK_INT < 29) {
+            fallback()
+            return
+        }
+        val prompt =
+            BiometricPrompt.Builder(activity)
+                .setTitle(title)
+                .setNegativeButton("使用数字密码", activity.mainExecutor) { _, _ -> fallback() }
+                .build()
+        prompt.authenticate(
+            CancellationSignal(),
+            activity.mainExecutor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult?
+                ) = onOk()
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    if (
+                        errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED &&
+                            errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                    )
+                        fallback()
+                }
+            },
+        )
     }
 }

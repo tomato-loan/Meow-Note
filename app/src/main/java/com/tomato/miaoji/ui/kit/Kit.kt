@@ -1,40 +1,28 @@
 package com.tomato.miaoji.ui.kit
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.graphics.Bitmap
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ripple
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -48,57 +36,54 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.ToggleButtonSize
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.material3.contentColorFor
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonSize
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,26 +93,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.theme.Dim
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
+import kotlinx.coroutines.launch
 
 // 按压时轻微缩放，表达操作反馈（震动由具体操作决定，按下本身不震）
 @Composable
 fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
     val p by source.collectIsPressedAsState()
     val s by animateFloatAsState(if (p) pressed else 1f, Motion.fastSpatial(), label = "press")
-    return graphicsLayer { scaleX = s; scaleY = s }
+    return graphicsLayer {
+        scaleX = s
+        scaleY = s
+    }
 }
 
 // 二级页面骨架：LargeTopAppBar 随内容滚动折叠成小标题栏，折叠后顶栏换成容器底色
@@ -141,14 +137,17 @@ fun PageScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Column(modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)) {
+    Column(
+        modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)
+    ) {
         PageBar(title, behavior, actions)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier
-                    .widthIn(max = Space.readable)
+                Modifier.widthIn(max = Space.readable)
                     .fillMaxWidth()
-                    .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .then(
+                        if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
+                    )
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
                 Spacer(Modifier.size(Space.s))
@@ -172,14 +171,25 @@ fun PageGridScaffold(
     val state = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Column(modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)) {
+    Column(
+        modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)
+    ) {
         PageBar(title, behavior, actions)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
-                columns = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(columns),
+                columns =
+                    androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(
+                        columns
+                    ),
                 state = state,
                 modifier = Modifier.widthIn(max = Space.readable).fillMaxSize(),
-                contentPadding = PaddingValues(start = Space.page, end = Space.page, top = Space.s, bottom = Space.x5 + navBottom),
+                contentPadding =
+                    PaddingValues(
+                        start = Space.page,
+                        end = Space.page,
+                        top = Space.s,
+                        bottom = Space.x5 + navBottom,
+                    ),
                 verticalItemSpacing = Space.m,
                 horizontalArrangement = Arrangement.spacedBy(Space.m),
                 content = content,
@@ -190,17 +200,29 @@ fun PageGridScaffold(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PageBar(title: String, behavior: TopAppBarScrollBehavior, actions: @Composable RowScope.() -> Unit) {
+fun PageBar(
+    title: String,
+    behavior: TopAppBarScrollBehavior,
+    actions: @Composable RowScope.() -> Unit,
+) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     LargeTopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { IconButton(onClick = tapped(Buzz.Back) { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") } },
+        navigationIcon = {
+            IconButton(onClick = tapped(Buzz.Back) { nav.back() }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
+            }
+        },
         actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = pageColor(),
-            scrolledContainerColor = scheme.surfaceContainer.copy(alpha = if (LocalBackdrop.current) BarOverWallAlpha else 1f),
-        ),
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = pageColor(),
+                scrolledContainerColor =
+                    scheme.surfaceContainer.copy(
+                        alpha = if (LocalBackdrop.current) BarOverWallAlpha else 1f
+                    ),
+            ),
         scrollBehavior = behavior,
     )
 }
@@ -213,7 +235,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = Space.content, end = Space.page, top = Space.xxl, bottom = Space.s),
+        modifier =
+            modifier.padding(
+                start = Space.content,
+                end = Space.page,
+                top = Space.xxl,
+                bottom = Space.s,
+            ),
     )
 }
 
@@ -221,15 +249,23 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.padding(horizontal = Space.page).fillMaxWidth().clip(RoundedCornerShape(Radius.xl)),
+        modifier
+            .padding(horizontal = Space.page)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.xl)),
         verticalArrangement = Arrangement.spacedBy(SegmentGap),
-    ) { CompositionLocalProvider(LocalInGroup provides true) { content() } }
+    ) {
+        CompositionLocalProvider(LocalInGroup provides true) { content() }
+    }
 }
 
 // 组内的非列表内容（面板、预览）用它取得同样的分段底色
 @Composable
 fun GroupItem(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.xs)).background(segmentColor()), content = content)
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.xs)).background(segmentColor()),
+        content = content,
+    )
 }
 
 val LocalInGroup = androidx.compose.runtime.staticCompositionLocalOf { false }
@@ -238,13 +274,24 @@ val LocalInGroup = androidx.compose.runtime.staticCompositionLocalOf { false }
 val LocalSegmentColor = androidx.compose.runtime.compositionLocalOf<Color?> { null }
 
 @Composable
-fun segmentColor(): Color = LocalSegmentColor.current ?: MaterialTheme.colorScheme.surfaceContainerLow
+fun segmentColor(): Color =
+    LocalSegmentColor.current ?: MaterialTheme.colorScheme.surfaceContainerLow
+
 private val SegmentGap = Space.xxs
 
 // 图标底座：色调容器内的图标，给列表项一个可辨认的视觉锚点
 @Composable
-fun IconTile(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSecondaryContainer, container: Color = MaterialTheme.colorScheme.secondaryContainer, size: Dp = 40.dp, shape: Shape = RoundedCornerShape(Radius.m)) {
-    Box(Modifier.size(size).clip(shape).background(container), contentAlignment = Alignment.Center) {
+fun IconTile(
+    icon: ImageVector,
+    tint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    container: Color = MaterialTheme.colorScheme.secondaryContainer,
+    size: Dp = 40.dp,
+    shape: Shape = RoundedCornerShape(Radius.m),
+) {
+    Box(
+        Modifier.size(size).clip(shape).background(container),
+        contentAlignment = Alignment.Center,
+    ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f))
     }
 }
@@ -266,44 +313,104 @@ fun ListRow(
 ) {
     val buzz = rememberBuzz()
     val source = remember { MutableInteractionSource() }
-    val action = if (onClick != null) Modifier.clickable(interactionSource = source, indication = ripple(), enabled = enabled, role = Role.Button) {
-        feedback?.let(buzz); onClick()
-    } else Modifier
+    val action =
+        if (onClick != null)
+            Modifier.clickable(
+                interactionSource = source,
+                indication = ripple(),
+                enabled = enabled,
+                role = Role.Button,
+            ) {
+                feedback?.let(buzz)
+                onClick()
+            }
+        else Modifier
     RowFrame(modifier.then(action), enabled, source) {
         icon?.let { RowIcon(it, danger) }
-        if (icon == null && iconPainter != null) Icon(iconPainter, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Dim.icon))
-        RowTitle(title, if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, subtitle)
+        if (icon == null && iconPainter != null)
+            Icon(
+                iconPainter,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Dim.icon),
+            )
+        RowTitle(
+            title,
+            if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            subtitle,
+        )
         RowTrailing(value, trailing, showArrow = onClick != null && !danger && subtitle == null)
     }
 }
 
 // 开关列表项：整行可切换，按压态同步给开关，滑块带勾或叉图标
 @Composable
-fun SwitchRow(title: String, checked: Boolean, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, titleColor: Color = Color.Unspecified, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    titleColor: Color = Color.Unspecified,
+    onChange: (Boolean) -> Unit,
+) {
     val buzz = rememberBuzz()
     val source = remember { MutableInteractionSource() }
-    val action = Modifier.toggleable(value = checked, interactionSource = source, indication = ripple(), enabled = enabled, role = Role.Switch) { v ->
-        buzz(if (v) Buzz.On else Buzz.Off); onChange(v)
-    }
+    val action =
+        Modifier.toggleable(
+            value = checked,
+            interactionSource = source,
+            indication = ripple(),
+            enabled = enabled,
+            role = Role.Switch,
+        ) { v ->
+            buzz(if (v) Buzz.On else Buzz.Off)
+            onChange(v)
+        }
     RowFrame(modifier.then(action), enabled, source) {
         icon?.let { RowIcon(it, false) }
         RowTitle(title, titleColor.takeOrElse { MaterialTheme.colorScheme.onSurface })
         Switch(
-            checked = checked, onCheckedChange = null, enabled = enabled, interactionSource = source,
-            thumbContent = { Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize)) },
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            interactionSource = source,
+            thumbContent = {
+                Icon(
+                    if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                    null,
+                    Modifier.size(SwitchDefaults.IconSize),
+                )
+            },
         )
     }
 }
 
 // 行外框：组内每行自带分段底色与小圆角，波纹落在段内；不可用时整行降低不透明度
 @Composable
-private fun RowFrame(action: Modifier, enabled: Boolean, source: MutableInteractionSource, content: @Composable RowScope.() -> Unit) {
-    val alpha by animateFloatAsState(if (enabled) 1f else DisabledAlpha, Motion.defaultEffects(), label = "rowa")
-    val segment = if (LocalInGroup.current) Modifier.clip(RoundedCornerShape(Radius.xs)).background(segmentColor())
-    else Modifier.padding(horizontal = Space.xs).clip(RoundedCornerShape(Radius.lx))
+private fun RowFrame(
+    action: Modifier,
+    enabled: Boolean,
+    source: MutableInteractionSource,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val alpha by
+        animateFloatAsState(
+            if (enabled) 1f else DisabledAlpha,
+            Motion.defaultEffects(),
+            label = "rowa",
+        )
+    val segment =
+        if (LocalInGroup.current)
+            Modifier.clip(RoundedCornerShape(Radius.xs)).background(segmentColor())
+        else Modifier.padding(horizontal = Space.xs).clip(RoundedCornerShape(Radius.lx))
     Row(
-        Modifier.fillMaxWidth().then(segment).then(action)
-            .heightIn(min = Dim.row).padding(horizontal = Space.l, vertical = Space.s).graphicsLayer { this.alpha = alpha },
+        Modifier.fillMaxWidth()
+            .then(segment)
+            .then(action)
+            .heightIn(min = Dim.row)
+            .padding(horizontal = Space.l, vertical = Space.s)
+            .graphicsLayer { this.alpha = alpha },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.l),
         content = content,
@@ -312,9 +419,25 @@ private fun RowFrame(action: Modifier, enabled: Boolean, source: MutableInteract
 
 @Composable
 private fun RowScope.RowTitle(title: String, color: Color, subtitle: String? = null) {
-    Column(Modifier.weight(1f).padding(vertical = if (subtitle != null) Space.xs else 0.dp), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(
+        Modifier.weight(1f).padding(vertical = if (subtitle != null) Space.xs else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.xxs),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
     }
 }
 
@@ -322,16 +445,38 @@ private fun RowScope.RowTitle(title: String, color: Color, subtitle: String? = n
 @Composable
 private fun RowIcon(icon: ImageVector, danger: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    Icon(icon, null, tint = if (danger) scheme.error else scheme.onSurfaceVariant, modifier = Modifier.size(Dim.icon))
+    Icon(
+        icon,
+        null,
+        tint = if (danger) scheme.error else scheme.onSurfaceVariant,
+        modifier = Modifier.size(Dim.icon),
+    )
 }
 
 @Composable
 private fun RowTrailing(value: String?, trailing: (@Composable () -> Unit)?, showArrow: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = ValueMaxWidth))
+        if (value != null)
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = ValueMaxWidth),
+            )
         when {
-            trailing != null -> { if (value != null) Spacer(Modifier.size(Space.m)); trailing() }
-            showArrow -> Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = Space.xs))
+            trailing != null -> {
+                if (value != null) Spacer(Modifier.size(Space.m))
+                trailing()
+            }
+            showArrow ->
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(start = Space.xs),
+                )
         }
     }
 }
@@ -341,7 +486,13 @@ private val ValueMaxWidth = 180.dp
 
 // 头像：正圆裁切，按下时轻缩回应；描一圈淡色轮廓，白底头像也不会和卡片底色糊在一起
 @Composable
-fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun Avatar(
+    bitmap: Bitmap?,
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val source = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -349,8 +500,20 @@ fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifie
             .then(if (onClick != null) Modifier.pressScale(source, AvatarPressed) else Modifier)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(AvatarRing, MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha), CircleShape)
-            .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = tapped(action = onClick)) else Modifier),
+            .border(
+                AvatarRing,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha),
+                CircleShape,
+            )
+            .then(
+                if (onClick != null)
+                    Modifier.clickable(
+                        interactionSource = source,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = tapped(action = onClick),
+                    )
+                else Modifier
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
@@ -360,7 +523,9 @@ fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifie
             Text(
                 name.trim().take(1).ifEmpty { "喵" },
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                style = if (size > 56.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                style =
+                    if (size > 56.dp) MaterialTheme.typography.headlineMedium
+                    else MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -369,13 +534,28 @@ fun Avatar(bitmap: Bitmap?, name: String, size: Dp, modifier: Modifier = Modifie
 
 // 任意图片裁成正圆头像（开发者页、登录页标志），按下时轻缩
 @Composable
-fun CookieImage(painter: androidx.compose.ui.graphics.painter.Painter, description: String?, size: Dp, modifier: Modifier = Modifier) {
+fun CookieImage(
+    painter: androidx.compose.ui.graphics.painter.Painter,
+    description: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
     val source = remember { MutableInteractionSource() }
     Image(
-        painter, description, contentScale = ContentScale.Crop,
-        modifier = modifier.size(size).pressScale(source, AvatarPressed).clip(CircleShape)
-            .border(AvatarRing, MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha), CircleShape)
-            .clickable(interactionSource = source, indication = null) {},
+        painter,
+        description,
+        contentScale = ContentScale.Crop,
+        modifier =
+            modifier
+                .size(size)
+                .pressScale(source, AvatarPressed)
+                .clip(CircleShape)
+                .border(
+                    AvatarRing,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = AvatarRingAlpha),
+                    CircleShape,
+                )
+                .clickable(interactionSource = source, indication = null) {},
     )
 }
 
@@ -386,7 +566,14 @@ private const val AvatarRingAlpha = 0.6f
 
 // 空状态：四角曲奇图形弹入并轻微回转，文案随后浮入；replay 传当前筛选等内容 key，换筛选时即使文案相同也重播
 @Composable
-fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, replay: Any? = null, compact: Boolean = false, action: (@Composable () -> Unit)? = null) {
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    replay: Any? = null,
+    compact: Boolean = false,
+    action: (@Composable () -> Unit)? = null,
+) {
     val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
     val blob = BlobShape
     val enter = remember(title, icon, replay) { Animatable(if (reduce) 1f else 0f) }
@@ -395,16 +582,43 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
         if (reduce) return@LaunchedEffect
         kotlinx.coroutines.coroutineScope {
             launch { enter.animateTo(1f, Motion.bouncy()) }
-            launch { kotlinx.coroutines.delay(90); text.animateTo(1f, Motion.defaultSpatial()) }
+            launch {
+                kotlinx.coroutines.delay(90)
+                text.animateTo(1f, Motion.defaultSpatial())
+            }
         }
     }
     if (compact) {
         // 横屏等矮屏：图标与文字并排，避免被底部操作栏挡住
-        Row(modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            Box(Modifier.size(44.dp).graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * enter.value; scaleY = scaleX }.clip(blob).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
+        Row(
+            modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            Box(
+                Modifier.size(44.dp)
+                    .graphicsLayer {
+                        alpha = enter.value.coerceIn(0f, 1f)
+                        scaleX = 0.6f + 0.4f * enter.value
+                        scaleY = scaleX
+                    }
+                    .clip(blob)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
             }
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).graphicsLayer { alpha = text.value.coerceIn(0f, 1f) })
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).graphicsLayer { alpha = text.value.coerceIn(0f, 1f) },
+            )
             action?.invoke()
         }
         return
@@ -415,17 +629,36 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
         verticalArrangement = Arrangement.spacedBy(Space.xl),
     ) {
         Box(
-            Modifier.size(104.dp).graphicsLayer {
-                val v = enter.value
-                scaleX = 0.5f + 0.5f * v; scaleY = scaleX; rotationZ = (1f - v) * -60f; alpha = v.coerceIn(0f, 1f)
-            }.clip(blob).background(MaterialTheme.colorScheme.tertiaryContainer),
+            Modifier.size(104.dp)
+                .graphicsLayer {
+                    val v = enter.value
+                    scaleX = 0.5f + 0.5f * v
+                    scaleY = scaleX
+                    rotationZ = (1f - v) * -60f
+                    alpha = v.coerceIn(0f, 1f)
+                }
+                .clip(blob)
+                .background(MaterialTheme.colorScheme.tertiaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(44.dp).graphicsLayer { rotationZ = (1f - enter.value) * 60f })
+            Icon(
+                icon,
+                null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier =
+                    Modifier.size(44.dp).graphicsLayer { rotationZ = (1f - enter.value) * 60f },
+            )
         }
         Text(
-            title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.graphicsLayer { alpha = text.value.coerceIn(0f, 1f); translationY = (1f - text.value) * 16.dp.toPx() },
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = text.value.coerceIn(0f, 1f)
+                    translationY = (1f - text.value) * 16.dp.toPx()
+                },
         )
         action?.invoke()
     }
@@ -459,54 +692,108 @@ fun MiaoDialog(
             shape = AlertDialogDefaults.shape,
             color = AlertDialogDefaults.containerColor,
             tonalElevation = AlertDialogDefaults.TonalElevation,
-            modifier = Modifier
-                .widthIn(min = DialogMinWidth, max = DialogMaxWidth)
-                .graphicsLayer {
+            modifier =
+                Modifier.widthIn(min = DialogMinWidth, max = DialogMaxWidth).graphicsLayer {
                     val v = state.progress.value
-                    alpha = v.coerceIn(0f, 1f); scaleX = 0.92f + 0.08f * v; scaleY = scaleX
+                    alpha = v.coerceIn(0f, 1f)
+                    scaleX = 0.92f + 0.08f * v
+                    scaleY = scaleX
                     translationY = (1f - v) * Space.xxl.toPx()
                     translationX = shake.value
                 },
         ) {
             Column(Modifier.padding(Space.xxl)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = AlertDialogDefaults.titleContentColor,
+                )
                 Spacer(Modifier.size(Space.l))
-                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                CompositionLocalProvider(
+                    LocalContentColor provides AlertDialogDefaults.textContentColor
+                ) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
+                        Column(
+                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            content = content,
+                        )
                     }
                 }
                 AnimatedVisibility(
                     shown != null,
-                    enter = fadeIn(Motion.fastEffects()) + androidx.compose.animation.expandVertically(Motion.sizeSpatial, expandFrom = Alignment.Top),
-                    exit = fadeOut(Motion.fastEffects()) + androidx.compose.animation.shrinkVertically(Motion.sizeSpatial, shrinkTowards = Alignment.Top),
+                    enter =
+                        fadeIn(Motion.fastEffects()) +
+                            androidx.compose.animation.expandVertically(
+                                Motion.sizeSpatial,
+                                expandFrom = Alignment.Top,
+                            ),
+                    exit =
+                        fadeOut(Motion.fastEffects()) +
+                            androidx.compose.animation.shrinkVertically(
+                                Motion.sizeSpatial,
+                                shrinkTowards = Alignment.Top,
+                            ),
                 ) {
-                    Text(shown.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = scheme.error, modifier = Modifier.padding(top = Space.m))
+                    Text(
+                        shown.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.error,
+                        modifier = Modifier.padding(top = Space.m),
+                    )
                 }
                 FlowRow(
                     Modifier.fillMaxWidth().padding(top = Space.xxl),
                     horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
-                    if (dismiss != null) TextButton(
-                        onClick = { if (!state.closing) { if (dismissDanger) buzz(Buzz.Danger); state.close(onDismissButton) } },
-                        colors = if (dismissDanger) ButtonDefaults.textButtonColors(contentColor = scheme.error) else ButtonDefaults.textButtonColors(),
-                    ) { Text(dismiss, maxLines = 1, softWrap = false) }
-                    if (confirm != null) Button(
-                        onClick = tapped {
-                            if (state.closing) return@tapped
-                            val e = check()
-                            if (e != null) {
-                                error = e
-                                buzz(Buzz.Error)
-                                scope.launch { shake.snapTo(0f); shake.animateTo(0f, Motion.fastSpatial(), initialVelocity = ShakeVelocity) }
-                            } else {
-                                buzz(if (danger) Buzz.Danger else Buzz.Confirm)
-                                onConfirm(); state.close()
-                            }
-                        },
-                        colors = if (danger) ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError) else ButtonDefaults.buttonColors(),
-                    ) { Text(confirm, maxLines = 1, softWrap = false) }
+                    if (dismiss != null)
+                        TextButton(
+                            onClick = {
+                                if (!state.closing) {
+                                    if (dismissDanger) buzz(Buzz.Danger)
+                                    state.close(onDismissButton)
+                                }
+                            },
+                            colors =
+                                if (dismissDanger)
+                                    ButtonDefaults.textButtonColors(contentColor = scheme.error)
+                                else ButtonDefaults.textButtonColors(),
+                        ) {
+                            Text(dismiss, maxLines = 1, softWrap = false)
+                        }
+                    if (confirm != null)
+                        Button(
+                            onClick =
+                                tapped {
+                                    if (state.closing) return@tapped
+                                    val e = check()
+                                    if (e != null) {
+                                        error = e
+                                        buzz(Buzz.Error)
+                                        scope.launch {
+                                            shake.snapTo(0f)
+                                            shake.animateTo(
+                                                0f,
+                                                Motion.fastSpatial(),
+                                                initialVelocity = ShakeVelocity,
+                                            )
+                                        }
+                                    } else {
+                                        buzz(if (danger) Buzz.Danger else Buzz.Confirm)
+                                        onConfirm()
+                                        state.close()
+                                    }
+                                },
+                            colors =
+                                if (danger)
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = scheme.error,
+                                        contentColor = scheme.onError,
+                                    )
+                                else ButtonDefaults.buttonColors(),
+                        ) {
+                            Text(confirm, maxLines = 1, softWrap = false)
+                        }
                 }
             }
         }
@@ -528,7 +815,16 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    MiaoDialog(onDismiss, title, danger, confirm = confirm, dismiss = dismiss, onConfirm = onConfirm) { Text(text) }
+    MiaoDialog(
+        onDismiss,
+        title,
+        danger,
+        confirm = confirm,
+        dismiss = dismiss,
+        onConfirm = onConfirm,
+    ) {
+        Text(text)
+    }
 }
 
 @Composable
@@ -545,11 +841,20 @@ fun InputDialog(
 ) {
     var v by rememberSaveable { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    MiaoDialog(onDismiss, title, confirm = confirm, check = { if (v.isBlank()) "请填写$label" else validate(v.trim()) }, onConfirm = { onConfirm(v.trim()) }) {
+    MiaoDialog(
+        onDismiss,
+        title,
+        confirm = confirm,
+        check = { if (v.isBlank()) "请填写$label" else validate(v.trim()) },
+        onConfirm = { onConfirm(v.trim()) },
+    ) {
         LaunchedEffect(Unit) { focus.requestFocus() }
         OutlinedTextField(
-            v, { if (it.length <= maxLength) v = it.replace("\n", "") },
-            label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(Radius.l),
+            v,
+            { if (it.length <= maxLength) v = it.replace("\n", "") },
+            label = { Text(label) },
+            singleLine = true,
+            shape = RoundedCornerShape(Radius.l),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
@@ -557,7 +862,12 @@ fun InputDialog(
 }
 
 @Composable
-fun Tag(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+fun Tag(
+    text: String,
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Row(
         modifier
             .clip(RoundedCornerShape(Radius.s))
@@ -575,11 +885,20 @@ fun Tag(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, 
 
 @Composable
 fun FadeIn(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(Motion.defaultEffects()), exit = fadeOut(Motion.fastEffects())) { content() }
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn(Motion.defaultEffects()),
+        exit = fadeOut(Motion.fastEffects()),
+    ) {
+        content()
+    }
 }
 
 // 已播放过入场动效的条目；页面重建（如从编辑页返回）时不再重播
-class RiseMemory { val seen = HashSet<Any>() }
+class RiseMemory {
+    val seen = HashSet<Any>()
+}
+
 val LocalRiseMemory = androidx.compose.runtime.staticCompositionLocalOf<RiseMemory?> { null }
 
 // 入场错峰：首次出现时自下而上浮入
@@ -606,33 +925,92 @@ val PagePadding = PaddingValues(horizontal = Space.page)
 
 @Composable
 fun CircleBadge(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = Space.s, vertical = Space.xxs)) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = Space.s, vertical = Space.xxs)
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }
 
 // 筛选 chip：选中与未选中都有可辨认的底色，颜色、圆角和字重一起过渡；长按另有操作时先于点按触发
 @Composable
-fun Pill(text: String, count: Int?, selected: Boolean, icon: ImageVector? = null, feedback: Buzz? = Buzz.Segment, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun Pill(
+    text: String,
+    count: Int?,
+    selected: Boolean,
+    icon: ImageVector? = null,
+    feedback: Buzz? = Buzz.Segment,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val buzz = rememberBuzz()
     val c = selectionColors(selected)
-    val corner by animateDpAsState(if (selected) Radius.m else ChipHeight / 2, Motion.fastSpatial(), label = "chipc")
+    val corner by
+        animateDpAsState(
+            if (selected) Radius.m else ChipHeight / 2,
+            Motion.fastSpatial(),
+            label = "chipc",
+        )
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(corner)
     Row(
-        Modifier.pressScale(source, PressedScale).onLongPress(onLongClick?.let { long -> { buzz(Buzz.Select); long() } })
-            .heightIn(min = ChipHeight).clip(shape).background(c.container)
-            .selectable(selected, interactionSource = source, indication = ripple(), role = Role.Tab) { (if (selected) Buzz.Tap else feedback)?.let(buzz); onClick() }
+        Modifier.pressScale(source, PressedScale)
+            .onLongPress(
+                onLongClick?.let { long ->
+                    {
+                        buzz(Buzz.Select)
+                        long()
+                    }
+                }
+            )
+            .heightIn(min = ChipHeight)
+            .clip(shape)
+            .background(c.container)
+            .selectable(
+                selected,
+                interactionSource = source,
+                indication = ripple(),
+                role = Role.Tab,
+            ) {
+                (if (selected) Buzz.Tap else feedback)?.let(buzz)
+                onClick()
+            }
             .padding(start = if (icon != null) Space.s else Space.l, end = Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, null, tint = c.content, modifier = Modifier.size(FilterChipDefaults.IconSize)); Spacer(Modifier.width(Space.s)) }
-        Row {
-            Text(text, style = MaterialTheme.typography.labelLarge, color = c.content, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
-            if (count != null) Text(
-                "$count", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = c.content.copy(alpha = CountAlpha),
-                maxLines = 1, modifier = Modifier.alignByBaseline().padding(start = Space.s),
+        if (icon != null) {
+            Icon(
+                icon,
+                null,
+                tint = c.content,
+                modifier = Modifier.size(FilterChipDefaults.IconSize),
             )
+            Spacer(Modifier.width(Space.s))
+        }
+        Row {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                color = c.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alignByBaseline(),
+            )
+            if (count != null)
+                Text(
+                    "$count",
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = c.content.copy(alpha = CountAlpha),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline().padding(start = Space.s),
+                )
         }
     }
 }
@@ -643,8 +1021,18 @@ class SelectionColors(val container: Color, val content: Color)
 @Composable
 fun selectionColors(selected: Boolean): SelectionColors {
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primary else scheme.surfaceContainerHigh, Motion.defaultEffects(), label = "selbg")
-    val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurfaceVariant, Motion.defaultEffects(), label = "selfg")
+    val bg by
+        animateColorAsState(
+            if (selected) scheme.primary else scheme.surfaceContainerHigh,
+            Motion.defaultEffects(),
+            label = "selbg",
+        )
+    val fg by
+        animateColorAsState(
+            if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+            Motion.defaultEffects(),
+            label = "selfg",
+        )
     return SelectionColors(bg, fg)
 }
 
@@ -655,13 +1043,32 @@ fun ActionPill(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.pressScale(source, PressedScale).heightIn(min = ChipHeight).clip(CircleShape).border(1.dp, scheme.outlineVariant, CircleShape)
-            .clickable(interactionSource = source, indication = ripple(), role = Role.Button) { buzz(Buzz.Tap); onClick() }
+        Modifier.pressScale(source, PressedScale)
+            .heightIn(min = ChipHeight)
+            .clip(CircleShape)
+            .border(1.dp, scheme.outlineVariant, CircleShape)
+            .clickable(interactionSource = source, indication = ripple(), role = Role.Button) {
+                buzz(Buzz.Tap)
+                onClick()
+            }
             .padding(start = if (icon != null) Space.m else Space.l, end = Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, null, tint = scheme.primary, modifier = Modifier.size(FilterChipDefaults.IconSize)); Spacer(Modifier.width(Space.s)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1)
+        if (icon != null) {
+            Icon(
+                icon,
+                null,
+                tint = scheme.primary,
+                modifier = Modifier.size(FilterChipDefaults.IconSize),
+            )
+            Spacer(Modifier.width(Space.s))
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -670,19 +1077,25 @@ private const val PressedScale = 0.94f
 private const val CountAlpha = 0.64f
 
 // 长按：在点按之前拦截，触发后吞掉本次手势，避免松手再触发一次点击
-fun Modifier.onLongPress(action: (() -> Unit)?): Modifier = if (action == null) this else pointerInput(action) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
-        if (up == null) {
-            action()
-            do {
-                val e = awaitPointerEvent(PointerEventPass.Initial)
-                e.changes.forEach { it.consume() }
-            } while (e.changes.any { it.pressed })
+fun Modifier.onLongPress(action: (() -> Unit)?): Modifier =
+    if (action == null) this
+    else
+        pointerInput(action) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val up =
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        waitForUpOrCancellation(PointerEventPass.Initial)
+                    }
+                if (up == null) {
+                    action()
+                    do {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        e.changes.forEach { it.consume() }
+                    } while (e.changes.any { it.pressed })
+                }
+            }
         }
-    }
-}
 
 // 多选一切换：M3 Expressive 相连按钮组，选中项由方变圆并填充强调色；fill 时各段等宽撑满整行
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
@@ -703,34 +1116,63 @@ fun ConnectedToggle(
     val scheme = MaterialTheme.colorScheme
     val compact = size == ToggleButtonSize.ExtraSmall
     val height = if (compact) Dim.chip else Dim.touch
-    val colors = androidx.compose.material3.ToggleButtonDefaults.colors(
-        containerColor = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurfaceVariant,
-        checkedContainerColor = checkedColor.takeOrElse { scheme.primary },
-        checkedContentColor = checkedContentColor.takeOrElse { if (checkedColor == Color.Unspecified) scheme.onPrimary else scheme.contentColorFor(checkedColor) },
-    )
+    val colors =
+        androidx.compose.material3.ToggleButtonDefaults.colors(
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = scheme.onSurfaceVariant,
+            checkedContainerColor = checkedColor.takeOrElse { scheme.primary },
+            checkedContentColor =
+                checkedContentColor.takeOrElse {
+                    if (checkedColor == Color.Unspecified) scheme.onPrimary
+                    else scheme.contentColorFor(checkedColor)
+                },
+        )
     Row(
         modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween),
+        horizontalArrangement =
+            Arrangement.spacedBy(
+                androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
             val on = selected == i
             androidx.compose.material3.ToggleButton(
                 checked = on,
-                onCheckedChange = { if (!on) { buzz(Buzz.Segment); onSelect(i) } else buzz(Buzz.Tap) },
-                shapes = when (i) {
-                    0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    count - 1 -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
+                onCheckedChange = {
+                    if (!on) {
+                        buzz(Buzz.Segment)
+                        onSelect(i)
+                    } else buzz(Buzz.Tap)
                 },
+                shapes =
+                    when (i) {
+                        0 ->
+                            androidx.compose.material3.ButtonGroupDefaults
+                                .connectedLeadingButtonShapes()
+                        count - 1 ->
+                            androidx.compose.material3.ButtonGroupDefaults
+                                .connectedTrailingButtonShapes()
+                        else ->
+                            androidx.compose.material3.ButtonGroupDefaults
+                                .connectedMiddleButtonShapes()
+                    },
                 colors = colors,
                 contentPadding = PaddingValues(horizontal = if (compact) Space.m else Space.l),
-                modifier = (if (fill) Modifier.weight(1f) else Modifier).heightIn(min = height)
-                    .semantics { role = Role.RadioButton; if (icon != null) contentDescription = label(i) },
+                modifier =
+                    (if (fill) Modifier.weight(1f) else Modifier).heightIn(min = height).semantics {
+                        role = Role.RadioButton
+                        if (icon != null) contentDescription = label(i)
+                    },
             ) {
                 if (icon != null) Icon(icon(i), null, modifier = Modifier.size(Dim.iconS))
-                else Text(label(i), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                else
+                    Text(
+                        label(i),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
             }
         }
     }
@@ -741,8 +1183,12 @@ fun ConnectedToggle(
 fun LayoutToggle(grid: Boolean, onChange: (Boolean) -> Unit) {
     val modes = listOf(true to Icons.Rounded.GridView, false to Icons.Rounded.ViewAgenda)
     ConnectedToggle(
-        count = 2, selected = if (grid) 0 else 1, onSelect = { onChange(modes[it].first) },
-        modifier = Modifier.padding(end = Space.s), size = ToggleButtonSize.ExtraSmall,
-        label = { if (modes[it].first) "宫格" else "列表" }, icon = { modes[it].second },
+        count = 2,
+        selected = if (grid) 0 else 1,
+        onSelect = { onChange(modes[it].first) },
+        modifier = Modifier.padding(end = Space.s),
+        size = ToggleButtonSize.ExtraSmall,
+        label = { if (modes[it].first) "宫格" else "列表" },
+        icon = { modes[it].second },
     )
 }

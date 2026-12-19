@@ -7,10 +7,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 
 // 4dp 网格间距
 object Space {
@@ -66,33 +66,34 @@ object FloatTokens {
     val sizes = listOf(44.dp, 52.dp, 60.dp)
     val arcRadius = 124.dp
     val arcItem = 52.dp
-    val arcLabelGap = 10.dp       // 按钮名字离按钮内沿的距离（名字放在靠屏幕中间的一侧）
-    val glowExtra = 120.dp        // 柔光晕比按钮外沿多出的半径，菜单背后的亮雾从球心向外渐隐
-    val pad = 20.dp           // 悬浮球窗口四周留白，放得下阴影（6dp 模糊加偏移）不被裁
-    val edge = 4.dp           // 贴边时离屏幕边缘的距离
-    val trashBottom = 112.dp  // 拖动时出现的收起靶，圆心离屏幕底边的距离
-    val trashSize = 56.dp     // 收起靶直径
-    val trashReach = 80.dp    // 球心进入这个半径就算拖进靶里
-    val panelGap = 12.dp      // 悬浮写作面板顶边与球的间距
-    val panelMargin = 12.dp   // 悬浮写作面板左右与底部的留白
+    val arcLabelGap = 10.dp // 按钮名字离按钮内沿的距离（名字放在靠屏幕中间的一侧）
+    val glowExtra = 120.dp // 柔光晕比按钮外沿多出的半径，菜单背后的亮雾从球心向外渐隐
+    val pad = 20.dp // 悬浮球窗口四周留白，放得下阴影（6dp 模糊加偏移）不被裁
+    val edge = 4.dp // 贴边时离屏幕边缘的距离
+    val trashBottom = 112.dp // 拖动时出现的收起靶，圆心离屏幕底边的距离
+    val trashSize = 56.dp // 收起靶直径
+    val trashReach = 80.dp // 球心进入这个半径就算拖进靶里
+    val panelGap = 12.dp // 悬浮写作面板顶边与球的间距
+    val panelMargin = 12.dp // 悬浮写作面板左右与底部的留白
     const val DOCK_HIDE = 0.5f
     const val DOCK_DELAY_MS = 2600L
     const val STAGGER_MS = 34L
-    const val SCRIM = 0.16f          // 菜单遮罩很淡，主要靠柔光晕把底下的应用压下去
-    const val GLOW_ALPHA = 0.97f     // 柔光晕中心的不透明度
-    const val GLOW_TINT = 0.04f      // 柔光晕里混入主色的比例，让光晕和应用表面同一色调
-    const val HOVER_SCALE = 1.2f     // 按住滑过时当前按钮放大
-    const val PANEL_BALL_Y = 0.2f    // 打开写作面板时球移到屏幕高度的这个位置
-    const val PANEL_SCRIM = 0.28f    // 写作面板背后的遮罩
+    const val SCRIM = 0.16f // 菜单遮罩很淡，主要靠柔光晕把底下的应用压下去
+    const val GLOW_ALPHA = 0.97f // 柔光晕中心的不透明度
+    const val GLOW_TINT = 0.04f // 柔光晕里混入主色的比例，让光晕和应用表面同一色调
+    const val HOVER_SCALE = 1.2f // 按住滑过时当前按钮放大
+    const val PANEL_BALL_Y = 0.2f // 打开写作面板时球移到屏幕高度的这个位置
+    const val PANEL_SCRIM = 0.28f // 写作面板背后的遮罩
 }
 
-val MiaoShapes = Shapes(
-    extraSmall = RoundedCornerShape(Radius.xs),
-    small = RoundedCornerShape(Radius.s),
-    medium = RoundedCornerShape(Radius.m),
-    large = RoundedCornerShape(Radius.lx),
-    extraLarge = RoundedCornerShape(Radius.xxl),
-)
+val MiaoShapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(Radius.xs),
+        small = RoundedCornerShape(Radius.s),
+        medium = RoundedCornerShape(Radius.m),
+        large = RoundedCornerShape(Radius.lx),
+        extraLarge = RoundedCornerShape(Radius.xxl),
+    )
 
 // M3 缓动曲线（用于淡入淡出等无需弹性的场合）
 object Easing {
@@ -123,23 +124,50 @@ object Motion {
     val expressiveScheme = MotionScheme.expressive()
     val standardScheme = MotionScheme.standard()
 
-    fun <T> enter(ms: Int = Duration.medium4): FiniteAnimationSpec<T> = tween(ms, easing = Easing.emphasizedDecelerate)
-    fun <T> exit(ms: Int = Duration.short4): FiniteAnimationSpec<T> = tween(ms, easing = Easing.emphasizedAccelerate)
-    fun <T> standard(ms: Int = Duration.medium2): FiniteAnimationSpec<T> = tween(ms, easing = Easing.standard)
+    fun <T> enter(ms: Int = Duration.medium4): FiniteAnimationSpec<T> =
+        tween(ms, easing = Easing.emphasizedDecelerate)
+
+    fun <T> exit(ms: Int = Duration.short4): FiniteAnimationSpec<T> =
+        tween(ms, easing = Easing.emphasizedAccelerate)
+
+    fun <T> standard(ms: Int = Duration.medium2): FiniteAnimationSpec<T> =
+        tween(ms, easing = Easing.standard)
 
     fun <T> fastSpatial(): FiniteAnimationSpec<T> = expressiveScheme.fastSpatialSpec()
+
     fun <T> defaultSpatial(): FiniteAnimationSpec<T> = expressiveScheme.defaultSpatialSpec()
+
     fun <T> slowSpatial(): FiniteAnimationSpec<T> = expressiveScheme.slowSpatialSpec()
+
     fun <T> calmSpatial(): FiniteAnimationSpec<T> = standardScheme.defaultSpatialSpec()
+
     fun <T> fastEffects(): FiniteAnimationSpec<T> = expressiveScheme.fastEffectsSpec()
+
     fun <T> defaultEffects(): FiniteAnimationSpec<T> = expressiveScheme.defaultEffectsSpec()
+
     fun <T> slowEffects(): FiniteAnimationSpec<T> = expressiveScheme.slowEffectsSpec()
+
     fun <T> bouncy(): FiniteAnimationSpec<T> = expressiveScheme.fastSpatialSpec()
+
     fun <T> expressive(): FiniteAnimationSpec<T> = expressiveScheme.defaultSpatialSpec()
 
     // animateItem / animateContentSize 需要像素级收尾阈值，取 standard defaultSpatial 的同一组令牌值
-    val offsetSpatial get() = spring(dampingRatio = SpatialDamping, stiffness = SpatialStiffness, visibilityThreshold = IntOffset(1, 1))
-    val sizeSpatial get() = spring(dampingRatio = SpatialDamping, stiffness = SpatialStiffness, visibilityThreshold = IntSize(1, 1))
+    val offsetSpatial
+        get() =
+            spring(
+                dampingRatio = SpatialDamping,
+                stiffness = SpatialStiffness,
+                visibilityThreshold = IntOffset(1, 1),
+            )
+
+    val sizeSpatial
+        get() =
+            spring(
+                dampingRatio = SpatialDamping,
+                stiffness = SpatialStiffness,
+                visibilityThreshold = IntSize(1, 1),
+            )
+
     private const val SpatialDamping = 0.9f
     private const val SpatialStiffness = 700f
 

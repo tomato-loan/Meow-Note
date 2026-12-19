@@ -28,11 +28,33 @@ object MdImport {
                         inTags = false
                         when (k.lowercase()) {
                             "title" -> if (v.isNotBlank()) title = v.trim().trim('"', '\'')
-                            "tags", "tag" -> if (v.isBlank()) inTags = true else tags += v.trim('[', ']').split(',', ' ').map { it.trim().trim('"', '\'', '#') }.filter { it.isNotEmpty() }
-                            "created", "date" -> created = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).parse(v.trim().take(10))?.time }.getOrNull()
+                            "tags",
+                            "tag" ->
+                                if (v.isBlank()) inTags = true
+                                else
+                                    tags +=
+                                        v.trim('[', ']')
+                                            .split(',', ' ')
+                                            .map { it.trim().trim('"', '\'', '#') }
+                                            .filter { it.isNotEmpty() }
+                            "created",
+                            "date" ->
+                                created =
+                                    runCatching {
+                                            java.text
+                                                .SimpleDateFormat(
+                                                    "yyyy-MM-dd",
+                                                    java.util.Locale.CHINA,
+                                                )
+                                                .parse(v.trim().take(10))
+                                                ?.time
+                                        }
+                                        .getOrNull()
                         }
                     } else if (inTags) {
-                        Regex("""^\s*-\s*(.+)$""").matchEntire(l)?.let { tags += it.groupValues[1].trim().trim('"', '\'', '#') }
+                        Regex("""^\s*-\s*(.+)$""").matchEntire(l)?.let {
+                            tags += it.groupValues[1].trim().trim('"', '\'', '#')
+                        }
                     }
                 }
             }
@@ -41,20 +63,29 @@ object MdImport {
         if (first != null && first.startsWith("# ") && first.removePrefix("# ").trim() == title) {
             text = text.substringAfter(first).trimStart('\n')
         }
-        text = embed.replace(text) { m ->
-            val name = m.groupValues[1].trim()
-            if (isImage(name)) image(name)?.let { "![img]($it)" } ?: "（图片未找到：$name）" else "[[${name.substringBeforeLast(".md")}]]"
-        }
-        text = mdImage.replace(text) { m ->
-            val path = java.net.URLDecoder.decode(m.groupValues[2], "UTF-8")
-            if (isImage(path)) image(path.substringAfterLast('/'))?.let { "![img]($it)" } ?: m.value else m.value
-        }
+        text =
+            embed.replace(text) { m ->
+                val name = m.groupValues[1].trim()
+                if (isImage(name)) image(name)?.let { "![img]($it)" } ?: "（图片未找到：$name）"
+                else "[[${name.substringBeforeLast(".md")}]]"
+            }
+        text =
+            mdImage.replace(text) { m ->
+                val path = java.net.URLDecoder.decode(m.groupValues[2], "UTF-8")
+                if (isImage(path))
+                    image(path.substringAfterLast('/'))?.let { "![img]($it)" } ?: m.value
+                else m.value
+            }
         // 图片必须独占一行，喵记才会识别为图片段
-        text = text.replace(Regex("""(?<=\S)[ \t]*(!\[img]\([^)]+\))""")) { "\n" + it.groupValues[1] }
-            .replace(Regex("""(!\[img]\([^)]+\))[ \t]*(?=\S)""")) { it.groupValues[1] + "\n" }
+        text =
+            text
+                .replace(Regex("""(?<=\S)[ \t]*(!\[img]\([^)]+\))""")) { "\n" + it.groupValues[1] }
+                .replace(Regex("""(!\[img]\([^)]+\))[ \t]*(?=\S)""")) { it.groupValues[1] + "\n" }
         val known = Markdown.tags(text)
         val extra = tags.map { it.replace(' ', '_') }.filter { it.isNotEmpty() && it !in known }
-        val body = text.trimEnd() + if (extra.isNotEmpty()) "\n\n" + extra.joinToString(" ") { "#$it" } else ""
+        val body =
+            text.trimEnd() +
+                if (extra.isNotEmpty()) "\n\n" + extra.joinToString(" ") { "#$it" } else ""
         return Parsed(title, body, created)
     }
 }

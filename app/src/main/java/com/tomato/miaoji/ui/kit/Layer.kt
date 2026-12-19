@@ -1,8 +1,5 @@
 package com.tomato.miaoji.ui.kit
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -22,19 +19,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -68,7 +67,7 @@ internal fun BareWindow() {
                 isAppearanceLightNavigationBars = !dark
             }
         }
-        onDispose { }
+        onDispose {}
     }
 }
 
@@ -94,7 +93,8 @@ internal fun rememberHostSettled(): Boolean {
 
 // 浮层进度：0 为隐藏，1 为完全展开；close() 播完退场再回调
 @Stable
-class OverlayState internal constructor(private val scope: CoroutineScope, private val onDismiss: () -> Unit) {
+class OverlayState
+internal constructor(private val scope: CoroutineScope, private val onDismiss: () -> Unit) {
     val progress = Animatable(0f)
     var closing by mutableStateOf(false)
         private set
@@ -131,10 +131,13 @@ fun DialogFrame(
     LaunchedEffect(Unit) { state.open() }
     Dialog(
         onDismissRequest = { if (dismissible) state.close() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
-            dismissOnBackPress = false, dismissOnClickOutside = false,
-        ),
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
     ) {
         BareWindow()
         BackHandler { if (dismissible) state.close() }
@@ -144,10 +147,15 @@ fun DialogFrame(
                 Modifier.fillMaxSize()
                     .graphicsLayer { alpha = state.progress.value.coerceIn(0f, 1f) }
                     .background(scrim.copy(alpha = ScrimAlpha))
-                    .clickable(interactionSource = null, indication = null, enabled = dismissible) { state.close() }
+                    .clickable(interactionSource = null, indication = null, enabled = dismissible) {
+                        state.close()
+                    }
             )
             Box(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(margin),
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .padding(margin),
                 contentAlignment = Alignment.Center,
                 content = content,
             )
@@ -157,15 +165,22 @@ fun DialogFrame(
 
 // 全屏覆盖层：独立窗口，始终位于底部弹窗等其他窗口之上
 @Composable
-fun FullscreenLayer(onBack: (() -> Unit)?, secure: Boolean = false, content: @Composable () -> Unit) {
+fun FullscreenLayer(
+    onBack: (() -> Unit)?,
+    secure: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     if (!rememberHostSettled()) return
     Dialog(
         onDismissRequest = { onBack?.invoke() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
-            dismissOnBackPress = false, dismissOnClickOutside = false,
-            securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
-        ),
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+            ),
     ) {
         BareWindow()
         BackHandler(enabled = true) { onBack?.invoke() }
@@ -175,8 +190,11 @@ fun FullscreenLayer(onBack: (() -> Unit)?, secure: Boolean = false, content: @Co
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = p.value.coerceIn(0f, 1f)
                 val s = 1.06f - 0.06f * p.value
-                scaleX = s; scaleY = s
+                scaleX = s
+                scaleY = s
             }
-        ) { content() }
+        ) {
+            content()
+        }
     }
 }

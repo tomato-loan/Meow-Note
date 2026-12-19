@@ -3,24 +3,24 @@ package com.tomato.miaoji
 import android.app.Application
 import com.tomato.miaoji.data.Account
 import com.tomato.miaoji.data.Api
-import com.tomato.miaoji.data.QuickCapture
 import com.tomato.miaoji.data.Media
 import com.tomato.miaoji.data.Prefs
+import com.tomato.miaoji.data.QuickCapture
 import com.tomato.miaoji.data.Reminders
 import com.tomato.miaoji.data.Store
 import com.tomato.miaoji.data.Sync
 import com.tomato.miaoji.data.Updater
 import com.tomato.miaoji.widget.NoteWidget
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MiaojiApp : Application() {
     lateinit var prefs: Prefs
@@ -48,7 +48,9 @@ class MiaojiApp : Application() {
         wallpaper = com.tomato.miaoji.data.Wallpaper(this, media)
         api = Api(base = { BuildConfig.API_BASE }, token = { prefs.token })
         updater = Updater(this)
-        log("启动 ${BuildConfig.VERSION_NAME}（${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}，Android ${android.os.Build.VERSION.RELEASE}）")
+        log(
+            "启动 ${BuildConfig.VERSION_NAME}（${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}，Android ${android.os.Build.VERSION.RELEASE}）"
+        )
         account = Account(prefs, api, cacheDir)
         sync = Sync(this, store, prefs, api, media, ::log)
         Reminders.channel(this)
@@ -86,7 +88,8 @@ class MiaojiApp : Application() {
         logs.addLast(line)
         while (logs.size > 300) logs.removeFirst()
         runCatching {
-            if (logFile.length() > 256 * 1024) logFile.writeText(logFile.readText().takeLast(128 * 1024))
+            if (logFile.length() > 256 * 1024)
+                logFile.writeText(logFile.readText().takeLast(128 * 1024))
             logFile.appendText(line + "\n")
         }
     }
@@ -95,7 +98,10 @@ class MiaojiApp : Application() {
     fun runLog(): String = runCatching { logFile.readText() }.getOrDefault(logs.joinToString("\n"))
 
     @Synchronized
-    fun clearRunLog() { logs.clear(); logFile.delete() }
+    fun clearRunLog() {
+        logs.clear()
+        logFile.delete()
+    }
 
     fun crashLog(): String = runCatching { crashFile.readText() }.getOrDefault("")
 
@@ -103,9 +109,10 @@ class MiaojiApp : Application() {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
-                val entry = "==== ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date())}\n" +
-                    "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）  ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}  Android ${android.os.Build.VERSION.RELEASE}\n" +
-                    "线程 ${t.name}\n${e.stackTraceToString()}\n"
+                val entry =
+                    "==== ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date())}\n" +
+                        "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）  ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}  Android ${android.os.Build.VERSION.RELEASE}\n" +
+                        "线程 ${t.name}\n${e.stackTraceToString()}\n"
                 val old = if (crashFile.exists()) crashFile.readText() else ""
                 crashFile.writeText((entry + old).take(200 * 1024))
             }

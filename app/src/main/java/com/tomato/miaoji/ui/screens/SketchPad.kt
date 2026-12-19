@@ -1,11 +1,5 @@
 package com.tomato.miaoji.ui.screens
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
-import com.tomato.miaoji.ui.kit.tapped
-import com.tomato.miaoji.ui.kit.Buzz
-
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -44,10 +38,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,28 +59,46 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.tomato.miaoji.ui.kit.Buzz
 import com.tomato.miaoji.ui.kit.ConfirmDialog
+import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
 
-private class Stroke2(val points: List<Offset>, val color: Color, val width: Float, val eraser: Boolean)
-
-private val inkColors = listOf(
-    Color(0xFF1B2430), Color(0xFF3A6EA5), Color(0xFF7B6CD9), Color(0xFF2E9E83), Color(0xFFE2557A), Color(0xFFF29D38),
+private class Stroke2(
+    val points: List<Offset>,
+    val color: Color,
+    val width: Float,
+    val eraser: Boolean,
 )
+
+private val inkColors =
+    listOf(
+        Color(0xFF1B2430),
+        Color(0xFF3A6EA5),
+        Color(0xFF7B6CD9),
+        Color(0xFF2E9E83),
+        Color(0xFFE2557A),
+        Color(0xFFF29D38),
+    )
 private val widths = listOf(3f, 6f, 12f)
 
-private fun smoothPath(pts: List<Offset>): Path = Path().apply {
-    if (pts.isEmpty()) return@apply
-    moveTo(pts[0].x, pts[0].y)
-    if (pts.size == 1) { lineTo(pts[0].x + 0.1f, pts[0].y); return@apply }
-    for (i in 1 until pts.size) {
-        val p = pts[i - 1]; val c = pts[i]
-        quadraticTo(p.x, p.y, (p.x + c.x) / 2, (p.y + c.y) / 2)
+private fun smoothPath(pts: List<Offset>): Path =
+    Path().apply {
+        if (pts.isEmpty()) return@apply
+        moveTo(pts[0].x, pts[0].y)
+        if (pts.size == 1) {
+            lineTo(pts[0].x + 0.1f, pts[0].y)
+            return@apply
+        }
+        for (i in 1 until pts.size) {
+            val p = pts[i - 1]
+            val c = pts[i]
+            quadraticTo(p.x, p.y, (p.x + c.x) / 2, (p.y + c.y) / 2)
+        }
+        lineTo(pts.last().x, pts.last().y)
     }
-    lineTo(pts.last().x, pts.last().y)
-}
 
 @Composable
 fun SketchPad(onClose: () -> Unit, onSave: (Bitmap) -> Unit) {
@@ -101,17 +115,27 @@ fun SketchPad(onClose: () -> Unit, onSave: (Bitmap) -> Unit) {
     BackHandler { if (strokes.isEmpty()) onClose() else confirmExit = true }
 
     fun render(): Bitmap {
-        val bmp = Bitmap.createBitmap(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val bmp =
+            Bitmap.createBitmap(
+                size.width.coerceAtLeast(1),
+                size.height.coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888,
+            )
         val c = android.graphics.Canvas(bmp)
         c.drawColor(paper.toArgb())
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
-        }
+        val paint =
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
         strokes.forEach { s ->
             paint.color = if (s.eraser) paper.toArgb() else s.color.toArgb()
             paint.strokeWidth = s.width
             val p = android.graphics.Path()
-            s.points.forEachIndexed { i, o -> if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y) }
+            s.points.forEachIndexed { i, o ->
+                if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y)
+            }
             if (s.points.size == 1) p.lineTo(s.points[0].x + 0.1f, s.points[0].y)
             c.drawPath(p, paint)
         }
@@ -128,41 +152,104 @@ fun SketchPad(onClose: () -> Unit, onSave: (Bitmap) -> Unit) {
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = tapped(Buzz.Back) { if (strokes.isEmpty()) onClose() else confirmExit = true }) { Icon(Icons.Rounded.Close, "关闭") }
-                Text("涂鸦", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                IconButton(enabled = strokes.isNotEmpty(), onClick = tapped { redo.add(strokes.removeAt(strokes.lastIndex)) }) { Icon(Icons.AutoMirrored.Rounded.Undo, "撤销") }
-                IconButton(enabled = redo.isNotEmpty(), onClick = tapped { strokes.add(redo.removeAt(redo.lastIndex)) }) { Icon(Icons.AutoMirrored.Rounded.Redo, "重做") }
-                IconButton(enabled = strokes.isNotEmpty(), onClick = tapped { strokes.clear(); redo.clear() }) { Icon(Icons.Rounded.DeleteSweep, "清空") }
+            Row(
+                Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick =
+                        tapped(Buzz.Back) {
+                            if (strokes.isEmpty()) onClose() else confirmExit = true
+                        }
+                ) {
+                    Icon(Icons.Rounded.Close, "关闭")
+                }
+                Text(
+                    "涂鸦",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    enabled = strokes.isNotEmpty(),
+                    onClick = tapped { redo.add(strokes.removeAt(strokes.lastIndex)) },
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, "撤销")
+                }
+                IconButton(
+                    enabled = redo.isNotEmpty(),
+                    onClick = tapped { strokes.add(redo.removeAt(redo.lastIndex)) },
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Redo, "重做")
+                }
+                IconButton(
+                    enabled = strokes.isNotEmpty(),
+                    onClick =
+                        tapped {
+                            strokes.clear()
+                            redo.clear()
+                        },
+                ) {
+                    Icon(Icons.Rounded.DeleteSweep, "清空")
+                }
                 Spacer(Modifier.size(Space.xs))
-                Button(enabled = strokes.isNotEmpty(), onClick = tapped { onSave(render()) }) { Text("插入") }
+                Button(enabled = strokes.isNotEmpty(), onClick = tapped { onSave(render()) }) {
+                    Text("插入")
+                }
                 Spacer(Modifier.size(Space.s))
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.l).clip(RoundedCornerShape(Radius.xl)).background(paper)
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = Space.l)
+                    .clip(RoundedCornerShape(Radius.xl))
+                    .background(paper)
                     .onSizeChanged { size = it }
                     .pointerInput(color, width, eraser) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
-                            live.clear(); live.add(down.position)
+                            live.clear()
+                            live.add(down.position)
                             redo.clear()
                             while (true) {
                                 val ev = awaitPointerEvent()
                                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!ch.pressed) break
-                                if (ch.positionChange() != Offset.Zero) { live.add(ch.position); ch.consume() }
+                                if (ch.positionChange() != Offset.Zero) {
+                                    live.add(ch.position)
+                                    ch.consume()
+                                }
                             }
-                            strokes.add(Stroke2(live.toList(), inkColors[color], widths[width] * density, eraser))
+                            strokes.add(
+                                Stroke2(
+                                    live.toList(),
+                                    inkColors[color],
+                                    widths[width] * density,
+                                    eraser,
+                                )
+                            )
                             live.clear()
                         }
                     }
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     strokes.forEach { s ->
-                        drawPath(smoothPath(s.points), if (s.eraser) paper else s.color, style = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(
+                            smoothPath(s.points),
+                            if (s.eraser) paper else s.color,
+                            style = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
                     }
                     if (live.isNotEmpty()) {
-                        drawPath(smoothPath(live), if (eraser) paper else inkColors[color], style = Stroke(widths[width] * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(
+                            smoothPath(live),
+                            if (eraser) paper else inkColors[color],
+                            style =
+                                Stroke(
+                                    widths[width] * density,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                ),
+                        )
                     }
                 }
             }
@@ -172,10 +259,23 @@ fun SketchPad(onClose: () -> Unit, onSave: (Bitmap) -> Unit) {
             ) {
                 inkColors.forEachIndexed { i, c ->
                     val sel = i == color && !eraser
-                    val ring by animateDpAsState(if (sel) 3.dp else 0.dp, Motion.fastSpatial(), label = "ring")
+                    val ring by
+                        animateDpAsState(
+                            if (sel) 3.dp else 0.dp,
+                            Motion.fastSpatial(),
+                            label = "ring",
+                        )
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).border(ring, MaterialTheme.colorScheme.primary, CircleShape)
-                            .padding(6.dp).clip(CircleShape).background(c).clickable { color = i; eraser = false },
+                        Modifier.size(44.dp)
+                            .clip(CircleShape)
+                            .border(ring, MaterialTheme.colorScheme.primary, CircleShape)
+                            .padding(6.dp)
+                            .clip(CircleShape)
+                            .background(c)
+                            .clickable {
+                                color = i
+                                eraser = false
+                            }
                     )
                 }
             }
@@ -185,20 +285,56 @@ fun SketchPad(onClose: () -> Unit, onSave: (Bitmap) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 widths.forEachIndexed { i, w ->
-                    val bg by animateColorAsState(if (i == width && !eraser) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, Motion.fastEffects(), label = "w")
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(bg).clickable { width = i; eraser = false }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size((w * 1.6f).dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
+                    val bg by
+                        animateColorAsState(
+                            if (i == width && !eraser) MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent,
+                            Motion.fastEffects(),
+                            label = "w",
+                        )
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(bg).clickable {
+                            width = i
+                            eraser = false
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size((w * 1.6f).dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface)
+                        )
                     }
                     Spacer(Modifier.size(Space.s))
                 }
-                val ebg by animateColorAsState(if (eraser) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, Motion.fastEffects(), label = "e")
-                Box(Modifier.size(48.dp).clip(CircleShape).background(ebg).clickable { eraser = !eraser }, contentAlignment = Alignment.Center) {
+                val ebg by
+                    animateColorAsState(
+                        if (eraser) MaterialTheme.colorScheme.secondaryContainer
+                        else Color.Transparent,
+                        Motion.fastEffects(),
+                        label = "e",
+                    )
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(ebg).clickable {
+                        eraser = !eraser
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(Icons.Rounded.AutoFixNormal, "橡皮擦")
                 }
             }
         }
     }
     if (confirmExit) {
-        ConfirmDialog("放弃涂鸦", "当前涂鸦尚未插入笔记，关闭后将丢失。", "放弃", danger = true, dismiss = "继续画", onDismiss = { confirmExit = false }) { onClose() }
+        ConfirmDialog(
+            "放弃涂鸦",
+            "当前涂鸦尚未插入笔记，关闭后将丢失。",
+            "放弃",
+            danger = true,
+            dismiss = "继续画",
+            onDismiss = { confirmExit = false },
+        ) {
+            onClose()
+        }
     }
 }

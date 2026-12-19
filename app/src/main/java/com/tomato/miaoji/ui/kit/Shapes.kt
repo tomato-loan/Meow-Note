@@ -2,11 +2,11 @@
 
 package com.tomato.miaoji.ui.kit
 
+import androidx.compose.material3.toShape
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.material3.toShape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
@@ -15,8 +15,13 @@ import kotlin.math.min
 import kotlin.math.sin
 
 // 曲奇形：半径随角度做余弦起伏，depth 为 0 时退化为圆；起伏深度按瓣数封顶，保证谷底圆润不出尖角
-data class CookieShape(val lobes: Int = 10, val depth: Float = 0.06f, val turn: Float = 0f) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+data class CookieShape(val lobes: Int = 10, val depth: Float = 0.06f, val turn: Float = 0f) :
+    Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val r = min(cx, cy)
@@ -40,5 +45,6 @@ private const val SOFTNESS = 1.4f
 
 // 空状态与强调图形：M3 Expressive 的四角曲奇（4-sided cookie），全 App 只用在空状态和悬浮快记的悬浮球两处
 val BlobShape: Shape
-    @androidx.compose.runtime.Composable get() = androidx.compose.material3.MaterialShapes.Cookie4Sided.toShape()
+    @androidx.compose.runtime.Composable
+    get() = androidx.compose.material3.MaterialShapes.Cookie4Sided.toShape()
 val BadgeShape = CookieShape(lobes = 6, depth = 0.05f)

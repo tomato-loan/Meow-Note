@@ -6,6 +6,7 @@
 - 性能：WORKERS 个引擎实例并行，每个实例 THREADS 个计算线程；排队超过 QUEUE_WAIT 秒直接回 503，
   客户端收到后改用手机本地识别，不让用户干等。
 """
+
 import hmac
 import io
 import json
@@ -35,11 +36,19 @@ RATE_LIMIT = 15  # 每个 IP 每分钟
 # 每个工位一对引擎：PP-OCRv4（中文准）+ PP-OCRv5 识别模型（英文空格准，只用来补英文行）
 engines = queue.Queue()
 for _ in range(WORKERS):
-    engines.put((
-        RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1),
-        RapidOCRv5(params={"Rec.ocr_version": OCRVersion.PPOCRV5, "Rec.model_type": ModelType.MOBILE,
-                           "EngineConfig.onnxruntime.intra_op_num_threads": 2, "Global.log_level": "error"}),
-    ))
+    engines.put(
+        (
+            RapidOCR(intra_op_num_threads=THREADS, inter_op_num_threads=1),
+            RapidOCRv5(
+                params={
+                    "Rec.ocr_version": OCRVersion.PPOCRV5,
+                    "Rec.model_type": ModelType.MOBILE,
+                    "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                    "Global.log_level": "error",
+                }
+            ),
+        )
+    )
 
 hits = {}
 hits_lock = threading.Lock()
@@ -77,9 +86,13 @@ def load_image(data):
 
 # ---------------- 版面重排 ----------------
 
-CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\u2e80-\u2fdf]")
-LIST_RE = re.compile(r"^(\d{1,3}[.、)）]|[（(]\d{1,3}[)）]|[•·●○◦▪■\-*]|[□☐☑✓√✔]|[（(]?[一二三四五六七八九十]{1,3}[、.）)])\s*")
-END_PUNCT = "。！？!?；;」』”\"…"
+CJK_RE = re.compile(
+    r"[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\u2e80-\u2fdf]"
+)
+LIST_RE = re.compile(
+    r"^(\d{1,3}[.、)）]|[（(]\d{1,3}[)）]|[•·●○◦▪■\-*]|[□☐☑✓√✔]|[（(]?[一二三四五六七八九十]{1,3}[、.）)])\s*"
+)
+END_PUNCT = '。！？!?；;」』”"…'
 
 
 def is_cjk(ch):
@@ -141,13 +154,18 @@ def to_rows(items):
                 sep = " "
             text = text + sep + cur["text"]
         width = sum(p["x1"] - p["x0"] for p in parts)
-        out.append({
-            "text": text.strip(),
-            "x0": parts[0]["x0"], "x1": parts[-1]["x1"],
-            "y0": row["y0"], "y1": row["y1"], "cy": (row["y0"] + row["y1"]) / 2,
-            "cs": width / weighted_len("".join(p["text"] for p in parts)),
-            "first": parts[0]["text"],
-        })
+        out.append(
+            {
+                "text": text.strip(),
+                "x0": parts[0]["x0"],
+                "x1": parts[-1]["x1"],
+                "y0": row["y0"],
+                "y1": row["y1"],
+                "cy": (row["y0"] + row["y1"]) / 2,
+                "cs": width / weighted_len("".join(p["text"] for p in parts)),
+                "first": parts[0]["text"],
+            }
+        )
     out.sort(key=lambda r: r["cy"])
     return out
 
@@ -174,11 +192,15 @@ def layout(rows):
     """行 → 段落：看行距、缩进、行尾有没有写到右边界、序号与标题字号"""
     if not rows:
         return ""
-    sizes = [r["cs"] for r in rows if weighted_len(r["text"]) >= 4] or [r["cs"] for r in rows]
+    sizes = [r["cs"] for r in rows if weighted_len(r["text"]) >= 4] or [
+        r["cs"] for r in rows
+    ]
     cs = pct(sizes, 0.5) or 1.0
     left = pct([r["x0"] for r in rows], 0.1)
     right = pct([r["x1"] for r in rows], 0.9)
-    pitches = [b["cy"] - a["cy"] for a, b in zip(rows, rows[1:]) if b["cy"] - a["cy"] > 0]
+    pitches = [
+        b["cy"] - a["cy"] for a, b in zip(rows, rows[1:]) if b["cy"] - a["cy"] > 0
+    ]
     pitch = pct(pitches, 0.25) if pitches else cs * 1.6
 
     blocks = []
@@ -187,7 +209,12 @@ def layout(rows):
         t = r["text"]
         prev = rows[i - 1] if i else None
         far = prev is not None and (r["cy"] - prev["cy"]) > 1.38 * pitch
-        heading = (r["cs"] > 1.3 * cs and weighted_len(t) <= 30 and t[-1:] not in END_PUNCT and len(rows) > 2)
+        heading = (
+            r["cs"] > 1.3 * cs
+            and weighted_len(t) <= 30
+            and t[-1:] not in END_PUNCT
+            and len(rows) > 2
+        )
         box = checkbox(rows, i, left, right, cs)
         m = None if box else LIST_RE.match(t)
         indent = r["x0"] - left > 1.2 * cs
@@ -199,7 +226,13 @@ def layout(rows):
         else:
             item = None
 
-        if cur is None or heading or cur["kind"] == "heading" or item is not None or far:
+        if (
+            cur is None
+            or heading
+            or cur["kind"] == "heading"
+            or item is not None
+            or far
+        ):
             new = True
         elif cur["kind"] == "list":
             # 列表项折行：下一行缩进到序号后面、又不是新的一项，就接在这一项后面
@@ -230,14 +263,18 @@ def layout(rows):
     out = []
     for i, b in enumerate(blocks):
         if i:
-            out.append("\n" if blocks[i - 1]["kind"] == "list" and b["kind"] == "list" else "\n\n")
+            out.append(
+                "\n"
+                if blocks[i - 1]["kind"] == "list" and b["kind"] == "list"
+                else "\n\n"
+            )
         out.append("## " + b["text"] if b["kind"] == "heading" else b["text"])
     return "".join(out).strip()
 
 
 def normalize_list(t, m):
     mark = m.group(1).strip()
-    rest = t[m.end():].strip()
+    rest = t[m.end() :].strip()
     if mark in "□☐":
         return "- [ ] " + rest
     if mark in "☑✓√✔":
@@ -253,9 +290,18 @@ def warp(img, box):
     w = int(max(np.linalg.norm(pts[0] - pts[1]), np.linalg.norm(pts[2] - pts[3])))
     h = int(max(np.linalg.norm(pts[0] - pts[3]), np.linalg.norm(pts[1] - pts[2])))
     pad = max(2, int(h * 0.15))
-    dst = np.array([[pad, pad], [w + pad, pad], [w + pad, h + pad], [pad, h + pad]], dtype=np.float32)
+    dst = np.array(
+        [[pad, pad], [w + pad, pad], [w + pad, h + pad], [pad, h + pad]],
+        dtype=np.float32,
+    )
     m = cv2.getPerspectiveTransform(pts, dst)
-    return cv2.warpPerspective(img, m, (w + 2 * pad, h + 2 * pad), borderMode=cv2.BORDER_REPLICATE, flags=cv2.INTER_CUBIC)
+    return cv2.warpPerspective(
+        img,
+        m,
+        (w + 2 * pad, h + 2 * pad),
+        borderMode=cv2.BORDER_REPLICATE,
+        flags=cv2.INTER_CUBIC,
+    )
 
 
 LATIN_RE = re.compile(r"[A-Za-z]")
@@ -273,20 +319,41 @@ def recognize(img):
         items = []
         for box, text, score in result or []:
             text = (text or "").strip()
-            if not text or float(score) < 0.5 or (len(text) == 1 and float(score) < 0.8):
+            if (
+                not text
+                or float(score) < 0.5
+                or (len(text) == 1 and float(score) < 0.8)
+            ):
                 continue
             # 中文模型会吞掉英文单词之间的空格：英文为主的行再用 PP-OCRv5 识别一遍
             letters = len(LATIN_RE.findall(text))
             if letters >= 8 and letters / len(text) > 0.6:
                 try:
-                    r = latin(warp(img, box), use_det=False, use_cls=False, use_rec=True)
-                    if r.txts and r.scores[0] > 0.8 and abs(len(r.txts[0].replace(" ", "")) - len(text.replace(" ", ""))) <= 3:
+                    r = latin(
+                        warp(img, box), use_det=False, use_cls=False, use_rec=True
+                    )
+                    if (
+                        r.txts
+                        and r.scores[0] > 0.8
+                        and abs(
+                            len(r.txts[0].replace(" ", "")) - len(text.replace(" ", ""))
+                        )
+                        <= 3
+                    ):
                         text = r.txts[0].strip()
                 except Exception:
                     pass
             xs = [p[0] for p in box]
             ys = [p[1] for p in box]
-            items.append({"text": text, "x0": min(xs), "y0": min(ys), "x1": max(xs), "y1": max(ys)})
+            items.append(
+                {
+                    "text": text,
+                    "x0": min(xs),
+                    "y0": min(ys),
+                    "x1": max(xs),
+                    "y1": max(ys),
+                }
+            )
     finally:
         engines.put(eng)
     rows = to_rows(items)
@@ -312,16 +379,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0].rstrip("/").endswith("/ocr/ping"):
             free = engines.qsize()
-            return self.send_json(200, {"ok": True, "engine": "PP-OCR", "free": free, "workers": WORKERS,
-                                        "done": stats["ok"], "busy": stats["busy"], "fail": stats["fail"],
-                                        "avg": round(stats["cost"] / max(1, stats["ok"]), 2)})
+            return self.send_json(
+                200,
+                {
+                    "ok": True,
+                    "engine": "PP-OCR",
+                    "free": free,
+                    "workers": WORKERS,
+                    "done": stats["ok"],
+                    "busy": stats["busy"],
+                    "fail": stats["fail"],
+                    "avg": round(stats["cost"] / max(1, stats["ok"]), 2),
+                },
+            )
         self.send_json(404, {"ok": False, "code": "not_found", "message": "接口不存在"})
 
     def do_POST(self):
         try:
             self.send_json(200, self.handle_ocr())
         except OcrError as e:
-            self.send_json(e.status, {"ok": False, "code": e.code, "message": e.message})
+            self.send_json(
+                e.status, {"ok": False, "code": e.code, "message": e.message}
+            )
 
     def handle_ocr(self):
         size = int(self.headers.get("Content-Length") or 0)
@@ -348,7 +427,13 @@ class Handler(BaseHTTPRequestHandler):
         cost = time.time() - start
         stats["ok"] += 1
         stats["cost"] += cost
-        return {"ok": True, "text": text, "lines": lines, "cost": round(cost, 2), "engine": "cloud"}
+        return {
+            "ok": True,
+            "text": text,
+            "lines": lines,
+            "cost": round(cost, 2),
+            "engine": "cloud",
+        }
 
 
 def main():

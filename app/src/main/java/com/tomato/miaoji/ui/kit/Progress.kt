@@ -49,13 +49,26 @@ fun ProgressRing(
 
 // 定量波浪进度条：上传、下载、导出等有真实进度的流程
 @Composable
-fun ProgressBar(progress: () -> Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
-    LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = color.copy(alpha = TrackAlpha))
+fun ProgressBar(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+) {
+    LinearWavyProgressIndicator(
+        progress = progress,
+        modifier = modifier,
+        color = color,
+        trackColor = color.copy(alpha = TrackAlpha),
+    )
 }
 
 // 5 秒内的短等待：按钮内、图标位的小号加载形状
 @Composable
-fun Busy(modifier: Modifier = Modifier, size: Dp = Dim.icon, color: Color = LoadingIndicatorDefaults.indicatorColor) {
+fun Busy(
+    modifier: Modifier = Modifier,
+    size: Dp = Dim.icon,
+    color: Color = LoadingIndicatorDefaults.indicatorColor,
+) {
     LoadingIndicator(modifier.size(size), color = color)
 }
 

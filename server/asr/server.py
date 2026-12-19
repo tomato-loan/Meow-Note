@@ -81,10 +81,12 @@ def decode(samples, rate):
 
 
 def split_speech(samples):
-    vad = sherpa_onnx.VoiceActivityDetector(vad_config, buffer_size_in_seconds=MAX_SECONDS + 10)
+    vad = sherpa_onnx.VoiceActivityDetector(
+        vad_config, buffer_size_in_seconds=MAX_SECONDS + 10
+    )
     win = vad_config.silero_vad.window_size
     for i in range(0, len(samples), win):
-        vad.accept_waveform(samples[i:i + win])
+        vad.accept_waveform(samples[i : i + win])
         while not vad.empty():
             yield np.array(vad.front.samples, dtype=np.float32)
             vad.pop()
@@ -157,7 +159,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.send_json(200, self.handle_asr())
         except AsrError as e:
-            self.send_json(e.status, {"ok": False, "code": e.code, "message": e.message})
+            self.send_json(
+                e.status, {"ok": False, "code": e.code, "message": e.message}
+            )
 
     def handle_asr(self):
         size = int(self.headers.get("Content-Length") or 0)

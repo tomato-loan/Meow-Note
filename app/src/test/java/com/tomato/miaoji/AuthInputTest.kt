@@ -8,19 +8,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AuthInputTest {
-    @Test fun suggestsCommonDomainTypos() {
+    @Test
+    fun suggestsCommonDomainTypos() {
         assertEquals("12345@qq.com", domainSuggestion("12345@qq.con"))
         assertEquals("a@gmail.com", domainSuggestion("a@gmial.com"))
         assertEquals("a@163.com", domainSuggestion("a@163.cm"))
     }
 
-    @Test fun leavesValidOrUnknownDomainsAlone() {
+    @Test
+    fun leavesValidOrUnknownDomainsAlone() {
         assertNull(domainSuggestion("12345@qq.com"))
         assertNull(domainSuggestion("me@tomato.loan"))
         assertNull(domainSuggestion("no-at-sign"))
     }
 
-    @Test fun passwordEdgesMustNotBeSpaces() {
+    @Test
+    fun passwordEdgesMustNotBeSpaces() {
         assertNotNull(pwProblem(" abc12345"))
         assertNotNull(pwProblem("abc12345 "))
         assertNull(pwProblem("abc 12345"))

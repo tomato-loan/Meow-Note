@@ -1,8 +1,5 @@
 package com.tomato.miaoji.ui.kit
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -10,6 +7,8 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
@@ -23,7 +22,9 @@ val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalAnimScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
-private val containerBounds = BoundsTransform { _: Rect, _: Rect -> spring(dampingRatio = 0.92f, stiffness = 420f) }
+private val containerBounds = BoundsTransform { _: Rect, _: Rect ->
+    spring(dampingRatio = 0.92f, stiffness = 420f)
+}
 
 // 容器变换：列表卡片与详情页共享边界
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -77,13 +78,26 @@ fun Modifier.floatAboveShared(z: Float = 2f): Modifier {
     val anim = LocalAnimScope.current ?: return this
     return with(shared) {
         with(anim) {
-            this@floatAboveShared
-                .renderInSharedTransitionScopeOverlay(zIndexInOverlay = z)
+            this@floatAboveShared.renderInSharedTransitionScopeOverlay(zIndexInOverlay = z)
                 .animateEnterExit(
-                    enter = androidx.compose.animation.fadeIn(com.tomato.miaoji.ui.theme.Motion.defaultEffects()) +
-                        androidx.compose.animation.slideInVertically(com.tomato.miaoji.ui.theme.Motion.offsetSpatial) { it },
-                    exit = androidx.compose.animation.fadeOut(com.tomato.miaoji.ui.theme.Motion.fastEffects()) +
-                        androidx.compose.animation.slideOutVertically(com.tomato.miaoji.ui.theme.Motion.offsetSpatial) { it },
+                    enter =
+                        androidx.compose.animation.fadeIn(
+                            com.tomato.miaoji.ui.theme.Motion.defaultEffects()
+                        ) +
+                            androidx.compose.animation.slideInVertically(
+                                com.tomato.miaoji.ui.theme.Motion.offsetSpatial
+                            ) {
+                                it
+                            },
+                    exit =
+                        androidx.compose.animation.fadeOut(
+                            com.tomato.miaoji.ui.theme.Motion.fastEffects()
+                        ) +
+                            androidx.compose.animation.slideOutVertically(
+                                com.tomato.miaoji.ui.theme.Motion.offsetSpatial
+                            ) {
+                                it
+                            },
                 )
         }
     }
@@ -94,7 +108,10 @@ fun Modifier.floatAboveShared(z: Float = 2f): Modifier {
 fun rememberEntered(timeoutMs: Long = 700): Boolean {
     val anim = LocalAnimScope.current ?: return true
     var late by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(timeoutMs); late = true }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(timeoutMs)
+        late = true
+    }
     return late || anim.transition.currentState == androidx.compose.animation.EnterExitState.Visible
 }
 
@@ -104,8 +121,16 @@ fun Modifier.exitFirst(): Modifier {
     val anim = LocalAnimScope.current ?: return this
     return with(anim) {
         this@exitFirst.animateEnterExit(
-            enter = androidx.compose.animation.fadeIn(com.tomato.miaoji.ui.theme.Motion.defaultEffects()),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.tomato.miaoji.ui.theme.Duration.short2)),
+            enter =
+                androidx.compose.animation.fadeIn(
+                    com.tomato.miaoji.ui.theme.Motion.defaultEffects()
+                ),
+            exit =
+                androidx.compose.animation.fadeOut(
+                    androidx.compose.animation.core.tween(
+                        com.tomato.miaoji.ui.theme.Duration.short2
+                    )
+                ),
         )
     }
 }

@@ -80,16 +80,22 @@ class Sync(
         val (notes, folders, todos) = store.dirty()
         uploadImages(notes)
         val changes = JSONArray()
-        notes.forEach { changes.put(item("note", it.id, it.updated, it.trashedAt < 0, it.toJson())) }
+        notes.forEach {
+            changes.put(item("note", it.id, it.updated, it.trashedAt < 0, it.toJson()))
+        }
         folders.forEach { changes.put(item("folder", it.id, it.updated, it.deleted, it.toJson())) }
         todos.forEach { changes.put(item("todo", it.id, it.updated, it.deleted, it.toJson())) }
 
-        val sentIds = (notes.map { it.id } + folders.map { it.id } + todos.map { it.id }).toHashSet()
+        val sentIds =
+            (notes.map { it.id } + folders.map { it.id } + todos.map { it.id }).toHashSet()
         var cursor = prefs.cursor
         var first = true
         var pulled = 0
         do {
-            val body = JSONObject().put("since", cursor).put("changes", if (first) changes else JSONArray())
+            val body =
+                JSONObject()
+                    .put("since", cursor)
+                    .put("changes", if (first) changes else JSONArray())
             val res = api.post("/sync", body)
             if (first) {
                 store.markClean(
@@ -100,20 +106,31 @@ class Sync(
                 first = false
             }
             val arr = res.getJSONArray("changes")
-            val rn = ArrayList<Note>(); val rf = ArrayList<Folder>(); val rt = ArrayList<Todo>()
+            val rn = ArrayList<Note>()
+            val rf = ArrayList<Folder>()
+            val rt = ArrayList<Todo>()
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val id = o.getString("id"); val upd = o.getLong("updated"); val del = o.optBoolean("deleted")
+                val id = o.getString("id")
+                val upd = o.getLong("updated")
+                val del = o.optBoolean("deleted")
                 val data = o.getJSONObject("data")
                 when (o.getString("kind")) {
-                    "note" -> rn += Note.fromJson(id, upd, data).let { if (del) it.copy(trashedAt = -1, title = "", body = "") else it }
+                    "note" ->
+                        rn +=
+                            Note.fromJson(id, upd, data).let {
+                                if (del) it.copy(trashedAt = -1, title = "", body = "") else it
+                            }
                     "folder" -> rf += Folder.fromJson(id, upd, del, data)
                     "todo" -> rt += Todo.fromJson(id, upd, del, data)
                 }
             }
             store.applyRemote(rn, rf, rt)
             downloadImages(rn)
-            pulled += (0 until arr.length()).count { k -> arr.getJSONObject(k).getString("id") !in sentIds }
+            pulled +=
+                (0 until arr.length()).count { k ->
+                    arr.getJSONObject(k).getString("id") !in sentIds
+                }
             cursor = res.getLong("cursor")
             prefs.cursor = cursor
         } while (res.optBoolean("more"))
@@ -121,30 +138,50 @@ class Sync(
     }
 
     private fun item(kind: String, id: String, updated: Long, deleted: Boolean, data: JSONObject) =
-        JSONObject().put("kind", kind).put("id", id).put("updated", updated).put("deleted", deleted).put("data", data)
+        JSONObject()
+            .put("kind", kind)
+            .put("id", id)
+            .put("updated", updated)
+            .put("deleted", deleted)
+            .put("data", data)
 
-    private suspend fun uploadImages(notes: List<Note>) = withContext(Dispatchers.IO) {
-        val sent = ctx.getSharedPreferences("uploaded", Context.MODE_PRIVATE)
-        notes.flatMap { it.files }.distinct().forEach { name ->
-            if (sent.getBoolean(name, false)) return@forEach
-            val f = media.file(name)
-            if (!f.exists() || f.length() > 5_000_000) return@forEach
-            api.post("/upload", JSONObject().put("name", name).put("data", Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)))
-            sent.edit().putBoolean(name, true).apply()
+    private suspend fun uploadImages(notes: List<Note>) =
+        withContext(Dispatchers.IO) {
+            val sent = ctx.getSharedPreferences("uploaded", Context.MODE_PRIVATE)
+            notes
+                .flatMap { it.files }
+                .distinct()
+                .forEach { name ->
+                    if (sent.getBoolean(name, false)) return@forEach
+                    val f = media.file(name)
+                    if (!f.exists() || f.length() > 5_000_000) return@forEach
+                    api.post(
+                        "/upload",
+                        JSONObject()
+                            .put("name", name)
+                            .put("data", Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)),
+                    )
+                    sent.edit().putBoolean(name, true).apply()
+                }
         }
-    }
 
-    private suspend fun downloadImages(notes: List<Note>) = withContext(Dispatchers.IO) {
-        notes.flatMap { it.files }.distinct().forEach { name ->
-            val f = media.file(name)
-            if (f.exists()) return@forEach
-            runCatching { f.writeBytes(api.bytes("/file/$name")) }.onFailure { log("图片下载失败：$name") }
+    private suspend fun downloadImages(notes: List<Note>) =
+        withContext(Dispatchers.IO) {
+            notes
+                .flatMap { it.files }
+                .distinct()
+                .forEach { name ->
+                    val f = media.file(name)
+                    if (f.exists()) return@forEach
+                    runCatching { f.writeBytes(api.bytes("/file/$name")) }
+                        .onFailure { log("图片下载失败：$name") }
+                }
         }
-    }
 
     private fun onWifi(): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 }

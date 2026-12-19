@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
@@ -54,8 +56,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.ContentScale
@@ -93,9 +93,6 @@ import com.tomato.miaoji.ui.theme.FloatTokens
 import com.tomato.miaoji.ui.theme.MiaojiTheme
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Space
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -103,7 +100,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 private fun Themed(content: @Composable (Settings, Boolean) -> Unit) {
@@ -136,21 +135,51 @@ private fun rememberBallImage(name: String): Bitmap? {
 // 球面：设置了自定义图片就显示图片（可裁成圆形，也可按原图轮廓显示透明背景的图），否则是主色四角曲奇加一个加号。
 // open 为菜单展开进度：默认样式由曲奇化圆、加号转成关闭；自定义图片保持原样，角上浮出一个小关闭标
 @Composable
-internal fun BallFace(s: Settings, size: Dp, open: Float = 0f, iconShift: Float = 0f, modifier: Modifier = Modifier) {
+internal fun BallFace(
+    s: Settings,
+    size: Dp,
+    open: Float = 0f,
+    iconShift: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val img = rememberBallImage(s.floatImage)
     if (img != null) {
         Box(modifier.size(size)) {
             val bmp = remember(img) { img.asImageBitmap() }
-            if (s.floatImageCut) Image(
-                bmp, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().shadow(BallShadow, CircleShape).clip(CircleShape).background(scheme.surfaceContainerHigh),
-            ) else Image(bmp, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            if (open > 0.01f) Box(
-                Modifier.align(Alignment.TopEnd).size(CloseBadge).graphicsLayer { alpha = open.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * open; scaleY = scaleX }
-                    .clip(CircleShape).background(scheme.inverseSurface),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Close, null, tint = scheme.inverseOnSurface, modifier = Modifier.size(CloseBadge * 0.7f)) }
+            if (s.floatImageCut)
+                Image(
+                    bmp,
+                    null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .shadow(BallShadow, CircleShape)
+                            .clip(CircleShape)
+                            .background(scheme.surfaceContainerHigh),
+                )
+            else
+                Image(bmp, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            if (open > 0.01f)
+                Box(
+                    Modifier.align(Alignment.TopEnd)
+                        .size(CloseBadge)
+                        .graphicsLayer {
+                            alpha = open.coerceIn(0f, 1f)
+                            scaleX = 0.5f + 0.5f * open
+                            scaleY = scaleX
+                        }
+                        .clip(CircleShape)
+                        .background(scheme.inverseSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        null,
+                        tint = scheme.inverseOnSurface,
+                        modifier = Modifier.size(CloseBadge * 0.7f),
+                    )
+                }
         }
         return
     }
@@ -158,12 +187,24 @@ internal fun BallFace(s: Settings, size: Dp, open: Float = 0f, iconShift: Float 
     val p = open.coerceIn(0f, 1f)
     val shape = remember(p) { MorphShape(morph, p) }
     Box(
-        modifier.size(size).graphicsLayer { rotationZ = 45f * p }.shadow(BallShadow, shape).clip(shape).background(scheme.primary),
+        modifier
+            .size(size)
+            .graphicsLayer { rotationZ = 45f * p }
+            .shadow(BallShadow, shape)
+            .clip(shape)
+            .background(scheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Add, null, tint = scheme.onPrimary, modifier = Modifier.size(Dim.icon).graphicsLayer {
-            rotationZ = 90f * p; translationX = iconShift * size.toPx()
-        })
+        Icon(
+            Icons.Rounded.Add,
+            null,
+            tint = scheme.onPrimary,
+            modifier =
+                Modifier.size(Dim.icon).graphicsLayer {
+                    rotationZ = 90f * p
+                    translationX = iconShift * size.toPx()
+                },
+        )
     }
 }
 
@@ -186,19 +227,42 @@ private fun BallWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     var leaving by remember { mutableStateOf(false) }
     val right = host.right.value
 
-    LaunchedEffect(s.floatSize) { host.place(); docked = false; settle++ }
+    LaunchedEffect(s.floatSize) {
+        host.place()
+        docked = false
+        settle++
+    }
     // 菜单收起后球回到贴边位置，重新开始闲置计时
-    LaunchedEffect(expanded) { if (!expanded) { docked = false; settle++ } }
+    LaunchedEffect(expanded) {
+        if (!expanded) {
+            docked = false
+            settle++
+        }
+    }
 
     suspend fun moveX(target: Float, bouncy: Boolean) {
-        if (reduce) { host.wx.floatValue = target; host.relayout(); return }
+        if (reduce) {
+            host.wx.floatValue = target
+            host.relayout()
+            return
+        }
         slideX.snapTo(host.wx.floatValue)
-        slideX.animateTo(target, if (bouncy) Motion.defaultSpatial() else Motion.calmSpatial()) { host.wx.floatValue = value; host.relayout() }
+        slideX.animateTo(target, if (bouncy) Motion.defaultSpatial() else Motion.calmSpatial()) {
+            host.wx.floatValue = value
+            host.relayout()
+        }
     }
     suspend fun moveY(target: Float) {
-        if (reduce) { host.wy.floatValue = target; host.relayout(); return }
+        if (reduce) {
+            host.wy.floatValue = target
+            host.relayout()
+            return
+        }
         slideY.snapTo(host.wy.floatValue)
-        slideY.animateTo(target, Motion.defaultSpatial()) { host.wy.floatValue = value; host.relayout() }
+        slideY.animateTo(target, Motion.defaultSpatial()) {
+            host.wy.floatValue = value
+            host.relayout()
+        }
     }
 
     // 写作面板打开时，球移到屏幕上部当面板的“把手”；面板关掉后回到原处
@@ -236,23 +300,41 @@ private fun BallWindow(host: FloatHost, s: Settings, reduce: Boolean) {
         FloatBall.dismissForNow()
     }
     fun tap() {
-        if (panel) { Haptics.play(view, Buzz.Back); FloatBall.requestPanelClose() } else open(false)
+        if (panel) {
+            Haptics.play(view, Buzz.Back)
+            FloatBall.requestPanelClose()
+        } else open(false)
     }
 
-    val ballAlpha by animateFloatAsState(if (touching || panel) 1f else s.floatAlpha, Motion.defaultEffects(), label = "ballAlpha")
+    val ballAlpha by
+        animateFloatAsState(
+            if (touching || panel) 1f else s.floatAlpha,
+            Motion.defaultEffects(),
+            label = "ballAlpha",
+        )
     var pressed by remember { mutableStateOf(false) }
     val hot by host.trashHot
-    val press by animateFloatAsState(
-        when { leaving -> 0f; hot -> TrashBallScale; pressed -> BallPressed; else -> 1f },
-        if (leaving) Motion.fastEffects() else Motion.fastSpatial(), label = "ballPress",
-    )
+    val press by
+        animateFloatAsState(
+            when {
+                leaving -> 0f
+                hot -> TrashBallScale
+                pressed -> BallPressed
+                else -> 1f
+            },
+            if (leaving) Motion.fastEffects() else Motion.fastSpatial(),
+            label = "ballPress",
+        )
     val slop = remember { ViewConfiguration.get(view.context).scaledTouchSlop.toFloat() }
     val longPress = remember { ViewConfiguration.getLongPressTimeout().toLong() }
     val gesture = remember { BallGesture() }
     // 默认样式贴边时加号随球体一起藏进屏幕边缘，不再挪到露出的那一半
     val shift = 0f
 
-    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier
                 // 离屏合成层四周留出阴影的位置，避免阴影被层的边界裁成方块
@@ -260,75 +342,123 @@ private fun BallWindow(host: FloatHost, s: Settings, reduce: Boolean) {
                 .graphicsLayer {
                     // 整颗球（含阴影）先离屏合成再整体变透明，半透明时不会透出阴影的方块
                     compositingStrategy = CompositingStrategy.Offscreen
-                    alpha = ballAlpha * (if (leaving) press else 1f); scaleX = press; scaleY = press
+                    alpha = ballAlpha * (if (leaving) press else 1f)
+                    scaleX = press
+                    scaleY = press
                 }
                 .padding(BallShadowRoom)
                 .semantics {
                     role = Role.Button
                     contentDescription = if (panel) "收起写作面板" else "喵记快记，轻点展开快捷功能"
-                    onClick { tap(); true }
-                    onLongClick { if (!panel) open(false); true }
-                    customActions = listOf(CustomAccessibilityAction("收起悬浮球") { dismiss(); true })
+                    onClick {
+                        tap()
+                        true
+                    }
+                    onLongClick {
+                        if (!panel) open(false)
+                        true
+                    }
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction("收起悬浮球") {
+                                dismiss()
+                                true
+                            }
+                        )
                 }
                 .testTag("float_ball")
                 .pointerInteropFilter { e ->
                     when (e.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             gesture.down(e.rawX, e.rawY)
-                            pressed = true; touching = true
+                            pressed = true
+                            touching = true
                             if (docked) docked = false
                             gesture.longJob = scope.launch {
                                 delay(longPress)
                                 if (!gesture.dragging && !panel) {
-                                    gesture.long = true; pressed = false
+                                    gesture.long = true
+                                    pressed = false
                                     open(hold = true)
                                     host.pointer.value = Offset(e.rawX, e.rawY)
                                 }
                             }
                         }
-                        MotionEvent.ACTION_MOVE -> if (gesture.long) {
-                            host.pointer.value = Offset(e.rawX, e.rawY)
-                        } else {
-                            val dx = e.rawX - gesture.lastX; val dy = e.rawY - gesture.lastY
-                            if (!gesture.dragging && gesture.moved(e.rawX, e.rawY) > slop && !panel) {
-                                gesture.dragging = true; gesture.longJob?.cancel(); pressed = false
-                                Haptics.play(view, Buzz.DragStart)
-                                host.showTrash(true)
-                            }
-                            if (gesture.dragging) {
-                                host.wx.floatValue += dx
-                                host.wy.floatValue = host.clampY(host.wy.floatValue + dy)
-                                host.relayout()
-                                val near = (host.ballCenter() - host.trashCenter()).getDistance() < host.trashRadius()
-                                if (near != host.trashHot.value) {
-                                    host.trashHot.value = near
-                                    Haptics.play(view, if (near) Buzz.Threshold else Buzz.ThresholdBack)
+                        MotionEvent.ACTION_MOVE ->
+                            if (gesture.long) {
+                                host.pointer.value = Offset(e.rawX, e.rawY)
+                            } else {
+                                val dx = e.rawX - gesture.lastX
+                                val dy = e.rawY - gesture.lastY
+                                if (
+                                    !gesture.dragging &&
+                                        gesture.moved(e.rawX, e.rawY) > slop &&
+                                        !panel
+                                ) {
+                                    gesture.dragging = true
+                                    gesture.longJob?.cancel()
+                                    pressed = false
+                                    Haptics.play(view, Buzz.DragStart)
+                                    host.showTrash(true)
                                 }
+                                if (gesture.dragging) {
+                                    host.wx.floatValue += dx
+                                    host.wy.floatValue = host.clampY(host.wy.floatValue + dy)
+                                    host.relayout()
+                                    val near =
+                                        (host.ballCenter() - host.trashCenter()).getDistance() <
+                                            host.trashRadius()
+                                    if (near != host.trashHot.value) {
+                                        host.trashHot.value = near
+                                        Haptics.play(
+                                            view,
+                                            if (near) Buzz.Threshold else Buzz.ThresholdBack,
+                                        )
+                                    }
+                                }
+                                gesture.lastX = e.rawX
+                                gesture.lastY = e.rawY
                             }
-                            gesture.lastX = e.rawX; gesture.lastY = e.rawY
-                        }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
                             gesture.longJob?.cancel()
                             pressed = false
                             when {
-                                gesture.long -> { touching = false; host.endHold() }
+                                gesture.long -> {
+                                    touching = false
+                                    host.endHold()
+                                }
                                 gesture.dragging -> {
                                     val toTrash = host.trashHot.value
                                     host.showTrash(false)
                                     host.trashHot.value = false
                                     if (toTrash) {
                                         leaving = true
-                                        scope.launch { delay(TrashLeaveMs); dismiss() }
+                                        scope.launch {
+                                            delay(TrashLeaveMs)
+                                            dismiss()
+                                        }
                                     } else {
                                         val center = host.wx.floatValue + host.windowPx() / 2f
                                         val toRight = center > host.screenW.intValue / 2f
                                         host.saveSide(toRight)
                                         Haptics.play(view, Buzz.DragEnd)
-                                        scope.launch { moveX(host.edgeX(toRight, false), bouncy = true); touching = false; settle++ }
+                                        scope.launch {
+                                            moveX(host.edgeX(toRight, false), bouncy = true)
+                                            touching = false
+                                            settle++
+                                        }
                                     }
                                 }
-                                e.actionMasked == MotionEvent.ACTION_UP -> { touching = false; tap() }
-                                else -> { touching = false; scope.launch { moveX(host.edgeX(right, false), bouncy = true) }; settle++ }
+                                e.actionMasked == MotionEvent.ACTION_UP -> {
+                                    touching = false
+                                    tap()
+                                }
+                                else -> {
+                                    touching = false
+                                    scope.launch { moveX(host.edgeX(right, false), bouncy = true) }
+                                    settle++
+                                }
                             }
                             gesture.reset()
                         }
@@ -350,10 +480,19 @@ private fun TrashWindow(host: FloatHost, reduce: Boolean) {
     val hot by host.trashHot
     val appear = remember { Animatable(0f) }
     LaunchedEffect(shown) {
-        if (shown) { if (reduce) appear.snapTo(1f) else appear.animateTo(1f, Motion.defaultSpatial()) }
-        else { if (!reduce) appear.animateTo(0f, Motion.fastEffects()); host.trashGone() }
+        if (shown) {
+            if (reduce) appear.snapTo(1f) else appear.animateTo(1f, Motion.defaultSpatial())
+        } else {
+            if (!reduce) appear.animateTo(0f, Motion.fastEffects())
+            host.trashGone()
+        }
     }
-    val grow by animateFloatAsState(if (hot) TrashHotScale else 1f, Motion.fastSpatial(), label = "trashGrow")
+    val grow by
+        animateFloatAsState(
+            if (hot) TrashHotScale else 1f,
+            Motion.fastSpatial(),
+            label = "trashGrow",
+        )
     // 收起不是删除：不用红色，拖进去时换成主色
     val bg = lerp(scheme.inverseSurface, scheme.primary, if (hot) 1f else 0f)
     val fg = if (hot) scheme.onError else scheme.inverseOnSurface
@@ -365,23 +504,40 @@ private fun TrashWindow(host: FloatHost, reduce: Boolean) {
         Canvas(Modifier.fillMaxSize()) {
             val a = appear.value.coerceIn(0f, 1f)
             drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, scheme.scrim.copy(alpha = TrashShade * a)), startY = size.height - TrashShadeHeight.toPx(), endY = size.height),
-                topLeft = Offset(0f, size.height - TrashShadeHeight.toPx()), size = Size(size.width, TrashShadeHeight.toPx()),
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, scheme.scrim.copy(alpha = TrashShade * a)),
+                    startY = size.height - TrashShadeHeight.toPx(),
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height - TrashShadeHeight.toPx()),
+                size = Size(size.width, TrashShadeHeight.toPx()),
             )
         }
         Box(
-            Modifier
-                .offset { IntOffset((c.x - sizePx / 2f).roundToInt(), (c.y - sizePx / 2f).roundToInt()) }
+            Modifier.offset {
+                    IntOffset((c.x - sizePx / 2f).roundToInt(), (c.y - sizePx / 2f).roundToInt())
+                }
                 .size(FloatTokens.trashSize)
                 .graphicsLayer {
                     val a = appear.value
-                    alpha = a.coerceIn(0f, 1f); scaleX = (0.4f + 0.6f * a) * grow; scaleY = scaleX
+                    alpha = a.coerceIn(0f, 1f)
+                    scaleX = (0.4f + 0.6f * a) * grow
+                    scaleY = scaleX
                     translationY = (1f - a) * sizePx
                 }
-                .shadow(ItemShadow, CircleShape).clip(CircleShape).background(bg)
+                .shadow(ItemShadow, CircleShape)
+                .clip(CircleShape)
+                .background(bg)
                 .testTag("float_trash"),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.KeyboardArrowDown, "拖到这里收起悬浮球", tint = fg, modifier = Modifier.size(Dim.icon)) }
+        ) {
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                "拖到这里收起悬浮球",
+                tint = fg,
+                modifier = Modifier.size(Dim.icon),
+            )
+        }
     }
 }
 
@@ -411,7 +567,11 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     val screenH = host.screenH.intValue.toFloat()
     val itemPx = with(density) { FloatTokens.arcItem.toPx() }
     val marginPx = with(density) { (Space.x3 + Space.l).toPx() }
-    val idealR = with(density) { (if (actions.size <= 3) FloatTokens.arcRadius - Space.l else FloatTokens.arcRadius).toPx() }
+    val idealR =
+        with(density) {
+            (if (actions.size <= 3) FloatTokens.arcRadius - Space.l else FloatTokens.arcRadius)
+                .toPx()
+        }
     val radius = max(with(density) { 76.dp.toPx() }, min(idealR, screenH / 2f - marginPx - itemPx))
     val reach = radius + itemPx
 
@@ -422,25 +582,38 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     LaunchedEffect(expanded) {
         if (expanded) {
             val cy = host.wy.floatValue + padPx + ballPx / 2f
-            val target = cy.coerceIn(reach + marginPx, max(reach + marginPx, screenH - reach - marginPx)) - cy
+            val target =
+                cy.coerceIn(reach + marginPx, max(reach + marginPx, screenH - reach - marginPx)) -
+                    cy
             if (reduce) {
-                slideX.snapTo(targetX); open.snapTo(1f); fade.snapTo(1f); lift.snapTo(target); items.forEach { it.snapTo(1f) }; return@LaunchedEffect
+                slideX.snapTo(targetX)
+                open.snapTo(1f)
+                fade.snapTo(1f)
+                lift.snapTo(target)
+                items.forEach { it.snapTo(1f) }
+                return@LaunchedEffect
             }
             coroutineScope {
                 launch { slideX.animateTo(targetX, Motion.defaultSpatial()) }
                 launch { fade.animateTo(1f, Motion.defaultEffects()) }
                 launch { lift.animateTo(target, Motion.defaultSpatial()) }
                 launch { open.animateTo(1f, Motion.defaultSpatial()) }
-                items.forEachIndexed { i, a -> launch { delay(i * FloatTokens.STAGGER_MS); a.animateTo(1f, Motion.defaultSpatial()) } }
+                items.forEachIndexed { i, a ->
+                    launch {
+                        delay(i * FloatTokens.STAGGER_MS)
+                        a.animateTo(1f, Motion.defaultSpatial())
+                    }
+                }
             }
         } else {
-            if (!reduce) coroutineScope {
-                launch { fade.animateTo(0f, Motion.fastEffects()) }
-                launch { open.animateTo(0f, Motion.fastEffects()) }
-                launch { lift.animateTo(0f, Motion.fastEffects()) }
-                launch { slideX.animateTo(targetX, Motion.fastEffects()) }
-                items.forEach { a -> launch { a.animateTo(0f, Motion.fastEffects()) } }
-            }
+            if (!reduce)
+                coroutineScope {
+                    launch { fade.animateTo(0f, Motion.fastEffects()) }
+                    launch { open.animateTo(0f, Motion.fastEffects()) }
+                    launch { lift.animateTo(0f, Motion.fastEffects()) }
+                    launch { slideX.animateTo(targetX, Motion.fastEffects()) }
+                    items.forEach { a -> launch { a.animateTo(0f, Motion.fastEffects()) } }
+                }
             host.menuClosed()
         }
     }
@@ -459,10 +632,14 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     fun itemCenter(i: Int) = Offset(cx, cy) + dir(i) * (radius * items[i].value)
     fun hitTest(p: Offset?): Int {
         if (p == null) return -1
-        var best = -1; var bestD = Float.MAX_VALUE
+        var best = -1
+        var bestD = Float.MAX_VALUE
         actions.indices.forEach { i ->
             val d = (itemCenter(i) - p).getDistance()
-            if (d < itemPx * HitReach && d < bestD) { best = i; bestD = d }
+            if (d < itemPx * HitReach && d < bestD) {
+                best = i
+                bestD = d
+            }
         }
         return best
     }
@@ -478,11 +655,17 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     }
     LaunchedEffect(hovered) {
         hoverAnim.forEachIndexed { i, a ->
-            launch { val t = if (i == hovered) 1f else 0f; if (reduce) a.snapTo(t) else a.animateTo(t, Motion.fastSpatial()) }
+            launch {
+                val t = if (i == hovered) 1f else 0f
+                if (reduce) a.snapTo(t) else a.animateTo(t, Motion.fastSpatial())
+            }
         }
     }
 
-    fun collapse() { host.holding.value = false; expanded = false }
+    fun collapse() {
+        host.holding.value = false
+        expanded = false
+    }
     fun pick(i: Int) {
         val a = actions.getOrNull(i) ?: return
         Haptics.play(view, Buzz.Confirm)
@@ -501,7 +684,8 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     }
 
     Box(
-        Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
+        Modifier.fillMaxSize()
+            .semantics { testTagsAsResourceId = true }
             .pointerInput(actions, right) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -511,7 +695,10 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!c.pressed) break
-                        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (
+                            (c.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        )
+                            moved = true
                         local = c.position
                         c.consume()
                     }
@@ -522,7 +709,7 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
                         !moved -> collapse()
                     }
                 }
-            },
+            }
     ) {
         // 柔光与弧线：柔光从球心长出并向外渐隐，弧线沿按钮的轨道画开
         // 光晕取应用最亮的表面色，再带一点主色，和应用里的表面同源；深色模式下自然变暗
@@ -541,93 +728,153 @@ private fun MenuWindow(host: FloatHost, s: Settings, reduce: Boolean) {
                 Brush.radialGradient(
                     0f to glow.copy(alpha = FloatTokens.GLOW_ALPHA * f),
                     // 按钮和名字所在的一圈保持几乎不透明，底下应用的图标文字不跟名字抢；再往外才渐隐
-                    (reach / r.coerceAtLeast(1f)).coerceIn(0.3f, 0.9f) to glow.copy(alpha = FloatTokens.GLOW_ALPHA * 0.96f * f),
+                    (reach / r.coerceAtLeast(1f)).coerceIn(0.3f, 0.9f) to
+                        glow.copy(alpha = FloatTokens.GLOW_ALPHA * 0.96f * f),
                     1f to glow.copy(alpha = 0f),
-                    center = c, radius = r,
+                    center = c,
+                    radius = r,
                 ),
-                r, c,
+                r,
+                c,
             )
             val n = items.size.coerceAtLeast(1)
             val inset = 90f / n
             val span = 180f - inset * 2
             val sweep = span * (items.lastOrNull()?.value ?: 0f).coerceIn(0f, 1f)
-            if (sweep > 0f) drawArc(track.copy(alpha = f * TrackAlpha), if (right) 270f - inset else -90f + inset, if (right) -sweep else sweep, false,
-                c - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(strokePx))
+            if (sweep > 0f)
+                drawArc(
+                    track.copy(alpha = f * TrackAlpha),
+                    if (right) 270f - inset else -90f + inset,
+                    if (right) -sweep else sweep,
+                    false,
+                    c - Offset(radius, radius),
+                    Size(radius * 2, radius * 2),
+                    style = Stroke(strokePx),
+                )
         }
 
-        val labelGapPx = with(density) { (FloatTokens.arcItem / 2 + FloatTokens.arcLabelGap).toPx() }
+        val labelGapPx =
+            with(density) { (FloatTokens.arcItem / 2 + FloatTokens.arcLabelGap).toPx() }
         actions.forEachIndexed { i, a ->
             val h = hoverAnim[i].value
             val bg = lerp(scheme.surfaceContainerLowest, scheme.primary, h.coerceIn(0f, 1f))
             val fg = lerp(scheme.onSurfaceVariant, scheme.onPrimary, h.coerceIn(0f, 1f))
             Box(
-                Modifier
-                    .offset {
+                Modifier.offset {
                         val p = itemCenter(i)
-                        IntOffset((p.x - itemPx / 2f).roundToInt(), (p.y - itemPx / 2f).roundToInt())
+                        IntOffset(
+                            (p.x - itemPx / 2f).roundToInt(),
+                            (p.y - itemPx / 2f).roundToInt(),
+                        )
                     }
                     .graphicsLayer {
                         val p = items[i].value
                         alpha = (p.coerceIn(0f, 1f) * fade.value).coerceIn(0f, 1f)
-                        scaleX = (0.35f + 0.65f * p) * (1f + (FloatTokens.HOVER_SCALE - 1f) * h); scaleY = scaleX
+                        scaleX = (0.35f + 0.65f * p) * (1f + (FloatTokens.HOVER_SCALE - 1f) * h)
+                        scaleY = scaleX
                         rotationZ = (1f - p) * (if (right) -70f else 70f)
                     }
-                    .size(FloatTokens.arcItem).shadow(ItemShadow, CircleShape).clip(CircleShape).background(bg)
+                    .size(FloatTokens.arcItem)
+                    .shadow(ItemShadow, CircleShape)
+                    .clip(CircleShape)
+                    .background(bg)
                     .semantics {
                         role = Role.Button
                         contentDescription = a.label
-                        onClick(a.label) { pick(i); true }
+                        onClick(a.label) {
+                            pick(i)
+                            true
+                        }
                     }
                     .testTag("float_action_${a.key}"),
                 contentAlignment = Alignment.Center,
-            ) { Icon(a.icon, null, tint = fg, modifier = Modifier.size(Dim.icon)) }
+            ) {
+                Icon(a.icon, null, tint = fg, modifier = Modifier.size(Dim.icon))
+            }
             Text(
                 a.label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (h > 0.5f) FontWeight.Bold else FontWeight.SemiBold),
-                color = lerp(scheme.onSurface, scheme.primary, h.coerceIn(0f, 1f)), maxLines = 1,
-                modifier = Modifier
-                    // 名字已经是按钮的读屏描述，这里不再重复朗读；留一个测试标签方便检查位置
-                    .layout { m, c ->
-                        val pl = m.measure(c.copy(minWidth = 0, minHeight = 0))
-                        layout(c.maxWidth, c.maxHeight) {
-                            val p = itemCenter(i)
-                            val grow = 1f + (FloatTokens.HOVER_SCALE - 1f) * h
-                            val gap = labelGapPx * grow
-                            val x = if (right) p.x - gap - pl.width else p.x + gap
-                            pl.place(x.roundToInt(), (p.y - pl.height / 2f).roundToInt())
+                style =
+                    MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (h > 0.5f) FontWeight.Bold else FontWeight.SemiBold
+                    ),
+                color = lerp(scheme.onSurface, scheme.primary, h.coerceIn(0f, 1f)),
+                maxLines = 1,
+                modifier =
+                    Modifier
+                        // 名字已经是按钮的读屏描述，这里不再重复朗读；留一个测试标签方便检查位置
+                        .layout { m, c ->
+                            val pl = m.measure(c.copy(minWidth = 0, minHeight = 0))
+                            layout(c.maxWidth, c.maxHeight) {
+                                val p = itemCenter(i)
+                                val grow = 1f + (FloatTokens.HOVER_SCALE - 1f) * h
+                                val gap = labelGapPx * grow
+                                val x = if (right) p.x - gap - pl.width else p.x + gap
+                                pl.place(x.roundToInt(), (p.y - pl.height / 2f).roundToInt())
+                            }
                         }
-                    }
-                    // 放在 layout 之后，读屏和测试拿到的是文字本身的位置
-                    .clearAndSetSemantics { testTag = "float_label_${a.key}" }
-                    .graphicsLayer { alpha = (items[i].value.coerceIn(0f, 1f) * fade.value).coerceIn(0f, 1f) },
+                        // 放在 layout 之后，读屏和测试拿到的是文字本身的位置
+                        .clearAndSetSemantics { testTag = "float_label_${a.key}" }
+                        .graphicsLayer {
+                            alpha = (items[i].value.coerceIn(0f, 1f) * fade.value).coerceIn(0f, 1f)
+                        },
             )
         }
 
         // 球：默认样式由曲奇化圆并转成关闭，自定义图片角上浮出关闭标；点它收起
         Box(
-            Modifier
-                .offset { IntOffset((cx - ballPx / 2f).roundToInt(), (cy - ballPx / 2f).roundToInt()) }
+            Modifier.offset {
+                    IntOffset((cx - ballPx / 2f).roundToInt(), (cy - ballPx / 2f).roundToInt())
+                }
                 .size(ballDp)
-                .semantics { role = Role.Button; contentDescription = "收起快捷菜单"; onClick("收起快捷菜单") { collapse(); true } }
-                .testTag("float_ball_open"),
-        ) { BallFace(s, ballDp, open = open.value) }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "收起快捷菜单"
+                    onClick("收起快捷菜单") {
+                        collapse()
+                        true
+                    }
+                }
+                .testTag("float_ball_open")
+        ) {
+            BallFace(s, ballDp, open = open.value)
+        }
     }
 }
 
 private class BallGesture {
-    var startX = 0f; var startY = 0f
-    var lastX = 0f; var lastY = 0f
+    var startX = 0f
+    var startY = 0f
+    var lastX = 0f
+    var lastY = 0f
     var dragging = false
     var long = false
     var longJob: kotlinx.coroutines.Job? = null
-    fun down(x: Float, y: Float) { startX = x; startY = y; lastX = x; lastY = y; dragging = false; long = false }
+
+    fun down(x: Float, y: Float) {
+        startX = x
+        startY = y
+        lastX = x
+        lastY = y
+        dragging = false
+        long = false
+    }
+
     fun moved(x: Float, y: Float) = hypot(x - startX, y - startY)
-    fun reset() { dragging = false; long = false; longJob = null }
+
+    fun reset() {
+        dragging = false
+        long = false
+        longJob = null
+    }
 }
 
 // 圆形到四角曲奇形的形变：取 MaterialShapes 的归一化轮廓，按当前尺寸缩放
 private class MorphShape(private val morph: Morph, private val progress: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
         val p = morph.toPath(progress)
         val m = android.graphics.Matrix().apply { setScale(size.width, size.height) }
         p.transform(m)

@@ -1,10 +1,21 @@
 package com.tomato.miaoji.data
 
-data class Revision(val id: Long, val noteId: String, val at: Long, val title: String, val body: String) {
-    val words: Int get() = Blocks.wordCount(Note(title = title, body = body))
+data class Revision(
+    val id: Long,
+    val noteId: String,
+    val at: Long,
+    val title: String,
+    val body: String,
+) {
+    val words: Int
+        get() = Blocks.wordCount(Note(title = title, body = body))
 }
 
-enum class DiffKind { Same, Added, Removed }
+enum class DiffKind {
+    Same,
+    Added,
+    Removed,
+}
 
 data class DiffLine(val kind: DiffKind, val text: String)
 
@@ -20,7 +31,11 @@ object Diff {
         var head = 0
         while (head < a.size && head < b.size && a[head] == b[head]) head++
         var tail = 0
-        while (tail < a.size - head && tail < b.size - head && a[a.size - 1 - tail] == b[b.size - 1 - tail]) tail++
+        while (
+            tail < a.size - head &&
+                tail < b.size - head &&
+                a[a.size - 1 - tail] == b[b.size - 1 - tail]
+        ) tail++
         val am = a.subList(head, a.size - tail)
         val bm = b.subList(head, b.size - tail)
         val out = ArrayList<DiffLine>(a.size + b.size)
@@ -34,18 +49,30 @@ object Diff {
     }
 
     private fun middle(a: List<String>, b: List<String>): List<DiffLine> {
-        val n = a.size; val m = b.size
+        val n = a.size
+        val m = b.size
         val dp = Array(n + 1) { IntArray(m + 1) }
         for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
             dp[i][j] = if (a[i] == b[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
         }
         val out = ArrayList<DiffLine>()
-        var i = 0; var j = 0
+        var i = 0
+        var j = 0
         while (i < n && j < m) {
             when {
-                a[i] == b[j] -> { out += DiffLine(DiffKind.Same, a[i]); i++; j++ }
-                dp[i + 1][j] >= dp[i][j + 1] -> { out += DiffLine(DiffKind.Removed, a[i]); i++ }
-                else -> { out += DiffLine(DiffKind.Added, b[j]); j++ }
+                a[i] == b[j] -> {
+                    out += DiffLine(DiffKind.Same, a[i])
+                    i++
+                    j++
+                }
+                dp[i + 1][j] >= dp[i][j + 1] -> {
+                    out += DiffLine(DiffKind.Removed, a[i])
+                    i++
+                }
+                else -> {
+                    out += DiffLine(DiffKind.Added, b[j])
+                    j++
+                }
             }
         }
         while (i < n) out += DiffLine(DiffKind.Removed, a[i++])
@@ -53,18 +80,28 @@ object Diff {
         return out
     }
 
-    fun stat(d: List<DiffLine>) = DiffStat(d.count { it.kind == DiffKind.Added }, d.count { it.kind == DiffKind.Removed })
+    fun stat(d: List<DiffLine>) =
+        DiffStat(d.count { it.kind == DiffKind.Added }, d.count { it.kind == DiffKind.Removed })
 
     // 只保留改动行及其上下文，长段未改动折叠
     fun hunks(d: List<DiffLine>, context: Int = 2): List<DiffLine?> {
         val keep = BooleanArray(d.size)
         d.forEachIndexed { i, l ->
-            if (l.kind != DiffKind.Same) for (k in (i - context).coerceAtLeast(0)..(i + context).coerceAtMost(d.lastIndex)) keep[k] = true
+            if (l.kind != DiffKind.Same)
+                for (k in
+                    (i - context).coerceAtLeast(0)..(i + context).coerceAtMost(d.lastIndex)) keep[
+                    k] = true
         }
         val out = ArrayList<DiffLine?>()
         var gap = false
         d.forEachIndexed { i, l ->
-            if (keep[i]) { out += l; gap = false } else if (!gap) { out += null; gap = true }
+            if (keep[i]) {
+                out += l
+                gap = false
+            } else if (!gap) {
+                out += null
+                gap = true
+            }
         }
         return out
     }

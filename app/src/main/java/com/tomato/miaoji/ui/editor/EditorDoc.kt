@@ -1,15 +1,14 @@
 package com.tomato.miaoji.ui.editor
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
@@ -30,22 +29,38 @@ private val anyMarker = Regex("""^(\s*)(?:[-*+] \[[ xX]] |[-*+] |\d{1,3}[.)] |> 
 private val headingMarker = Regex("""^#{1,6} """)
 private val slashRe = Regex("""(?:^|\s)/([\p{L}\p{N}]{0,10})$""")
 
-enum class SegKind { Text, Image }
+enum class SegKind {
+    Text,
+    Image,
+}
 
 @Stable
 class Seg(val key: Long, val kind: SegKind, text: String = "", val image: String = "") {
     var value by mutableStateOf(TextFieldValue(Z + text, TextRange(Z.length + text.length)))
     val focus = FocusRequester()
-    val text: String get() = value.text.removePrefix(Z)
-    val selStart: Int get() = (value.selection.min - Z.length).coerceIn(0, text.length)
-    val selEnd: Int get() = (value.selection.max - Z.length).coerceIn(0, text.length)
+    val text: String
+        get() = value.text.removePrefix(Z)
+
+    val selStart: Int
+        get() = (value.selection.min - Z.length).coerceIn(0, text.length)
+
+    val selEnd: Int
+        get() = (value.selection.max - Z.length).coerceIn(0, text.length)
 
     fun set(t: String, start: Int, end: Int = start) {
-        value = TextFieldValue(Z + t, TextRange(Z.length + start.coerceIn(0, t.length), Z.length + end.coerceIn(0, t.length)))
+        value =
+            TextFieldValue(
+                Z + t,
+                TextRange(
+                    Z.length + start.coerceIn(0, t.length),
+                    Z.length + end.coerceIn(0, t.length),
+                ),
+            )
     }
 
     fun line(): String {
-        val t = text; val c = selStart
+        val t = text
+        val c = selStart
         val s = t.lastIndexOf('\n', c - 1) + 1
         val e = t.indexOf('\n', c).let { if (it < 0) t.length else it }
         return t.substring(s, e)
@@ -59,15 +74,25 @@ class EditorDoc(title: String, body: String) {
     var focusedKey by mutableStateOf<Long?>(null)
     var pendingFocus by mutableStateOf<Triple<Long, Int, Int>?>(null)
 
-    init { load(body) }
+    init {
+        load(body)
+    }
 
     fun load(body: String) {
         segs.clear()
         val buf = ArrayList<String>()
-        fun flush() { if (buf.isNotEmpty()) { chunks(buf).forEach { segs += text(it) }; buf.clear() } }
+        fun flush() {
+            if (buf.isNotEmpty()) {
+                chunks(buf).forEach { segs += text(it) }
+                buf.clear()
+            }
+        }
         for (l in body.split('\n')) {
             val m = localImage.matchEntire(l.trim())
-            if (m != null) { flush(); segs += Seg(seq++, SegKind.Image, image = m.groupValues[1]) } else buf += l
+            if (m != null) {
+                flush()
+                segs += Seg(seq++, SegKind.Image, image = m.groupValues[1])
+            } else buf += l
         }
         flush()
         ensureTail()
@@ -77,13 +102,20 @@ class EditorDoc(title: String, body: String) {
     private fun chunks(lines: List<String>): List<String> {
         if (lines.sumOf { it.length + 1 } <= CHUNK) return listOf(lines.joinToString("\n"))
         val out = ArrayList<String>()
-        var from = 0; var size = 0; var fence = false
+        var from = 0
+        var size = 0
+        var fence = false
         for (i in lines.indices) {
             val l = lines[i]
             if (l.trimStart().let { it.startsWith("```") || it.startsWith("~~~") }) fence = !fence
             size += l.length + 1
-            val cut = !fence && i < lines.lastIndex && (size >= CHUNK && l.isBlank() || size >= CHUNK * 3)
-            if (cut) { out += lines.subList(from, i + 1).joinToString("\n"); from = i + 1; size = 0 }
+            val cut =
+                !fence && i < lines.lastIndex && (size >= CHUNK && l.isBlank() || size >= CHUNK * 3)
+            if (cut) {
+                out += lines.subList(from, i + 1).joinToString("\n")
+                from = i + 1
+                size = 0
+            }
         }
         if (from < lines.size) out += lines.subList(from, lines.size).joinToString("\n")
         return out
@@ -95,14 +127,21 @@ class EditorDoc(title: String, body: String) {
         if (segs.isEmpty() || segs.last().kind == SegKind.Image) segs += text()
     }
 
-    fun body(): String = segs.joinToString("\n") { if (it.kind == SegKind.Image) "![img](${it.image})" else it.text }.trimEnd()
+    fun body(): String =
+        segs
+            .joinToString("\n") { if (it.kind == SegKind.Image) "![img](${it.image})" else it.text }
+            .trimEnd()
 
-    val focused: Seg? get() = segs.firstOrNull { it.key == focusedKey && it.kind == SegKind.Text }
+    val focused: Seg?
+        get() = segs.firstOrNull { it.key == focusedKey && it.kind == SegKind.Text }
 
     // 没有焦点时落到最后一个文字段，保证工具栏总有作用对象
-    private fun target(): Seg = focused ?: segs.lastOrNull { it.kind == SegKind.Text } ?: text().also { segs += it }
+    private fun target(): Seg =
+        focused ?: segs.lastOrNull { it.kind == SegKind.Text } ?: text().also { segs += it }
 
-    fun focus(s: Seg, start: Int = s.text.length, end: Int = start) { pendingFocus = Triple(s.key, start, end) }
+    fun focus(s: Seg, start: Int = s.text.length, end: Int = start) {
+        pendingFocus = Triple(s.key, start, end)
+    }
 
     fun slashQuery(): String? {
         val s = focused ?: return null
@@ -123,14 +162,28 @@ class EditorDoc(title: String, body: String) {
     fun onChange(s: Seg, v: TextFieldValue) {
         val i = segs.indexOf(s)
         if (i < 0) return
-        if (!v.text.startsWith(Z)) { mergeUp(i, v.text); return }
+        if (!v.text.startsWith(Z)) {
+            mergeUp(i, v.text)
+            return
+        }
         val old = s.value
         val sel = v.selection
-        val fixed = if (sel.start < Z.length || sel.end < Z.length)
-            v.copy(selection = TextRange(sel.start.coerceAtLeast(Z.length), sel.end.coerceAtLeast(Z.length))) else v
-        if (fixed.text.length == old.text.length + 1 && fixed.selection.collapsed && fixed.selection.start > Z.length &&
-            fixed.text[fixed.selection.start - 1] == '\n' &&
-            old.text == fixed.text.removeRange(fixed.selection.start - 1, fixed.selection.start)
+        val fixed =
+            if (sel.start < Z.length || sel.end < Z.length)
+                v.copy(
+                    selection =
+                        TextRange(
+                            sel.start.coerceAtLeast(Z.length),
+                            sel.end.coerceAtLeast(Z.length),
+                        )
+                )
+            else v
+        if (
+            fixed.text.length == old.text.length + 1 &&
+                fixed.selection.collapsed &&
+                fixed.selection.start > Z.length &&
+                fixed.text[fixed.selection.start - 1] == '\n' &&
+                old.text == fixed.text.removeRange(fixed.selection.start - 1, fixed.selection.start)
         ) {
             s.value = fixed
             continueList(s)
@@ -141,15 +194,27 @@ class EditorDoc(title: String, body: String) {
 
     // 回车时延续列表、序号、任务和引用；空项回车则结束列表
     private fun continueList(s: Seg) {
-        val t = s.text; val c = s.selStart
+        val t = s.text
+        val c = s.selStart
         val prevEnd = c - 1
         val prevStart = t.lastIndexOf('\n', prevEnd - 1) + 1
         val prev = t.substring(prevStart, prevEnd)
-        val (marker, empty) = taskLine.matchEntire(prev)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3].isBlank() }
-            ?: orderedLine.matchEntire(prev)?.let { "${it.groupValues[1]}${it.groupValues[2].toInt() + 1}${it.groupValues[3]} " to it.groupValues[4].isBlank() }
-            ?: bulletLine.matchEntire(prev)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3].isBlank() }
-            ?: quoteLine.matchEntire(prev)?.takeIf { prev.trimStart().startsWith(">") }?.let { "${it.groupValues[1]}> " to it.groupValues[2].isBlank() }
-            ?: return
+        val (marker, empty) =
+            taskLine.matchEntire(prev)?.let {
+                "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3].isBlank()
+            }
+                ?: orderedLine.matchEntire(prev)?.let {
+                    "${it.groupValues[1]}${it.groupValues[2].toInt() + 1}${it.groupValues[3]} " to
+                        it.groupValues[4].isBlank()
+                }
+                ?: bulletLine.matchEntire(prev)?.let {
+                    "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3].isBlank()
+                }
+                ?: quoteLine
+                    .matchEntire(prev)
+                    ?.takeIf { prev.trimStart().startsWith(">") }
+                    ?.let { "${it.groupValues[1]}> " to it.groupValues[2].isBlank() }
+                ?: return
         if (empty) {
             val nt = t.substring(0, prevStart) + t.substring(c)
             s.set(nt, prevStart)
@@ -173,7 +238,10 @@ class EditorDoc(title: String, body: String) {
                     before.set(before.text + "\n" + t, join + 1)
                     segs.remove(s)
                     focus(before, join + 1)
-                } else { s.set(t, 0); focus(s, 0) }
+                } else {
+                    s.set(t, 0)
+                    focus(s, 0)
+                }
             }
             else -> {
                 val join = prev.text.length
@@ -217,22 +285,27 @@ class EditorDoc(title: String, body: String) {
     }
 
     fun linePrefix(kind: String) = mapLines { lines ->
-        val has = when (kind) {
-            "task" -> lines.all { taskLine.matches(it) }
-            "ordered" -> lines.all { orderedLine.matches(it) }
-            "bullet" -> lines.all { bulletLine.matches(it) && !taskLine.matches(it) }
-            "quote" -> lines.all { it.trimStart().startsWith(">") }
-            else -> false
-        }
+        val has =
+            when (kind) {
+                "task" -> lines.all { taskLine.matches(it) }
+                "ordered" -> lines.all { orderedLine.matches(it) }
+                "bullet" -> lines.all { bulletLine.matches(it) && !taskLine.matches(it) }
+                "quote" -> lines.all { it.trimStart().startsWith(">") }
+                else -> false
+            }
         lines.mapIndexed { idx, l ->
             val indent = l.takeWhile { it == ' ' }
             val bare = l.replaceFirst(anyMarker, "$1").trimStart().replaceFirst(headingMarker, "")
-            if (has) indent + bare else indent + when (kind) {
-                "task" -> "- [ ] "
-                "ordered" -> "${idx + 1}. "
-                "bullet" -> "- "
-                else -> "> "
-            } + bare
+            if (has) indent + bare
+            else
+                indent +
+                    when (kind) {
+                        "task" -> "- [ ] "
+                        "ordered" -> "${idx + 1}. "
+                        "bullet" -> "- "
+                        else -> "> "
+                    } +
+                    bare
         }
     }
 
@@ -240,23 +313,43 @@ class EditorDoc(title: String, body: String) {
         lines.map { l ->
             when {
                 l.contains("- [ ] ") -> l.replaceFirst("- [ ] ", "- [x] ")
-                l.contains("- [x] ") || l.contains("- [X] ") -> l.replaceFirst(Regex("- \\[[xX]] "), "- [ ] ")
+                l.contains("- [x] ") || l.contains("- [X] ") ->
+                    l.replaceFirst(Regex("- \\[[xX]] "), "- [ ] ")
                 else -> l
             }
         }
     }
 
-    fun indent(out: Boolean) = mapLines { lines -> lines.map { if (out) it.removePrefix("  ").let { x -> if (x == it) it.removePrefix(" ") else x } else "  $it" } }
+    fun indent(out: Boolean) = mapLines { lines ->
+        lines.map {
+            if (out) it.removePrefix("  ").let { x -> if (x == it) it.removePrefix(" ") else x }
+            else "  $it"
+        }
+    }
 
     fun wrap(l: String, r: String = l, placeholder: String = "") {
         val s = target()
-        val t = s.text; val a = s.selStart; val b = s.selEnd
+        val t = s.text
+        val a = s.selStart
+        val b = s.selEnd
         if (a >= l.length && t.startsWith(l, a - l.length) && t.startsWith(r, b)) {
-            s.set(t.removeRange(b, b + r.length).removeRange(a - l.length, a), a - l.length, b - l.length)
+            s.set(
+                t.removeRange(b, b + r.length).removeRange(a - l.length, a),
+                a - l.length,
+                b - l.length,
+            )
         } else if (a == b) {
-            s.set(t.substring(0, a) + l + placeholder + r + t.substring(a), a + l.length, a + l.length + placeholder.length)
+            s.set(
+                t.substring(0, a) + l + placeholder + r + t.substring(a),
+                a + l.length,
+                a + l.length + placeholder.length,
+            )
         } else {
-            s.set(t.substring(0, a) + l + t.substring(a, b) + r + t.substring(b), a + l.length, b + l.length)
+            s.set(
+                t.substring(0, a) + l + t.substring(a, b) + r + t.substring(b),
+                a + l.length,
+                b + l.length,
+            )
         }
         focus(s, s.selStart, s.selEnd)
     }
@@ -267,19 +360,23 @@ class EditorDoc(title: String, body: String) {
         if (sel.startsWith("http")) {
             val a = s.selStart
             replaceSelection("[链接文字]($sel)")
-            s.set(s.text, a + 1, a + 5); focus(s, a + 1, a + 5)
+            s.set(s.text, a + 1, a + 5)
+            focus(s, a + 1, a + 5)
         } else {
             val a = s.selStart
             val label = sel.ifEmpty { "链接文字" }
             replaceSelection("[$label](https://)")
             val c = a + label.length + 3 + 8
-            s.set(s.text, c); focus(s, c)
+            s.set(s.text, c)
+            focus(s, c)
         }
     }
 
     fun replaceSelection(r: String) {
         val s = target()
-        val t = s.text; val a = s.selStart; val b = s.selEnd
+        val t = s.text
+        val a = s.selStart
+        val b = s.selEnd
         s.set(t.substring(0, a) + r + t.substring(b), a + r.length)
         focus(s, s.selStart)
     }
@@ -289,19 +386,27 @@ class EditorDoc(title: String, body: String) {
     // 块级内容独占一行，caret 为插入后光标在块内的偏移
     fun insertBlock(block: String, caret: Int = block.length) {
         val s = target()
-        val t = s.text; val a = s.selStart; val b = s.selEnd
+        val t = s.text
+        val a = s.selStart
+        val b = s.selEnd
         val lead = if (a > 0 && t[a - 1] != '\n') "\n" else ""
         val trail = if (b < t.length && t[b] != '\n') "\n" else ""
         val nt = t.substring(0, a) + lead + block + trail + t.substring(b)
         val c = a + lead.length + caret
-        s.set(nt, c); focus(s, c)
+        s.set(nt, c)
+        focus(s, c)
     }
 
     fun insertImage(name: String) {
         val s = focused ?: segs.lastOrNull { it.kind == SegKind.Text }
-        if (s == null) { segs += Seg(seq++, SegKind.Image, image = name); ensureTail(); return }
+        if (s == null) {
+            segs += Seg(seq++, SegKind.Image, image = name)
+            ensureTail()
+            return
+        }
         val i = segs.indexOf(s)
-        val t = s.text; val c = s.selStart
+        val t = s.text
+        val c = s.selStart
         val before = t.substring(0, c).trimEnd('\n')
         val after = t.substring(c).trimStart('\n')
         val img = Seg(seq++, SegKind.Image, image = name)
@@ -320,7 +425,8 @@ class EditorDoc(title: String, body: String) {
         val i = segs.indexOf(s)
         if (i < 0) return
         segs.removeAt(i)
-        val a = segs.getOrNull(i - 1); val b = segs.getOrNull(i)
+        val a = segs.getOrNull(i - 1)
+        val b = segs.getOrNull(i)
         if (a != null && b != null && a.kind == SegKind.Text && b.kind == SegKind.Text) {
             a.set(a.text + "\n" + b.text, a.text.length)
             segs.remove(b)
@@ -331,8 +437,12 @@ class EditorDoc(title: String, body: String) {
     fun count(q: String, ignoreCase: Boolean = true): Int {
         if (q.isEmpty()) return 0
         val body = body()
-        var n = 0; var i = body.indexOf(q, 0, ignoreCase)
-        while (i >= 0) { n++; i = body.indexOf(q, i + q.length, ignoreCase) }
+        var n = 0
+        var i = body.indexOf(q, 0, ignoreCase)
+        while (i >= 0) {
+            n++
+            i = body.indexOf(q, i + q.length, ignoreCase)
+        }
         return n
     }
 
@@ -343,7 +453,9 @@ class EditorDoc(title: String, body: String) {
     }
 
     fun replaceFirst(q: String, r: String, ignoreCase: Boolean = true): Boolean {
-        val s = segs.firstOrNull { it.kind == SegKind.Text && it.text.contains(q, ignoreCase) } ?: return false
+        val s =
+            segs.firstOrNull { it.kind == SegKind.Text && it.text.contains(q, ignoreCase) }
+                ?: return false
         val i = s.text.indexOf(q, 0, ignoreCase)
         s.set(s.text.substring(0, i) + r + s.text.substring(i + q.length), i + r.length)
         focus(s, i, i + r.length)
@@ -371,18 +483,27 @@ class EditorDoc(title: String, body: String) {
 // 编辑态逐帧挂载文字段：首帧只放开头一屏，页面转场结束后每帧追加约一段；要聚焦尚未挂载的段时一次放全
 @Composable
 fun rememberSegLimit(doc: EditorDoc): Int {
-    var shown by remember(doc) {
-        var n = 0; var c = 0
-        while (n < doc.segs.size && c < FIRST_CHARS) { c += weight(doc.segs[n]); n++ }
-        mutableIntStateOf(n.coerceAtLeast(1))
-    }
+    var shown by
+        remember(doc) {
+            var n = 0
+            var c = 0
+            while (n < doc.segs.size && c < FIRST_CHARS) {
+                c += weight(doc.segs[n])
+                n++
+            }
+            mutableIntStateOf(n.coerceAtLeast(1))
+        }
     val entered = com.tomato.miaoji.ui.kit.rememberEntered()
     LaunchedEffect(doc, entered) {
         if (!entered) return@LaunchedEffect
         while (shown < doc.segs.size) {
-            withFrameNanos { }
-            var budget = BATCH_CHARS; var n = shown
-            while (n < doc.segs.size && budget > 0) { budget -= weight(doc.segs[n]); n++ }
+            withFrameNanos {}
+            var budget = BATCH_CHARS
+            var n = shown
+            while (n < doc.segs.size && budget > 0) {
+                budget -= weight(doc.segs[n])
+                n++
+            }
             shown = n
         }
         shown = Int.MAX_VALUE

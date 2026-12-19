@@ -7,10 +7,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 
 // 窗口尺寸等级，断点取自 Material 3 自适应规范：宽 600dp、840dp
-enum class WidthClass { Compact, Medium, Expanded }
+enum class WidthClass {
+    Compact,
+    Medium,
+    Expanded,
+}
 
 data class WindowClass(val width: WidthClass, val shortHeight: Boolean) {
-    val twoPane: Boolean get() = width == WidthClass.Expanded
+    val twoPane: Boolean
+        get() = width == WidthClass.Expanded
 }
 
 val LocalWindowClass = compositionLocalOf { WindowClass(WidthClass.Compact, false) }
@@ -23,7 +28,11 @@ fun rememberWindowClass(): WindowClass {
     val c = LocalConfiguration.current
     return remember(c.screenWidthDp, c.screenHeightDp) {
         WindowClass(
-            when { c.screenWidthDp >= 840 -> WidthClass.Expanded; c.screenWidthDp >= 600 -> WidthClass.Medium; else -> WidthClass.Compact },
+            when {
+                c.screenWidthDp >= 840 -> WidthClass.Expanded
+                c.screenWidthDp >= 600 -> WidthClass.Medium
+                else -> WidthClass.Compact
+            },
             c.screenHeightDp < 480,
         )
     }
@@ -34,6 +43,14 @@ object SystemMotion {
     val reduced = androidx.compose.runtime.mutableStateOf(false)
 
     fun refresh(ctx: android.content.Context) {
-        reduced.value = runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+        reduced.value =
+            runCatching {
+                    Settings.Global.getFloat(
+                        ctx.contentResolver,
+                        Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f,
+                    ) == 0f
+                }
+                .getOrDefault(false)
     }
 }

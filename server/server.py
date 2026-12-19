@@ -1,4 +1,5 @@
 """喵记云端服务：账号、邮箱验证、资料与笔记同步。"""
+
 import base64
 import hashlib
 import hmac
@@ -57,8 +58,7 @@ def db():
 
 def init_db():
     c = db()
-    c.executescript(
-        """
+    c.executescript("""
         CREATE TABLE IF NOT EXISTS users(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT UNIQUE NOT NULL,
@@ -90,8 +90,7 @@ def init_db():
             PRIMARY KEY(uid, kind, id));
         CREATE INDEX IF NOT EXISTS items_seq ON items(uid, seq);
         CREATE TABLE IF NOT EXISTS counters(uid INTEGER PRIMARY KEY, seq INTEGER NOT NULL);
-        """
-    )
+        """)
     c.commit()
 
 
@@ -105,14 +104,16 @@ def sha(s):
 
 def hash_pw(pw):
     salt = secrets.token_bytes(16)
-    dk = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    dk = hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
     return "s1$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(dk).decode()
 
 
 def check_pw(pw, stored):
     try:
         _, s, d = stored.split("$")
-        dk = hashlib.scrypt(pw.encode(), salt=base64.b64decode(s), n=2 ** 14, r=8, p=1, dklen=32)
+        dk = hashlib.scrypt(
+            pw.encode(), salt=base64.b64decode(s), n=2**14, r=8, p=1, dklen=32
+        )
         return hmac.compare_digest(dk, base64.b64decode(d))
     except Exception:
         return False
@@ -133,7 +134,9 @@ def mail_log(to, subject, result):
     # 只记录时间、打码后的收件人、主题和结果，不记录验证码与授权码
     try:
         with open(os.path.join(DATA, "mail.log"), "a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{mask(to)}\t{subject}\t{result}\n")
+            f.write(
+                f"{time.strftime('%Y-%m-%d %H:%M:%S')}\t{mask(to)}\t{subject}\t{result}\n"
+            )
     except OSError:
         pass
 
@@ -148,7 +151,9 @@ def send_mail(to, subject, html):
     msg["Subject"] = Header(subject, "utf-8")
     try:
         with _mail_lock:
-            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=20) as s:
+            with smtplib.SMTP_SSL(
+                SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=20
+            ) as s:
                 s.login(SMTP_USER, SMTP_PASS)
                 s.sendmail(SMTP_USER, [to], msg.as_string())
     except smtplib.SMTPRecipientsRefused:
@@ -164,14 +169,21 @@ def send_mail(to, subject, html):
 
 
 def code_mail(code, purpose):
-    title = {"register": "注册验证码", "reset": "重置密码验证码", "delete": "注销账号验证码"}[purpose]
-    return title, f"""
+    title = {
+        "register": "注册验证码",
+        "reset": "重置密码验证码",
+        "delete": "注销账号验证码",
+    }[purpose]
+    return (
+        title,
+        f"""
 <div style="font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;max-width:440px;margin:24px auto;padding:32px;border-radius:24px;background:#F3F7FC;color:#1B2430">
   <div style="font-size:20px;font-weight:700;color:#3A6EA5">喵记</div>
   <div style="margin-top:20px;font-size:15px">你的{title}：</div>
   <div style="margin:16px 0;font-size:36px;letter-spacing:10px;font-weight:700;color:#1F4E80">{code}</div>
   <div style="font-size:14px;color:#56606C">10 分钟内有效。如非本人操作，请忽略本邮件。</div>
-</div>"""
+</div>""",
+    )
 
 
 def norm_email(v):
@@ -192,13 +204,20 @@ def need_pw(v):
 
 def take_code(email, purpose, code):
     c = db()
-    row = c.execute("SELECT * FROM codes WHERE email=? AND purpose=?", (email, purpose)).fetchone()
+    row = c.execute(
+        "SELECT * FROM codes WHERE email=? AND purpose=?", (email, purpose)
+    ).fetchone()
     if not row or now() - row["sent"] > CODE_TTL:
         raise ApiError(400, "code_expired", "验证码已过期，请重新获取")
     if row["tries"] >= 5:
         raise ApiError(429, "code_locked", "尝试次数过多，请重新获取验证码")
-    if not hmac.compare_digest(row["hash"], sha(email + purpose + (code or "").strip())):
-        c.execute("UPDATE codes SET tries=tries+1 WHERE email=? AND purpose=?", (email, purpose))
+    if not hmac.compare_digest(
+        row["hash"], sha(email + purpose + (code or "").strip())
+    ):
+        c.execute(
+            "UPDATE codes SET tries=tries+1 WHERE email=? AND purpose=?",
+            (email, purpose),
+        )
         c.commit()
         raise ApiError(400, "code_wrong", "验证码不正确")
     c.execute("DELETE FROM codes WHERE email=? AND purpose=?", (email, purpose))
@@ -208,7 +227,10 @@ def issue_token(uid, device):
     raw = secrets.token_urlsafe(32)
     c = db()
     c.execute("DELETE FROM tokens WHERE expires<?", (now(),))
-    c.execute("INSERT INTO tokens VALUES(?,?,?,?)", (sha(raw), uid, device[:80], now() + TOKEN_TTL))
+    c.execute(
+        "INSERT INTO tokens VALUES(?,?,?,?)",
+        (sha(raw), uid, device[:80], now() + TOKEN_TTL),
+    )
     return raw
 
 
@@ -225,7 +247,10 @@ def user_json(u):
 
 def next_seq(uid):
     c = db()
-    c.execute("INSERT INTO counters VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET seq=seq+1", (uid,))
+    c.execute(
+        "INSERT INTO counters VALUES(?,1) ON CONFLICT(uid) DO UPDATE SET seq=seq+1",
+        (uid,),
+    )
     return c.execute("SELECT seq FROM counters WHERE uid=?", (uid,)).fetchone()[0]
 
 
@@ -243,7 +268,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def reply(self, status, obj=None, raw=None, ctype="application/json; charset=utf-8", cache="public, max-age=300"):
+    def reply(
+        self,
+        status,
+        obj=None,
+        raw=None,
+        ctype="application/json; charset=utf-8",
+        cache="public, max-age=300",
+    ):
         body = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -254,8 +286,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self, strict=False, limit=MAX_BODY):
         length = self.headers.get("Content-Length") or "0"
-        if strict and ("Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) > 1
-                       or not re.fullmatch(r"[0-9]{1,19}", length)):
+        if strict and (
+            "Transfer-Encoding" in self.headers
+            or len(self.headers.get_all("Content-Length", [])) > 1
+            or not re.fullmatch(r"[0-9]{1,19}", length)
+        ):
             self.close_connection = True
             raise ApiError(400, "bad_json", "请求长度不正确")
         n = int(length)
@@ -265,7 +300,10 @@ class Handler(BaseHTTPRequestHandler):
         if n == 0:
             return {}
         try:
-            obj = json.loads(self.rfile.read(n).decode(), object_pairs_hook=unique_fields if strict else None)
+            obj = json.loads(
+                self.rfile.read(n).decode(),
+                object_pairs_hook=unique_fields if strict else None,
+            )
             if strict and not isinstance(obj, dict):
                 raise ValueError()
             return obj
@@ -276,10 +314,14 @@ class Handler(BaseHTTPRequestHandler):
         h = self.headers.get("Authorization", "")
         if not h.startswith("Bearer "):
             raise ApiError(401, "unauthorized", "请先登录")
-        row = db().execute(
-            "SELECT u.* FROM tokens t JOIN users u ON u.id=t.uid WHERE t.hash=? AND t.expires>?",
-            (sha(h[7:].strip()), now()),
-        ).fetchone()
+        row = (
+            db()
+            .execute(
+                "SELECT u.* FROM tokens t JOIN users u ON u.id=t.uid WHERE t.hash=? AND t.expires>?",
+                (sha(h[7:].strip()), now()),
+            )
+            .fetchone()
+        )
         if not row:
             raise ApiError(401, "unauthorized", "登录已失效，请重新登录")
         return row
@@ -288,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0].rstrip("/")
         for prefix in ("/miaoji/api", "/api"):
             if path.startswith(prefix):
-                path = path[len(prefix):]
+                path = path[len(prefix) :]
                 break
         fn = ROUTES.get((method, path))
         if fn is None and method == "GET" and path.startswith("/avatar/"):
@@ -305,9 +347,18 @@ class Handler(BaseHTTPRequestHandler):
         except ApiError as e:
             self.reply(e.status, {"ok": False, "code": e.code, "message": e.msg})
         except smtplib.SMTPException:
-            self.reply(502, {"ok": False, "code": "mail_failed", "message": "邮件发送失败，请稍后再试"})
+            self.reply(
+                502,
+                {
+                    "ok": False,
+                    "code": "mail_failed",
+                    "message": "邮件发送失败，请稍后再试",
+                },
+            )
         except Exception:
-            self.reply(500, {"ok": False, "code": "server_error", "message": "服务暂时不可用"})
+            self.reply(
+                500, {"ok": False, "code": "server_error", "message": "服务暂时不可用"}
+            )
 
     def do_GET(self):
         self.handle_any("GET")
@@ -319,7 +370,15 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_any("DELETE")
 
     def ping(self):
-        self.reply(200, {"ok": True, "time": now(), "version": 1, "mail": bool(SMTP_USER and SMTP_PASS)})
+        self.reply(
+            200,
+            {
+                "ok": True,
+                "time": now(),
+                "version": 1,
+                "mail": bool(SMTP_USER and SMTP_PASS),
+            },
+        )
 
     def send_code(self):
         b = self.body()
@@ -333,13 +392,20 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(409, "email_taken", "该邮箱已注册，请直接登录")
         if purpose == "reset" and not exists:
             raise ApiError(404, "no_user", "该邮箱尚未注册")
-        row = c.execute("SELECT sent FROM codes WHERE email=? AND purpose=?", (email, purpose)).fetchone()
+        row = c.execute(
+            "SELECT sent FROM codes WHERE email=? AND purpose=?", (email, purpose)
+        ).fetchone()
         if row and now() - row["sent"] < CODE_GAP:
-            raise ApiError(429, "too_fast", f"请在 {CODE_GAP - (now() - row['sent'])} 秒后重试")
+            raise ApiError(
+                429, "too_fast", f"请在 {CODE_GAP - (now() - row['sent'])} 秒后重试"
+            )
         code = f"{secrets.randbelow(1000000):06d}"
         subject, html = code_mail(code, purpose)
         send_mail(email, f"喵记{subject}", html)
-        c.execute("INSERT OR REPLACE INTO codes VALUES(?,?,?,?,0)", (email, purpose, sha(email + purpose + code), now()))
+        c.execute(
+            "INSERT OR REPLACE INTO codes VALUES(?,?,?,?,0)",
+            (email, purpose, sha(email + purpose + code), now()),
+        )
         c.commit()
         self.reply(200, {"ok": True, "cooldown": CODE_GAP})
 
@@ -352,7 +418,10 @@ class Handler(BaseHTTPRequestHandler):
         if c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             raise ApiError(409, "email_taken", "该邮箱已注册，请直接登录")
         take_code(email, "register", b.get("code"))
-        cur = c.execute("INSERT INTO users(email,pw,nickname,created) VALUES(?,?,?,?)", (email, hash_pw(pw), nick, now()))
+        cur = c.execute(
+            "INSERT INTO users(email,pw,nickname,created) VALUES(?,?,?,?)",
+            (email, hash_pw(pw), nick, now()),
+        )
         uid = cur.lastrowid
         tok = issue_token(uid, b.get("device") or "")
         c.commit()
@@ -369,13 +438,20 @@ class Handler(BaseHTTPRequestHandler):
             recent = [t for t in _login_fails.get(email, []) if t > cutoff]
             _login_fails[email] = recent
         if len(recent) >= LOGIN_MAX_FAILS:
-            raise ApiError(429, "too_many_attempts", "密码错误次数过多，请 15 分钟后再试，或找回密码")
+            raise ApiError(
+                429,
+                "too_many_attempts",
+                "密码错误次数过多，请 15 分钟后再试，或找回密码",
+            )
         u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         if not u:
             time.sleep(0.4)
             raise ApiError(404, "no_user", "这个邮箱还没有注册，请检查是否输错")
         # 首尾多打的空格不算错：先按原样校验，不通过再去掉首尾空格校验一次
-        if not (check_pw(pw, u["pw"]) or (pw != pw.strip() and check_pw(pw.strip(), u["pw"]))):
+        if not (
+            check_pw(pw, u["pw"])
+            or (pw != pw.strip() and check_pw(pw.strip(), u["pw"]))
+        ):
             with _fail_lock:
                 _login_fails.setdefault(email, []).append(now())
             time.sleep(0.4)
@@ -421,7 +497,15 @@ class Handler(BaseHTTPRequestHandler):
         c = db()
         c.execute("UPDATE users SET nickname=?, bio=? WHERE id=?", (nick, bio, u["id"]))
         c.commit()
-        self.reply(200, {"ok": True, "user": user_json(c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone())})
+        self.reply(
+            200,
+            {
+                "ok": True,
+                "user": user_json(
+                    c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+                ),
+            },
+        )
 
     def password(self):
         u = self.auth()
@@ -441,7 +525,11 @@ class Handler(BaseHTTPRequestHandler):
             raw = base64.b64decode(b.get("image") or "", validate=True)
         except Exception:
             raise ApiError(400, "bad_image", "图片格式不正确")
-        if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n" or raw[8:12] == b"WEBP"):
+        if not (
+            raw[:3] == b"\xff\xd8\xff"
+            or raw[:8] == b"\x89PNG\r\n\x1a\n"
+            or raw[8:12] == b"WEBP"
+        ):
             raise ApiError(400, "bad_image", "仅支持 JPG、PNG、WebP 图片")
         if len(raw) > 2 * 1024 * 1024:
             raise ApiError(413, "too_large", "头像不能超过 2 MB")
@@ -450,7 +538,15 @@ class Handler(BaseHTTPRequestHandler):
         c = db()
         c.execute("UPDATE users SET avatar_ver=avatar_ver+1 WHERE id=?", (u["id"],))
         c.commit()
-        self.reply(200, {"ok": True, "user": user_json(c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone())})
+        self.reply(
+            200,
+            {
+                "ok": True,
+                "user": user_json(
+                    c.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+                ),
+            },
+        )
 
     def avatar(self, uid):
         if not uid.isdigit():
@@ -460,7 +556,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "not_found", "头像不存在")
         with open(p, "rb") as f:
             raw = f.read()
-        ctype = "image/png" if raw[:4] == b"\x89PNG" else "image/webp" if raw[8:12] == b"WEBP" else "image/jpeg"
+        ctype = (
+            "image/png"
+            if raw[:4] == b"\x89PNG"
+            else "image/webp" if raw[8:12] == b"WEBP" else "image/jpeg"
+        )
         self.reply(200, raw=raw, ctype=ctype)
 
     def upload_file(self):
@@ -487,7 +587,12 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.exists(p):
             raise ApiError(404, "not_found", "文件不存在")
         with open(p, "rb") as f:
-            self.reply(200, raw=f.read(), ctype="application/octet-stream", cache="private, max-age=300")
+            self.reply(
+                200,
+                raw=f.read(),
+                ctype="application/octet-stream",
+                cache="private, max-age=300",
+            )
 
     def sync(self):
         u = self.auth()
@@ -505,27 +610,56 @@ class Handler(BaseHTTPRequestHandler):
                 if kind not in ("note", "folder", "todo") or not iid:
                     continue
                 upd = int(ch.get("updated") or 0)
-                row = c.execute("SELECT updated FROM items WHERE uid=? AND kind=? AND id=?", (u["id"], kind, iid)).fetchone()
+                row = c.execute(
+                    "SELECT updated FROM items WHERE uid=? AND kind=? AND id=?",
+                    (u["id"], kind, iid),
+                ).fetchone()
                 if row and row["updated"] >= upd:
                     continue
                 data = ch.get("data") or {}
                 deleted = bool(ch.get("deleted"))
                 c.execute(
                     "INSERT OR REPLACE INTO items VALUES(?,?,?,?,?,?,?)",
-                    (u["id"], kind, iid, json.dumps(data, ensure_ascii=False), upd, int(deleted), next_seq(u["id"])),
+                    (
+                        u["id"],
+                        kind,
+                        iid,
+                        json.dumps(data, ensure_ascii=False),
+                        upd,
+                        int(deleted),
+                        next_seq(u["id"]),
+                    ),
                 )
                 applied += 1
         if b.get("pushOnly") is True:
             return self.reply(200, {"ok": True, "applied": applied})
-        rows = c.execute("SELECT * FROM items WHERE uid=? AND seq>? ORDER BY seq LIMIT 2000", (u["id"], since)).fetchall()
+        rows = c.execute(
+            "SELECT * FROM items WHERE uid=? AND seq>? ORDER BY seq LIMIT 2000",
+            (u["id"], since),
+        ).fetchall()
         out = [
-            {"kind": r["kind"], "id": r["id"], "updated": r["updated"], "deleted": bool(r["deleted"]), "data": json.loads(r["data"])}
+            {
+                "kind": r["kind"],
+                "id": r["id"],
+                "updated": r["updated"],
+                "deleted": bool(r["deleted"]),
+                "data": json.loads(r["data"]),
+            }
             for r in rows
         ]
         cursor = rows[-1]["seq"] if rows else since
         total = c.execute("SELECT seq FROM counters WHERE uid=?", (u["id"],)).fetchone()
         more = bool(total and total[0] > cursor)
-        self.reply(200, {"ok": True, "applied": applied, "changes": out, "cursor": cursor, "more": more})
+        self.reply(
+            200,
+            {
+                "ok": True,
+                "applied": applied,
+                "changes": out,
+                "cursor": cursor,
+                "more": more,
+            },
+        )
 
     def delete_account(self):
         u = self.auth()
@@ -558,7 +692,9 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "empty", "日志为空")
         if len(text) > 500_000:
             text = text[-500_000:]
-        device = re.sub(r"[^A-Za-z0-9_\-]+", "_", str(b.get("device") or "unknown"))[:40]
+        device = re.sub(r"[^A-Za-z0-9_\-]+", "_", str(b.get("device") or "unknown"))[
+            :40
+        ]
         day = time.strftime("%Y-%m-%d", time.localtime(t))
         d = os.path.join(LOG_DIR, day)
         os.makedirs(d, exist_ok=True)
@@ -579,7 +715,10 @@ class Handler(BaseHTTPRequestHandler):
     def stats(self):
         u = self.auth()
         c = db()
-        n = c.execute("SELECT COUNT(*) FROM items WHERE uid=? AND kind='note' AND deleted=0", (u["id"],)).fetchone()[0]
+        n = c.execute(
+            "SELECT COUNT(*) FROM items WHERE uid=? AND kind='note' AND deleted=0",
+            (u["id"],),
+        ).fetchone()[0]
         self.reply(200, {"ok": True, "notes": n})
 
 

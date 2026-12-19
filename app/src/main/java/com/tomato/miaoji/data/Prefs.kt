@@ -1,10 +1,10 @@
 package com.tomato.miaoji.data
 
 import android.content.Context
+import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.security.MessageDigest
 
 data class Settings(
     val theme: ThemeMode = ThemeMode.System,
@@ -69,71 +69,105 @@ class Prefs(ctx: Context) {
     private val _s = MutableStateFlow(read())
     val settings: StateFlow<Settings> = _s.asStateFlow()
 
-    private fun read() = Settings(
-        theme = ThemeMode.entries.getOrElse(sp.getInt("theme", 0)) { ThemeMode.System },
-        accent = sp.getInt("accent", 0),
-        dynamicColor = sp.getBoolean("dynamic", false),
-        grid = sp.getBoolean("grid", true),
-        sort = SortMode.entries.getOrElse(sp.getInt("sort", 0)) { SortMode.Updated },
-        fontScale = sp.getFloat("font", 1f),
-        appLock = sp.getBoolean("lock", false),
-        biometric = sp.getBoolean("bio", true),
-        autoSync = sp.getBoolean("autosync", true),
-        wifiOnly = sp.getBoolean("wifi", false),
-        showPreviewImages = sp.getBoolean("previews", true),
-        openInReader = sp.getBoolean("reader", false),
-        dailyGoal = sp.getInt("goal", 300),
-        trashDays = sp.getInt("trashDays", 30),
-        quickCapture = sp.getBoolean("quick", false),
-        dailyReview = sp.getBoolean("review", false),
-        reviewMinutes = sp.getInt("reviewAt", 21 * 60),
-        haptics = sp.getBoolean("haptics", true),
-        wallpaper = sp.getLong("wall", 0),
-        wallBlur = sp.getInt("wallBlur", 24),
-        wallDim = sp.getInt("wallDim", 20),
-        wallFocus = sp.getInt("wallFocus", 1),
-        wallTone = sp.getInt("wallTone", 0),
-        wallGuard = sp.getInt("wallGuard", 1),
-        wallAccent = sp.getBoolean("wallAccent", false),
-        wallHomeOnly = sp.getBoolean("wallHome", false),
-        wallHue = sp.getFloat("wallHue", -1f),
-        wallSat = sp.getFloat("wallSat", 0f),
-        // 已在用的老用户（偏好里已有记录）视为看过引导，只给新装用户展示
-        tour = if (sp.contains("tour")) sp.getInt("tour", 0) else if (sp.all.isEmpty()) 0 else Tour.ALL,
-        cardOrder = sp.getString("cardOrder", "").orEmpty(),
-        hiddenCards = sp.getStringSet("hiddenCards", emptySet()).orEmpty(),
-        diaryStyle = DiaryStyle.entries.firstOrNull { it.name == sp.getString("diaryStyle", null) } ?: DiaryStyle.Classic,
-        pinnedTags = sp.getStringSet("pinnedTags", emptySet()).orEmpty(),
-        floatBall = sp.getBoolean("floatBall", true),
-        floatAlpha = sp.getFloat("floatAlpha", FloatDefaults.ALPHA),
-        floatSize = sp.getInt("floatSize", 1),
-        floatDock = sp.getBoolean("floatDock", true),
-        floatActions = sp.getString("floatActions", null)?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.size >= FloatDefaults.MIN_ACTIONS } ?: FloatDefaults.ACTIONS,
-        floatImage = sp.getString("floatImage", "").orEmpty(),
-        floatImageCut = sp.getBoolean("floatImageCut", true),
-        cloudOcr = sp.getBoolean("cloudOcr", true),
-        testContent = sp.getBoolean("testContent", false),
-    )
+    private fun read() =
+        Settings(
+            theme = ThemeMode.entries.getOrElse(sp.getInt("theme", 0)) { ThemeMode.System },
+            accent = sp.getInt("accent", 0),
+            dynamicColor = sp.getBoolean("dynamic", false),
+            grid = sp.getBoolean("grid", true),
+            sort = SortMode.entries.getOrElse(sp.getInt("sort", 0)) { SortMode.Updated },
+            fontScale = sp.getFloat("font", 1f),
+            appLock = sp.getBoolean("lock", false),
+            biometric = sp.getBoolean("bio", true),
+            autoSync = sp.getBoolean("autosync", true),
+            wifiOnly = sp.getBoolean("wifi", false),
+            showPreviewImages = sp.getBoolean("previews", true),
+            openInReader = sp.getBoolean("reader", false),
+            dailyGoal = sp.getInt("goal", 300),
+            trashDays = sp.getInt("trashDays", 30),
+            quickCapture = sp.getBoolean("quick", false),
+            dailyReview = sp.getBoolean("review", false),
+            reviewMinutes = sp.getInt("reviewAt", 21 * 60),
+            haptics = sp.getBoolean("haptics", true),
+            wallpaper = sp.getLong("wall", 0),
+            wallBlur = sp.getInt("wallBlur", 24),
+            wallDim = sp.getInt("wallDim", 20),
+            wallFocus = sp.getInt("wallFocus", 1),
+            wallTone = sp.getInt("wallTone", 0),
+            wallGuard = sp.getInt("wallGuard", 1),
+            wallAccent = sp.getBoolean("wallAccent", false),
+            wallHomeOnly = sp.getBoolean("wallHome", false),
+            wallHue = sp.getFloat("wallHue", -1f),
+            wallSat = sp.getFloat("wallSat", 0f),
+            // 已在用的老用户（偏好里已有记录）视为看过引导，只给新装用户展示
+            tour =
+                if (sp.contains("tour")) sp.getInt("tour", 0)
+                else if (sp.all.isEmpty()) 0 else Tour.ALL,
+            cardOrder = sp.getString("cardOrder", "").orEmpty(),
+            hiddenCards = sp.getStringSet("hiddenCards", emptySet()).orEmpty(),
+            diaryStyle =
+                DiaryStyle.entries.firstOrNull { it.name == sp.getString("diaryStyle", null) }
+                    ?: DiaryStyle.Classic,
+            pinnedTags = sp.getStringSet("pinnedTags", emptySet()).orEmpty(),
+            floatBall = sp.getBoolean("floatBall", true),
+            floatAlpha = sp.getFloat("floatAlpha", FloatDefaults.ALPHA),
+            floatSize = sp.getInt("floatSize", 1),
+            floatDock = sp.getBoolean("floatDock", true),
+            floatActions =
+                sp.getString("floatActions", null)
+                    ?.split(',')
+                    ?.filter { it.isNotBlank() }
+                    ?.takeIf { it.size >= FloatDefaults.MIN_ACTIONS } ?: FloatDefaults.ACTIONS,
+            floatImage = sp.getString("floatImage", "").orEmpty(),
+            floatImageCut = sp.getBoolean("floatImageCut", true),
+            cloudOcr = sp.getBoolean("cloudOcr", true),
+            testContent = sp.getBoolean("testContent", false),
+        )
 
     fun update(f: (Settings) -> Settings) {
         val n = f(_s.value)
         sp.edit()
-            .putInt("theme", n.theme.ordinal).putInt("accent", n.accent).putBoolean("dynamic", n.dynamicColor)
-            .putBoolean("grid", n.grid).putInt("sort", n.sort.ordinal).putFloat("font", n.fontScale)
-            .putBoolean("lock", n.appLock).putBoolean("bio", n.biometric).putBoolean("autosync", n.autoSync)
-            .putBoolean("wifi", n.wifiOnly).putBoolean("previews", n.showPreviewImages)
-            .putBoolean("reader", n.openInReader).putInt("goal", n.dailyGoal)
-            .putInt("trashDays", n.trashDays).putBoolean("quick", n.quickCapture).putBoolean("review", n.dailyReview)
-            .putInt("reviewAt", n.reviewMinutes).putBoolean("haptics", n.haptics)
-            .putLong("wall", n.wallpaper).putInt("wallBlur", n.wallBlur).putInt("wallDim", n.wallDim)
-            .putInt("wallFocus", n.wallFocus).putInt("wallTone", n.wallTone).putInt("wallGuard", n.wallGuard)
-            .putBoolean("wallAccent", n.wallAccent).putBoolean("wallHome", n.wallHomeOnly)
-            .putFloat("wallHue", n.wallHue).putFloat("wallSat", n.wallSat).putInt("tour", n.tour)
-            .putString("cardOrder", n.cardOrder).putStringSet("hiddenCards", n.hiddenCards)
-            .putString("diaryStyle", n.diaryStyle.name).putStringSet("pinnedTags", n.pinnedTags)
-            .putBoolean("floatBall", n.floatBall).putFloat("floatAlpha", n.floatAlpha).putInt("floatSize", n.floatSize)
-            .putBoolean("floatDock", n.floatDock).putString("floatActions", n.floatActions.joinToString(","))
-            .putString("floatImage", n.floatImage).putBoolean("floatImageCut", n.floatImageCut).putBoolean("cloudOcr", n.cloudOcr)
+            .putInt("theme", n.theme.ordinal)
+            .putInt("accent", n.accent)
+            .putBoolean("dynamic", n.dynamicColor)
+            .putBoolean("grid", n.grid)
+            .putInt("sort", n.sort.ordinal)
+            .putFloat("font", n.fontScale)
+            .putBoolean("lock", n.appLock)
+            .putBoolean("bio", n.biometric)
+            .putBoolean("autosync", n.autoSync)
+            .putBoolean("wifi", n.wifiOnly)
+            .putBoolean("previews", n.showPreviewImages)
+            .putBoolean("reader", n.openInReader)
+            .putInt("goal", n.dailyGoal)
+            .putInt("trashDays", n.trashDays)
+            .putBoolean("quick", n.quickCapture)
+            .putBoolean("review", n.dailyReview)
+            .putInt("reviewAt", n.reviewMinutes)
+            .putBoolean("haptics", n.haptics)
+            .putLong("wall", n.wallpaper)
+            .putInt("wallBlur", n.wallBlur)
+            .putInt("wallDim", n.wallDim)
+            .putInt("wallFocus", n.wallFocus)
+            .putInt("wallTone", n.wallTone)
+            .putInt("wallGuard", n.wallGuard)
+            .putBoolean("wallAccent", n.wallAccent)
+            .putBoolean("wallHome", n.wallHomeOnly)
+            .putFloat("wallHue", n.wallHue)
+            .putFloat("wallSat", n.wallSat)
+            .putInt("tour", n.tour)
+            .putString("cardOrder", n.cardOrder)
+            .putStringSet("hiddenCards", n.hiddenCards)
+            .putString("diaryStyle", n.diaryStyle.name)
+            .putStringSet("pinnedTags", n.pinnedTags)
+            .putBoolean("floatBall", n.floatBall)
+            .putFloat("floatAlpha", n.floatAlpha)
+            .putInt("floatSize", n.floatSize)
+            .putBoolean("floatDock", n.floatDock)
+            .putString("floatActions", n.floatActions.joinToString(","))
+            .putString("floatImage", n.floatImage)
+            .putBoolean("floatImageCut", n.floatImageCut)
+            .putBoolean("cloudOcr", n.cloudOcr)
             .putBoolean("testContent", n.testContent)
             .apply()
         _s.value = n
@@ -144,11 +178,19 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("pin", v).apply()
 
     fun checkPin(pin: String) = pinHash.isNotEmpty() && pinHash == hashPin(pin)
-    fun setPin(pin: String) { pinHash = if (pin.isEmpty()) "" else hashPin(pin) }
+
+    fun setPin(pin: String) {
+        pinHash = if (pin.isEmpty()) "" else hashPin(pin)
+    }
 
     private fun hashPin(pin: String): String {
-        val salt = sp.getString("salt", null) ?: newId().also { sp.edit().putString("salt", it).apply() }
-        return MessageDigest.getInstance("SHA-256").digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
+        val salt =
+            sp.getString("salt", null) ?: newId().also { sp.edit().putString("salt", it).apply() }
+        return MessageDigest.getInstance("SHA-256").digest((salt + pin).toByteArray()).joinToString(
+            ""
+        ) {
+            "%02x".format(it)
+        }
     }
 
     var token: String
@@ -185,7 +227,10 @@ class Prefs(ctx: Context) {
 
     // 按天记录编辑次数，供热力图与连续天数使用，只保留最近 400 天
     fun touchDay(now: Long = System.currentTimeMillis()) {
-        val key = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA).format(java.util.Date(now))
+        val key =
+            java.text
+                .SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA)
+                .format(java.util.Date(now))
         val map = activity().toMutableMap()
         map[key] = (map[key] ?: 0) + 1
         val keep = map.entries.sortedByDescending { it.key }.take(400)
@@ -194,12 +239,20 @@ class Prefs(ctx: Context) {
 
     fun activity(): Map<String, Int> = dayMap("activity")
 
-    private fun dayMap(key: String): Map<String, Int> = (sp.getString(key, "") ?: "").split(',').mapNotNull {
-        val p = it.split(':'); if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 0) else null
-    }.toMap()
+    private fun dayMap(key: String): Map<String, Int> =
+        (sp.getString(key, "") ?: "")
+            .split(',')
+            .mapNotNull {
+                val p = it.split(':')
+                if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 0) else null
+            }
+            .toMap()
 
     private fun addDay(key: String, delta: Int, now: Long) {
-        val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA).format(java.util.Date(now))
+        val day =
+            java.text
+                .SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA)
+                .format(java.util.Date(now))
         val map = dayMap(key).toMutableMap()
         map[day] = (map[day] ?: 0) + delta
         val keep = map.entries.sortedByDescending { it.key }.take(400)
@@ -211,10 +264,16 @@ class Prefs(ctx: Context) {
     private val _words = MutableStateFlow(todayOf("words"))
     val wordsToday: StateFlow<Int> = _words.asStateFlow()
 
-    fun addWords(delta: Int, now: Long = System.currentTimeMillis()) { if (delta > 0) addDay("words", delta, now) }
+    fun addWords(delta: Int, now: Long = System.currentTimeMillis()) {
+        if (delta > 0) addDay("words", delta, now)
+    }
+
     fun words(): Map<String, Int> = dayMap("words")
 
-    private fun todayOf(key: String): Int = dayMap(key)[java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA).format(java.util.Date())] ?: 0
+    private fun todayOf(key: String): Int =
+        dayMap(key)[
+            java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA).format(java.util.Date())]
+            ?: 0
 
     private val _today = MutableStateFlow(Stats.dayKey(System.currentTimeMillis()))
     val today: StateFlow<String> = _today.asStateFlow()
@@ -226,20 +285,50 @@ class Prefs(ctx: Context) {
 
     var smartFolders: List<SmartFolder>
         get() = SmartFolder.decode(sp.getString("smart", "[]") ?: "[]")
-        set(v) { sp.edit().putString("smart", SmartFolder.encode(v)).apply(); _smart.value = v }
+        set(v) {
+            sp.edit().putString("smart", SmartFolder.encode(v)).apply()
+            _smart.value = v
+        }
+
     private val _smart = MutableStateFlow(smartFolders)
     val smart: StateFlow<List<SmartFolder>> = _smart.asStateFlow()
 
     var customTemplates: List<Pair<String, String>>
         get() = runCatching {
             val a = org.json.JSONArray(sp.getString("tpl", "[]"))
-            (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("t") to o.getString("b") } }
-        }.getOrDefault(emptyList())
-        set(v) = sp.edit().putString("tpl", org.json.JSONArray().apply { v.forEach { put(org.json.JSONObject().put("t", it.first).put("b", it.second)) } }.toString()).apply()
+            (0 until a.length()).map {
+                a.getJSONObject(it).let { o -> o.getString("t") to o.getString("b") }
+            }
+        }
+            .getOrDefault(emptyList())
+        set(v) =
+            sp.edit()
+                .putString(
+                    "tpl",
+                    org.json
+                        .JSONArray()
+                        .apply {
+                            v.forEach {
+                                put(org.json.JSONObject().put("t", it.first).put("b", it.second))
+                            }
+                        }
+                        .toString(),
+                )
+                .apply()
 
     var webdav: Triple<String, String, String>
-        get() = Triple(sp.getString("dav_url", "") ?: "", sp.getString("dav_user", "") ?: "", Vault.open(sp.getString("dav_pass", "") ?: ""))
-        set(v) = sp.edit().putString("dav_url", v.first).putString("dav_user", v.second).putString("dav_pass", Vault.seal(v.third)).apply()
+        get() =
+            Triple(
+                sp.getString("dav_url", "") ?: "",
+                sp.getString("dav_user", "") ?: "",
+                Vault.open(sp.getString("dav_pass", "") ?: ""),
+            )
+        set(v) =
+            sp.edit()
+                .putString("dav_url", v.first)
+                .putString("dav_user", v.second)
+                .putString("dav_pass", Vault.seal(v.third))
+                .apply()
 
     var lastDavBackup: Long
         get() = sp.getLong("dav_last", 0)

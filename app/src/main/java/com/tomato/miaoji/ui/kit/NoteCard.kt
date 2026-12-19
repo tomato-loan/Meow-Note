@@ -1,9 +1,5 @@
 package com.tomato.miaoji.ui.kit
 
-import androidx.compose.runtime.getValue
-
-import androidx.compose.ui.draw.drawWithCache
-
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -27,11 +23,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,23 +54,41 @@ import com.tomato.miaoji.ui.theme.noteColor
 
 @Composable
 fun rememberImage(name: String, maxSide: Int): Bitmap? {
-    val bmp by produceState<Bitmap?>(null, name, maxSide) { value = MiaojiApp.instance.media.load(name, maxSide) }
+    val bmp by
+        produceState<Bitmap?>(null, name, maxSide) {
+            value = MiaojiApp.instance.media.load(name, maxSide)
+        }
     return bmp
 }
 
 @Composable
-fun LocalImage(name: String, maxSide: Int, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun LocalImage(
+    name: String,
+    maxSide: Int,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     LocalImage(rememberImage(name, maxSide), modifier, contentScale)
 }
 
 // 已取到（或暂未加载）的位图直接上屏，交给调用方决定何时开始解码
 @Composable
-fun LocalImage(bmp: Bitmap?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
-    val a by animateFloatAsState(if (bmp != null) 1f else 0f, Motion.defaultEffects(), label = "img")
+fun LocalImage(
+    bmp: Bitmap?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val a by
+        animateFloatAsState(if (bmp != null) 1f else 0f, Motion.defaultEffects(), label = "img")
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         if (bmp != null) {
             val img = remember(bmp) { bmp.asImageBitmap() }
-            Image(img, null, contentScale = contentScale, modifier = Modifier.matchParentSize().graphicsLayer { alpha = a })
+            Image(
+                img,
+                null,
+                contentScale = contentScale,
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = a },
+            )
         }
     }
 }
@@ -92,11 +108,19 @@ fun NoteCard(
 ) {
     val dark = LocalDark.current
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(
-        if (selected) scheme.secondaryContainer else noteColor(note.color, dark, scheme.surfaceContainerLow),
-        Motion.defaultEffects(), label = "card",
-    )
-    val corner by animateDpAsState(if (selected) Radius.xxl else Radius.lx, Motion.fastSpatial(), label = "corner")
+    val bg by
+        animateColorAsState(
+            if (selected) scheme.secondaryContainer
+            else noteColor(note.color, dark, scheme.surfaceContainerLow),
+            Motion.defaultEffects(),
+            label = "card",
+        )
+    val corner by
+        animateDpAsState(
+            if (selected) Radius.xxl else Radius.lx,
+            Motion.fastSpatial(),
+            label = "corner",
+        )
     val shape = RoundedCornerShape(corner)
     val source = remember { MutableInteractionSource() }
     val locked = note.secret && !reveal
@@ -114,29 +138,63 @@ fun NoteCard(
             .background(bg)
             .then(if (cover != null) Modifier.cover(cover, veil) else Modifier)
             .then(if (selected) Modifier.border(2.dp, scheme.primary, shape) else Modifier)
-            .combinedClickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                interactionSource = source,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
     ) {
         if (image != null) {
-            LocalImage(image, 480, Modifier.fillMaxWidth().aspectRatio(if (compact) 1.5f else 2.4f).padding(Space.s).clip(RoundedCornerShape(Radius.l)))
+            LocalImage(
+                image,
+                480,
+                Modifier.fillMaxWidth()
+                    .aspectRatio(if (compact) 1.5f else 2.4f)
+                    .padding(Space.s)
+                    .clip(RoundedCornerShape(Radius.l)),
+            )
         }
         Column(
-            Modifier.padding(start = Space.l, end = Space.l, top = if (image != null) Space.xs else Space.l, bottom = Space.m),
+            Modifier.padding(
+                start = Space.l,
+                end = Space.l,
+                top = if (image != null) Space.xs else Space.l,
+                bottom = Space.m,
+            ),
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             if (note.title.isNotBlank()) {
                 Text(
-                    remember(note.title, highlight, accent) { highlighted(note.title, highlight, accent) },
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onSurface,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    remember(note.title, highlight, accent) {
+                        highlighted(note.title, highlight, accent)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (locked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(28.dp).clip(BadgeShape).background(scheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Lock, null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(14.dp))
+                    Box(
+                        Modifier.size(28.dp).clip(BadgeShape).background(scheme.tertiaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Lock,
+                            null,
+                            tint = scheme.onTertiaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
                     }
                     Spacer(Modifier.size(Space.s))
-                    Text("私密内容", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    Text(
+                        "私密内容",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
                 }
             } else Preview(note, compact, highlight, accent)
             if (!locked && note.tags.isNotEmpty()) {
@@ -149,11 +207,36 @@ fun NoteCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
-                Text(Fmt.relative(note.updated), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
-                if (note.checkTotal > 0 && !locked) Progress(note.checkDone, note.checkTotal, accent, bar = !compact)
-                if (note.remindAt > System.currentTimeMillis()) Icon(Icons.Rounded.NotificationsActive, "有提醒", tint = scheme.tertiary, modifier = Modifier.size(16.dp))
-                if (note.starred) Icon(Icons.Rounded.Star, "已收藏", tint = scheme.tertiary, modifier = Modifier.size(16.dp))
-                if (note.pinned) Icon(Icons.Rounded.PushPin, "已置顶", tint = accent, modifier = Modifier.size(16.dp))
+                Text(
+                    Fmt.relative(note.updated),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                if (note.checkTotal > 0 && !locked)
+                    Progress(note.checkDone, note.checkTotal, accent, bar = !compact)
+                if (note.remindAt > System.currentTimeMillis())
+                    Icon(
+                        Icons.Rounded.NotificationsActive,
+                        "有提醒",
+                        tint = scheme.tertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                if (note.starred)
+                    Icon(
+                        Icons.Rounded.Star,
+                        "已收藏",
+                        tint = scheme.tertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                if (note.pinned)
+                    Icon(
+                        Icons.Rounded.PushPin,
+                        "已置顶",
+                        tint = accent,
+                        modifier = Modifier.size(16.dp),
+                    )
             }
         }
     }
@@ -166,7 +249,9 @@ private fun Progress(done: Int, total: Int, accent: Color, bar: Boolean = true) 
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 宫格窄卡只留数字，避免挤掉左侧“x 分钟前”
         if (bar) {
-            Box(Modifier.size(28.dp, 6.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f))) {
+            Box(
+                Modifier.size(28.dp, 6.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f))
+            ) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(CircleShape).background(accent))
             }
             Spacer(Modifier.size(Space.xs))
@@ -185,8 +270,10 @@ private fun Preview(note: Note, compact: Boolean, q: String, accent: Color) {
     if (texts.isNotBlank()) {
         Text(
             body,
-            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-            maxLines = if (compact) 6 else 3, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            maxLines = if (compact) 6 else 3,
+            overflow = TextOverflow.Ellipsis,
         )
     }
     if (checks.isNotEmpty()) {
@@ -195,16 +282,35 @@ private fun Preview(note: Note, compact: Boolean, q: String, accent: Color) {
             checks.take(limit).forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(16.dp).clip(RoundedCornerShape(5.dp))
-                            .then(if (c.done) Modifier.background(accent) else Modifier.border(1.5.dp, scheme.outline, RoundedCornerShape(5.dp))),
+                        Modifier.size(16.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .then(
+                                if (c.done) Modifier.background(accent)
+                                else
+                                    Modifier.border(
+                                        1.5.dp,
+                                        scheme.outline,
+                                        RoundedCornerShape(5.dp),
+                                    )
+                            ),
                         contentAlignment = Alignment.Center,
-                    ) { if (c.done) Icon(Icons.Rounded.Check, null, tint = scheme.surface, modifier = Modifier.size(12.dp)) }
+                    ) {
+                        if (c.done)
+                            Icon(
+                                Icons.Rounded.Check,
+                                null,
+                                tint = scheme.surface,
+                                modifier = Modifier.size(12.dp),
+                            )
+                    }
                     Spacer(Modifier.size(Space.s))
                     Text(
-                        Markdown.strip(c.text).ifBlank { " " }, style = MaterialTheme.typography.bodyMedium,
+                        Markdown.strip(c.text).ifBlank { " " },
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (c.done) scheme.outline else scheme.onSurface,
                         textDecoration = if (c.done) TextDecoration.LineThrough else null,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -225,36 +331,61 @@ private object PreviewCache {
 
     fun of(note: Note): CardPreview {
         val key = "${note.id}@${note.updated}#${note.body.length}"
-        cache.get(key)?.let { return it }
+        cache.get(key)?.let {
+            return it
+        }
         return build(note.body).also { cache.put(key, it) }
     }
 
     private fun build(body: String): CardPreview {
         val md = Markdown.parse(Markdown.head(body))
-        val text = md.mapNotNull {
-            when (it) {
-                is Md.Heading -> Markdown.strip(it.text)
-                is Md.Para -> it.text.lines().filterNot { l -> tagOnly.matches(l.trim()) }.joinToString("\n") { l -> Markdown.strip(l) }
-                is Md.Quote -> Markdown.strip(it.text)
-                is Md.Item -> if (it.task) null else (if (it.ordered) "${it.number}. " else "• ") + Markdown.strip(it.text)
-                is Md.Code -> it.text.lines().firstOrNull()
-                is Md.Table -> it.head.joinToString("  ")
-                else -> null
-            }
-        }.joinToString("\n").take(400).lines().filter { it.isNotBlank() }.joinToString("\n")
+        val text =
+            md.mapNotNull {
+                    when (it) {
+                        is Md.Heading -> Markdown.strip(it.text)
+                        is Md.Para ->
+                            it.text
+                                .lines()
+                                .filterNot { l -> tagOnly.matches(l.trim()) }
+                                .joinToString("\n") { l -> Markdown.strip(l) }
+                        is Md.Quote -> Markdown.strip(it.text)
+                        is Md.Item ->
+                            if (it.task) null
+                            else
+                                (if (it.ordered) "${it.number}. " else "• ") +
+                                    Markdown.strip(it.text)
+                        is Md.Code -> it.text.lines().firstOrNull()
+                        is Md.Table -> it.head.joinToString("  ")
+                        else -> null
+                    }
+                }
+                .joinToString("\n")
+                .take(400)
+                .lines()
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
         return CardPreview(text, md.filterIsInstance<Md.Item>().filter { it.task }.take(4))
     }
 }
 
 fun highlighted(text: String, q: String, accent: Color) = buildAnnotatedString {
-    if (q.isBlank()) { append(text); return@buildAnnotatedString }
+    if (q.isBlank()) {
+        append(text)
+        return@buildAnnotatedString
+    }
     var i = 0
-    val lower = text.lowercase(); val k = q.lowercase()
+    val lower = text.lowercase()
+    val k = q.lowercase()
     while (i < text.length) {
         val j = lower.indexOf(k, i)
-        if (j < 0) { append(text.substring(i)); break }
+        if (j < 0) {
+            append(text.substring(i))
+            break
+        }
         append(text.substring(i, j))
-        withStyle(SpanStyle(color = accent, background = accent.copy(alpha = 0.16f))) { append(text.substring(j, j + k.length)) }
+        withStyle(SpanStyle(color = accent, background = accent.copy(alpha = 0.16f))) {
+            append(text.substring(j, j + k.length))
+        }
         i = j + k.length
     }
 }
@@ -264,7 +395,14 @@ fun SelectBadge(modifier: Modifier = Modifier) {
     Box(
         modifier.size(30.dp).clip(BadgeShape).background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp)) }
+    ) {
+        Icon(
+            Icons.Rounded.Check,
+            null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 // 背景图按 Crop 方式铺满卡片，再盖一层半透明底色保证文字可读
@@ -275,7 +413,12 @@ private fun Modifier.cover(bmp: Bitmap, veil: Color): Modifier = drawWithCache {
     val h = (size.height / scale).toInt().coerceIn(1, img.height)
     val src = androidx.compose.ui.unit.IntOffset((img.width - w) / 2, (img.height - h) / 2)
     onDrawBehind {
-        drawImage(img, src, androidx.compose.ui.unit.IntSize(w, h), dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
+        drawImage(
+            img,
+            src,
+            androidx.compose.ui.unit.IntSize(w, h),
+            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+        )
         drawRect(veil)
     }
 }

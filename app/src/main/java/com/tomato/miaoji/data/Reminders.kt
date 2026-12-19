@@ -23,14 +23,24 @@ object Reminders {
     fun channel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "笔记与待办提醒", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "笔记与待办提醒", NotificationManager.IMPORTANCE_HIGH)
+            )
         }
     }
 
     private fun pending(ctx: Context, kind: String, id: String): PendingIntent {
-        val i = Intent(ctx, ReminderReceiver::class.java).putExtra("kind", kind).putExtra("id", id)
-            .setAction("miaoji.remind.$kind.$id")
-        return PendingIntent.getBroadcast(ctx, (kind + id).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val i =
+            Intent(ctx, ReminderReceiver::class.java)
+                .putExtra("kind", kind)
+                .putExtra("id", id)
+                .setAction("miaoji.remind.$kind.$id")
+        return PendingIntent.getBroadcast(
+            ctx,
+            (kind + id).hashCode(),
+            i,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     fun set(ctx: Context, kind: String, id: String, at: Long) {
@@ -49,28 +59,45 @@ object Reminders {
 
     fun restoreAll(ctx: Context, store: Store) {
         val now = System.currentTimeMillis()
-        store.notes.value.filter { it.remindAt > now && it.trashedAt == 0L }.forEach { set(ctx, "note", it.id, it.remindAt) }
-        store.todos.value.filter { it.dueAt > now && !it.done }.forEach { set(ctx, "todo", it.id, it.dueAt) }
+        store.notes.value
+            .filter { it.remindAt > now && it.trashedAt == 0L }
+            .forEach { set(ctx, "note", it.id, it.remindAt) }
+        store.todos.value
+            .filter { it.dueAt > now && !it.done }
+            .forEach { set(ctx, "todo", it.id, it.dueAt) }
     }
 
-    fun canNotify(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    fun canNotify(ctx: Context) =
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
 
     fun show(ctx: Context, kind: String, id: String, title: String, text: String) {
         if (!canNotify(ctx)) return
-        val open = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
-            .putExtra("open_kind", kind).putExtra("open_id", id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pi = PendingIntent.getActivity(ctx, id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_paw)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setAutoCancel(true)
-            .setContentIntent(pi)
-            .build()
+        val open =
+            Intent(ctx, MainActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .putExtra("open_kind", kind)
+                .putExtra("open_id", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi =
+            PendingIntent.getActivity(
+                ctx,
+                id.hashCode(),
+                open,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val n =
+            NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_paw)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(id.hashCode(), n) }
     }
 }
@@ -79,7 +106,8 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val app = ctx.applicationContext as MiaojiApp
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 val r = goAsync()
                 app.whenLoaded {
                     Reminders.restoreAll(ctx, app.store)
@@ -96,13 +124,24 @@ class ReminderReceiver : BroadcastReceiver() {
         val r = goAsync()
         app.whenLoaded {
             if (kind == "note") {
-                app.store.note(id)?.takeIf { it.trashedAt == 0L }?.let {
-                    Reminders.show(ctx, kind, id, it.title.ifBlank { "笔记提醒" }, it.plain.take(200).ifBlank { "打开查看笔记" })
-                }
+                app.store
+                    .note(id)
+                    ?.takeIf { it.trashedAt == 0L }
+                    ?.let {
+                        Reminders.show(
+                            ctx,
+                            kind,
+                            id,
+                            it.title.ifBlank { "笔记提醒" },
+                            it.plain.take(200).ifBlank { "打开查看笔记" },
+                        )
+                    }
             } else {
-                app.store.todos.value.firstOrNull { it.id == id && !it.done }?.let {
-                    Reminders.show(ctx, kind, id, "待办提醒", it.text)
-                }
+                app.store.todos.value
+                    .firstOrNull { it.id == id && !it.done }
+                    ?.let {
+                        Reminders.show(ctx, kind, id, "待办提醒", it.text)
+                    }
             }
             r.finish()
         }
