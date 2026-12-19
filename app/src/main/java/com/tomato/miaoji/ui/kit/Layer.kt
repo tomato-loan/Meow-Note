@@ -159,6 +159,7 @@ fun DialogFrame(
                 contentAlignment = Alignment.Center,
                 content = content,
             )
+            ToastLayer(Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -195,6 +196,7 @@ fun FullscreenLayer(
             }
         ) {
             content()
+            ToastLayer(Modifier.align(Alignment.BottomCenter))
         }
     }
 }

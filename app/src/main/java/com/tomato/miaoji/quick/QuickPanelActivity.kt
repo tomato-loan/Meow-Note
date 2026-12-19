@@ -36,8 +36,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -383,20 +381,16 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                                     }
                                 }
                         }
-                        SnackbarHost(
-                            nav.snack,
-                            // 短表单的高度只跟内容走，提示条不能把键盘高度垫进面板里
-                            Modifier.align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .then(if (fitContent) Modifier else Modifier.imePadding())
-                                .padding(bottom = Space.x7, start = Space.l, end = Space.l),
-                        ) {
-                            Snackbar(
-                                it,
-                                shape = RoundedCornerShape(Radius.l),
-                                containerColor = scheme.inverseSurface,
+                        // 有弹窗时提示条改由最上层弹窗窗口绘制，见 ToastLayer
+                        if (nav.toastLayers.isEmpty())
+                            com.tomato.miaoji.ui.kit.ToastHost(
+                                nav.snack,
+                                // 短表单的高度只跟内容走，提示条不能把键盘高度垫进面板里
+                                Modifier.align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .then(if (fitContent) Modifier else Modifier.imePadding())
+                                    .padding(bottom = Space.x7, start = Space.l, end = Space.l),
                             )
-                        }
                     }
                 }
             }

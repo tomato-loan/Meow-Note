@@ -79,6 +79,8 @@ class Navigator(private val scope: CoroutineScope, restored: List<Route> = listO
     var buzz: (com.tomato.miaoji.ui.kit.Buzz) -> Unit = {}
     // 宿主可以接管提示（悬浮写作面板收起时改用系统 Toast，免得提示随面板一起消失），返回 true 表示已处理
     var onToast: ((String) -> Boolean)? = null
+    // 当前打开的独立窗口（底部弹窗、对话框、全屏层），提示条只画在最上面一层，免得被弹窗盖住
+    val toastLayers = mutableStateListOf<Any>()
     val current: Route
         get() = stack.last()
 

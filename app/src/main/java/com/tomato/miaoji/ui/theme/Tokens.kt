@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -179,6 +180,11 @@ object Motion {
 object Brand {
     val qq = Color(0xFF12B7F5)
     val bilibili = Color(0xFFFB7299)
+}
+
+// 汉字旁的数字：西文数字坐在基线上，字面中心比同字号汉字偏高，整体下移一点与汉字视觉居中
+object MixedTextTokens {
+    val digitShift = BaselineShift(-0.1f)
 }
 
 // 分享面板：分享方式选项的最小高度与图标、提交中收成圆形的按钮直径、生成成功的对勾

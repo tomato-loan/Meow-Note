@@ -3,7 +3,6 @@ package com.tomato.miaoji.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -28,6 +27,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tomato.miaoji.MiaojiApp
@@ -87,19 +88,11 @@ fun copyShareLinks(ctx: Context, links: List<NoteShare>) {
         ?.setPrimaryClip(ClipData.newPlainText("喵记分享", shareText(links)))
 }
 
-fun sendShareLinks(ctx: Context, links: List<NoteShare>) {
-    val i =
-        Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, shareText(links))
-    ctx.startActivity(Intent.createChooser(i, "分享链接").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
 private fun shareText(links: List<NoteShare>) =
     if (links.size == 1) links.first().url
     else links.joinToString("\n") { "${it.title.ifBlank { "无标题" }}\n${it.url}" }
 
-// 分享面板：选分享页或直链、有效期和访问密码，生成后可复制或发送链接；表单与结果之间、各选项之间都用 MotionScheme 弹簧过渡
+// 分享面板：选分享页或直链、有效期和访问密码，生成后可复制或打开链接；表单与结果之间、各选项之间都用 MotionScheme 弹簧过渡
 @Composable
 fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
     val app = MiaojiApp.instance
@@ -185,10 +178,6 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                     onCopy = {
                         copyShareLinks(ctx, made)
                         nav.toast(if (made.size == 1) "已复制链接" else "已复制 ${made.size} 条链接")
-                    },
-                    onSend = {
-                        runCatching { sendShareLinks(ctx, made) }
-                            .onFailure { nav.toast("没有可分享的应用") }
                     },
                     onOpen = { url -> if (!openUrl(ctx, url)) nav.toast("没有可打开链接的应用") },
                 )
@@ -446,14 +435,9 @@ private fun ShareCreateButton(label: String, busy: Boolean, enabled: Boolean, on
     }
 }
 
-// 生成结果：每条链接一行可单独复制，底部复制全部与发送
+// 生成结果：每条链接一行可单独复制，底部复制链接与打开（多条时只有复制全部）
 @Composable
-private fun ShareResult(
-    links: List<NoteShare>,
-    onCopy: () -> Unit,
-    onSend: () -> Unit,
-    onOpen: (String) -> Unit,
-) {
+private fun ShareResult(links: List<NoteShare>, onCopy: () -> Unit, onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
@@ -528,28 +512,33 @@ private fun ShareResult(
             Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.l),
             horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
-            if (links.size == 1)
-                OutlinedButton(
-                    onClick = tapped { onOpen(links.first().url) },
-                    modifier =
-                        Modifier.weight(1f).heightIn(min = Dim.touch).testTag("share_open_button"),
-                ) {
-                    Text("打开")
-                }
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = tapped(action = onCopy),
                 modifier =
                     Modifier.weight(1f).heightIn(min = Dim.touch).testTag("share_copy_button"),
             ) {
-                Text(if (links.size == 1) "复制链接" else "复制全部")
+                ShareActionLabel(if (links.size == 1) "复制链接" else "复制全部")
             }
-            Button(
-                onClick = tapped(action = onSend),
-                modifier =
-                    Modifier.weight(1f).heightIn(min = Dim.touch).testTag("share_send_button"),
-            ) {
-                Text("发送")
-            }
+            if (links.size == 1)
+                Button(
+                    onClick = tapped { onOpen(links.first().url) },
+                    modifier =
+                        Modifier.weight(1f).heightIn(min = Dim.touch).testTag("share_open_button"),
+                ) {
+                    ShareActionLabel("打开")
+                }
         }
     }
+}
+
+// 链接操作按钮的文字：始终一行居中，大字体放不下时按步缩小字号，不折行
+@Composable
+internal fun ShareActionLabel(text: String) {
+    Text(
+        text,
+        maxLines = 1,
+        textAlign = TextAlign.Center,
+        autoSize =
+            TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
+    )
 }

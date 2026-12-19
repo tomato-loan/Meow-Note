@@ -90,6 +90,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -118,6 +119,7 @@ import com.tomato.miaoji.ui.kit.rise
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.kit.tilt
 import com.tomato.miaoji.ui.theme.Dim
+import com.tomato.miaoji.ui.theme.MixedTextTokens
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
@@ -222,8 +224,12 @@ fun TodoPage(
                                 Spacer(Modifier.width(Space.s))
                                 Text(
                                     "${list.size}",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style =
+                                        MaterialTheme.typography.titleMedium.copy(
+                                            baselineShift = MixedTextTokens.digitShift
+                                        ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.testTag("todo_section_count"),
                                 )
                             }
                         }

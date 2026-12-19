@@ -36,8 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -412,19 +410,15 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
                     stackView(Modifier.weight(0.58f).fillMaxHeight(), window.twoPane)
                 }
 
-                SnackbarHost(
-                    nav.snack,
-                    Modifier.align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .imePadding()
-                        .padding(bottom = 96.dp, start = Space.l, end = Space.l),
-                ) {
-                    Snackbar(
-                        it,
-                        shape = RoundedCornerShape(Radius.l),
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                // 有弹窗时提示条改由最上层弹窗窗口绘制，见 ToastLayer
+                if (nav.toastLayers.isEmpty())
+                    com.tomato.miaoji.ui.kit.ToastHost(
+                        nav.snack,
+                        Modifier.align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .imePadding()
+                            .padding(bottom = 96.dp, start = Space.l, end = Space.l),
                     )
-                }
             }
         }
         pin?.let { req ->

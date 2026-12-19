@@ -395,6 +395,7 @@ def page_shell(h, status, title, main, nonce=None, extra_head=""):
                 "js": asset("page.js"),
                 "head": extra_head,
                 "main": main,
+                "site": esc(SITE),
             },
         ),
         "text/html; charset=utf-8",
@@ -407,8 +408,13 @@ def notice(h, status, text):
         h,
         status,
         text,
-        f'<section class="notice"><img src="/assets/img/icon-256.webp" alt="" width="72" height="72">'
-        f'<h1>{esc(text)}</h1><a class="btn tonal" href="{esc(SITE)}/">访问官网</a></section>',
+        '<main class="center"><section class="notice enter">'
+        '<div class="shape-badge" aria-hidden="true"><svg viewBox="0 0 24 24">'
+        '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4L11.5 6"/>'
+        '<path d="M14 10a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.2"/>'
+        '<path d="M4 4l16 16"/></svg></div>'
+        f'<h1>{esc(text)}</h1><a class="btn tonal" href="{esc(SITE)}/">访问官网</a>'
+        "</section></main>",
     )
 
 

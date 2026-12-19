@@ -1,9 +1,14 @@
-<main class="page gate">
-  <form class="gate-card enter" method="post" action="/s/{{id}}/unlock">
-    <svg class="gate-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+<main class="center gate">
+  <form class="gate-panel enter" id="gate-form" method="post" action="/s/{{id}}/unlock">
+    <div class="shape-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
+    </div>
     <h1>输入访问密码</h1>
-    <label class="field{{wrong}}"><input type="password" name="password" maxlength="32" autocomplete="off" placeholder=" " required autofocus><span>访问密码</span></label>
+    <label class="field{{wrong}}">
+      <input type="password" name="password" maxlength="32" autocomplete="off" placeholder=" " required autofocus>
+      <span class="field-label">访问密码</span>
+    </label>
     {{error}}
-    <button class="btn filled ink" type="submit">查看</button>
+    <button class="btn filled wide" type="submit" id="gate-submit"><span class="btn-label">查看</span><svg class="spinner" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
   </form>
 </main>

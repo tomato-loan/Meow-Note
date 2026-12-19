@@ -305,6 +305,16 @@ private fun ShareFooter(s: NoteShare) {
     }
 }
 
+// 有效期选项与上方显示一致：永久对永久，剩余天数正好是某个选项的天数时选中它；不足一天按 1 天
+fun shareTtl(s: NoteShare): NoteShareTtl? {
+    if (s.gone) return null
+    if (s.expires == 0L) return NoteShareTtl.Forever
+    val left = s.expires - System.currentTimeMillis() / 1000
+    if (left <= 0) return null
+    val days = ((left + 86_399) / 86_400).toInt()
+    return NoteShareTtl.entries.firstOrNull { it.days == days }
+}
+
 fun shareExpiry(s: NoteShare): String {
     if (s.gone) return "已删除"
     if (s.expires == 0L) return "永久"
@@ -318,7 +328,7 @@ fun shareExpiry(s: NoteShare): String {
     }
 }
 
-// 单个分享的操作面板：链接、复制、发送、打开、改有效期、访问密码、撤销；有效期选中项与剩余时间随改动弹簧过渡
+// 单个分享的操作面板：链接、复制、打开、改有效期、访问密码、撤销；有效期选中项与剩余时间随改动弹簧过渡
 @Composable
 private fun ShareActionsSheet(
     s: NoteShare,
@@ -332,7 +342,9 @@ private fun ShareActionsSheet(
     val sheet = rememberSheetState(onDismiss)
     val scheme = MaterialTheme.colorScheme
     var password by remember { mutableStateOf<Boolean?>(null) }
-    var pickedTtl by remember(s.id) { mutableStateOf<NoteShareTtl?>(null) }
+    // 刚点的选项先亮起；服务器返回新的到期时间后改按剩余天数对应
+    var pickedTtl by remember(s.id, s.expires) { mutableStateOf<NoteShareTtl?>(null) }
+    val shownTtl = pickedTtl ?: shareTtl(s)
     MiaoSheet(sheet, Modifier.testTag("share_actions_sheet")) {
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
@@ -357,30 +369,26 @@ private fun ShareActionsSheet(
                 horizontalArrangement = Arrangement.spacedBy(Space.m),
             ) {
                 OutlinedButton(
-                    onClick = tapped { if (!openUrl(ctx, s.url)) nav.toast("没有可打开链接的应用") },
-                    modifier = Modifier.weight(1f).heightIn(min = Dim.touch),
-                ) {
-                    Text("打开")
-                }
-                FilledTonalButton(
                     onClick =
                         tapped {
                             copyShareLinks(ctx, listOf(s))
                             nav.toast("已复制链接")
                         },
-                    modifier = Modifier.weight(1f).heightIn(min = Dim.touch),
+                    modifier =
+                        Modifier.weight(1f)
+                            .heightIn(min = Dim.touch)
+                            .testTag("share_actions_copy_button"),
                 ) {
-                    Text("复制链接")
+                    ShareActionLabel("复制链接")
                 }
                 Button(
-                    onClick =
-                        tapped {
-                            runCatching { sendShareLinks(ctx, listOf(s)) }
-                                .onFailure { nav.toast("没有可分享的应用") }
-                        },
-                    modifier = Modifier.weight(1f).heightIn(min = Dim.touch),
+                    onClick = tapped { if (!openUrl(ctx, s.url)) nav.toast("没有可打开链接的应用") },
+                    modifier =
+                        Modifier.weight(1f)
+                            .heightIn(min = Dim.touch)
+                            .testTag("share_actions_open_button"),
                 ) {
-                    Text("发送")
+                    ShareActionLabel("打开")
                 }
             }
             Text(
@@ -414,7 +422,7 @@ private fun ShareActionsSheet(
             }
             ConnectedToggle(
                 count = NoteShareTtl.entries.size,
-                selected = pickedTtl?.ordinal ?: -1,
+                selected = shownTtl?.ordinal ?: -1,
                 onSelect = {
                     val t = NoteShareTtl.entries[it]
                     pickedTtl = t

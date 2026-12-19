@@ -1157,6 +1157,161 @@ if group("round1219c"):
     u.check("日记格式弹窗打开录屏已保存", os.path.exists(f"{u.OUT}/sheet_open.mp4"))
     u.back()
 
+# ---------------- 本轮：待办分组数字对齐、分享弹窗按钮、有效期选中、弹窗内提示条 ----------------
+# 前提：装的是指向隔离测试后端的测试包，且已用测试账号登录；首页有「TIME_WAIT 那 60 秒」测试笔记
+if group("round1220"):
+    from PIL import Image
+
+    def ink_rows(img, b):
+        """控件范围内与背景色差明显的像素行，返回字面上下边界"""
+        bg = img.getpixel((b[0] + 1, b[1] + 1))
+        rows = [
+            y
+            for y in range(b[1], b[3])
+            if any(
+                sum(abs(p - q) for p, q in zip(img.getpixel((x, y)), bg)) > 120
+                for x in range(b[0], b[2])
+            )
+        ]
+        return (rows[0], rows[-1]) if rows else None
+
+    def snap():
+        path = u.shot(s("r1220_tmp"), wait=0)
+        return Image.open(path).convert("RGB")
+
+    def toast_on_top(text):
+        # 只看截图：导出控件树可能要等几秒，提示条那时可能已收起。
+        # 提示条是一条横贯的深色块（反色表面），弹窗底色与按钮都不是深色，找到连续的深色行就算显示在最上层
+        img = snap()
+        w, h = img.size
+        rows = 0
+        for y in range(h // 2, h, 4):
+            pts = [img.getpixel((x, y)) for x in range(w // 6, w * 5 // 6, 8)]
+            if sum(1 for p in pts if sum(p) < 200) / len(pts) > 0.8:
+                rows += 1
+        return rows >= 8, f"{text}：深色行 {rows}"
+
+    TITLE = "TIME_WAIT 那 60 秒：TCP 关连接后内核还在等什么"
+    u.shell("am force-stop com.tomato.miaoji")
+    to_home_screen_of_app()
+    u.tap("待办", wait=2)
+    x = u.dump()
+    head = next((t for t in ("已逾期", "今天", "明天", "以后") if u.find(t, x=x)), None)
+    cnt = u.find("#todo_section_count", x=x)
+    img = snap()
+    a = ink_rows(img, u.find(head, x=x)["b"]) if head and cnt else None
+    b = ink_rows(img, cnt["b"]) if cnt else None
+    diff = abs((a[0] + a[1]) / 2 - (b[0] + b[1]) / 2) if a and b else 99
+    u.check(
+        f"待办分组「{head}」与数字垂直居中对齐",
+        diff <= 2,
+        note=f"汉字 {a} 数字 {b} 中心差 {diff}px",
+        shot_name=s("r1220_todo_header"),
+    )
+
+    u.tap("笔记", wait=1.5)
+    for _ in range(5):
+        n = u.find(TITLE[:16], exact=False)
+        if n and n["b"][3] < 1800:
+            break
+        u.swipe_up()
+    u.shell("input tap %d %d" % u.center(n))
+    u.wait_for("#editor_share_button", timeout=6)
+    u.tap("#editor_share_button", wait=1.5)
+    u.tap("#share_create_button", wait=3)
+    x = u.dump()
+    copy, opn = u.find("#share_copy_button", x=x), u.find("#share_open_button", x=x)
+    u.check(
+        "分享结果只剩复制链接与打开，复制在左",
+        copy is not None
+        and opn is not None
+        and u.find("发送", x=x) is None
+        and copy["b"][0] < opn["b"][0]
+        and u.find("复制链接", x=x) is not None,
+        shot_name=s("r1220_share_result"),
+    )
+    label = [
+        n for n in u.nodes(x) if n["text"] == "复制链接" and n["b"][1] >= copy["b"][1]
+    ]
+    u.check(
+        "“复制链接”一行显示、在按钮内居中",
+        bool(label)
+        and label[0]["b"][3] - label[0]["b"][1] < 80
+        and abs((label[0]["b"][0] + label[0]["b"][2]) - (copy["b"][0] + copy["b"][2]))
+        <= 4,
+        note=str(label and label[0]["b"]),
+    )
+    u.shell("input tap %d %d" % u.center(copy))
+    time.sleep(0.7)
+    ok, note = toast_on_top("已复制链接")
+    u.check(
+        "分享弹窗里复制后提示条显示在弹窗之上",
+        ok,
+        note=note,
+        shot_name=s("r1220_share_toast"),
+    )
+    u.back()
+    u.back()
+
+    u.shell("am force-stop com.tomato.miaoji")
+    u.launch()
+    time.sleep(3)
+    avatar = [
+        n
+        for n in u.nodes(u.dump())
+        if len(n["text"]) == 1 and n["b"][1] < 400 and n["b"][0] > 800
+    ]
+    if avatar:
+        u.shell("input tap %d %d" % u.center(avatar[-1]))
+        time.sleep(2)
+    u.tap("我的分享", wait=2.5)
+    left = u.find("剩 ", exact=False)
+    u.shell("input tap %d %d" % u.center(left))
+    time.sleep(1.5)
+
+    def picked_ttl():
+        x = u.dump()
+        img = snap()
+        segs = [u.find(t, x=x) for t in ("1 天", "7 天", "30 天", "永久")]
+        lum = [
+            sum(img.getpixel((n["b"][0] - 6, (n["b"][1] + n["b"][3]) // 2)))
+            for n in segs
+        ]
+        darkest = min(range(4), key=lambda i: lum[i])
+        shown = next(n["text"] for n in u.nodes(x) if n["text"].startswith("剩 "))
+        return ("1 天", "7 天", "30 天", "永久")[darkest], shown, sorted(lum)
+
+    sel, shown, lum = picked_ttl()
+    u.check(
+        "我的分享：有效期显示的天数对应按钮为选中",
+        # 显示“剩 N 天”时选中 N 天；不足一天（剩几小时、几分钟）按 1 天
+        (shown == "剩 " + sel or (sel == "1 天" and shown.endswith(("小时", "分钟"))))
+        and lum[1] - lum[0] > 150,
+        note=f"{shown} / 选中 {sel}",
+        shot_name=s("r1220_ttl_selected"),
+    )
+    target = "30 天" if sel != "30 天" else "7 天"
+    n = u.find(target)
+    u.shell("input tap %d %d" % u.center(n))
+    time.sleep(0.7)
+    ok, note = toast_on_top("已保存")
+    u.check(
+        "改有效期后“已保存”提示条显示在弹窗之上",
+        ok,
+        note=note,
+        shot_name=s("r1220_ttl_toast"),
+    )
+    time.sleep(1.5)
+    sel, shown, _ = picked_ttl()
+    u.check(
+        f"改为 {target} 后选中与剩余天数同步",
+        sel == target and shown == "剩 " + target,
+        note=f"{shown} / 选中 {sel}",
+        shot_name=s("r1220_ttl_changed"),
+    )
+    u.back()
+    u.back()
+
 u.shell("svc wifi enable; svc data enable")
 u.shell("settings put global animator_duration_scale 1")
 u.shell("settings put global always_finish_activities 0")
