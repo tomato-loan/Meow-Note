@@ -160,6 +160,7 @@
   }));
   $$('dialog').forEach(d => {
     $$('[data-close]', d).forEach(c => c.addEventListener('click', () => d.close()));
+    $$('[data-close-after]', d).forEach(c => c.addEventListener('click', () => setTimeout(() => d.close(), 120)));
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
   });
 
@@ -239,12 +240,75 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const list = items => { const ul = el('ul', 'changes'); (items || []).forEach(t => ul.appendChild(el('li', null, String(t)))); return ul; };
   const dlLinks = $$('[data-dl]');
+  /* ---------- 下载方式选择：网盘优先，在线下载其次；窄屏为可下拉关闭的底部面板 ---------- */
+  const dlDialog = $('#dl-dialog'), dlDirect = $('#dl-direct'), dlDirectSub = $('#dl-direct-sub'), dlVer = $('#dl-ver');
+  const openChooser = e => {
+    if (!dlDialog || !dlDialog.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return;
+    e.preventDefault();
+    if (typeof setMenu === 'function' && topbar && topbar.classList.contains('menu-open')) setMenu(false);
+    dlDialog.showModal();
+  };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-dl]'); if (a) openChooser(e); });
+  if (dlDialog) {
+    // 电脑上才提供“手机扫码”
+    if (root.classList.contains('is-desktop')) $$('[data-desktop-only]', dlDialog).forEach(n => { n.hidden = false; });
+    // 弹窗内两页：选择方式 / 扫码
+    const views = $$('.dl-view', dlDialog);
+    const showView = name => views.forEach(v => { v.hidden = v.dataset.view !== name; });
+    $$('[data-view-to]', dlDialog).forEach(b => b.addEventListener('click', () => {
+      const to = b.dataset.viewTo;
+      showView(to);
+      // 进入扫码页聚焦返回键，返回后聚焦“手机扫码”
+      const target = to === 'qr' ? $('.dl-view[data-view="qr"] [data-view-to]', dlDialog) : $('.dl-view[data-view="choose"] [data-view-to]', dlDialog);
+      if (target) target.focus();
+    }));
+    dlDialog.addEventListener('close', () => { showView('choose'); dlDialog.style.translate = ''; });
+
+    // 窄屏下拉关闭：拖动条和头部可拖，超过面板高度的 --sheet-dismiss-ratio 或快速下甩即关闭，否则弹回
+    const mqSheet = matchMedia('(max-width: 599px)');
+    const FLING = 0.5; // 下甩速度阈值，像素每毫秒
+    let drag = null;
+    const startDrag = e => {
+      if (!mqSheet.matches || !dlDialog.open || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target.closest('button, a')) return;
+      drag = { id: e.pointerId, y0: e.clientY, dy: 0, lastY: e.clientY, lastT: e.timeStamp, v: 0 };
+      dlDialog.classList.add('is-dragging');
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const moveDrag = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dt = e.timeStamp - drag.lastT;
+      if (dt > 0) drag.v = (e.clientY - drag.lastY) / dt;
+      drag.lastY = e.clientY; drag.lastT = e.timeStamp;
+      drag.dy = Math.max(0, e.clientY - drag.y0);
+      dlDialog.style.translate = `0 ${drag.dy}px`;
+    };
+    const endDrag = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { dy, v } = drag;
+      drag = null;
+      dlDialog.classList.remove('is-dragging');
+      const ratio = parseFloat(token('--sheet-dismiss-ratio')) || 0.3;
+      dlDialog.style.translate = '';
+      if (e.type !== 'pointercancel' && (dy > dlDialog.offsetHeight * ratio || (v > FLING && dy > 0))) dlDialog.close();
+    };
+    $$('.dl-handle, .dl-head', dlDialog).forEach(area => {
+      area.addEventListener('pointerdown', startDrag);
+      area.addEventListener('pointermove', moveDrag);
+      area.addEventListener('pointerup', endDrag);
+      area.addEventListener('pointercancel', endDrag);
+    });
+    mqSheet.addEventListener('change', () => { dlDialog.classList.remove('is-dragging'); dlDialog.style.translate = ''; drag = null; });
+  }
   const logBox = $('#log-box');
 
   function renderRelease(d, size) {
     const href = apkUrl(d.apk);
     const ver = String(d.versionName || '');
     dlLinks.forEach(a => { if (href) { a.href = href; a.setAttribute('download', d.apk.replace(/^.*\//, '')); } });
+    if (dlDirect && href) { dlDirect.href = href; dlDirect.setAttribute('download', d.apk.replace(/^.*\//, '')); }
+    if (dlVer && ver) dlVer.textContent = ver;
+    if (dlDirectSub) dlDirectSub.textContent = `官网安装包 ${ver}` + (size ? `，${size}` : '');
     if (!logBox) return;
     const wasOpen = !!$('#latest-changes.is-open');
     logBox.textContent = '';
@@ -261,7 +325,7 @@
       if (wasOpen) changes.classList.add('is-open');
       items.slice(LIST_VISIBLE).forEach(li => li.classList.add('is-extra'));
     }
-    const a = el('a', 'btn btn--tonal'); a.href = href || '/apk/'; if (href) a.setAttribute('download', '');
+    const a = el('a', 'btn btn--tonal'); a.href = href || '/apk/'; if (href) a.setAttribute('download', ''); a.dataset.dl = '';
     a.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-download"/></svg>'; a.append(`下载 ${ver}` + (size ? `（${size}）` : ''));
     actions.append(a);
     const article = el('article', 'release');
