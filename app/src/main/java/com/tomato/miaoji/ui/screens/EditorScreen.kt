@@ -809,7 +809,9 @@ private fun KeyboardSpace(panel: Boolean, panelHeight: androidx.compose.ui.unit.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ImageSeg(name: String, onOpen: () -> Unit, onRemove: () -> Unit) {
-    val bmp = rememberImage(name, 1440)
+    // 页面转场期间只占位，转场结束后再解码上屏，避免打开时解码大图、上传纹理挤占帧
+    val entered = com.tomato.miaoji.ui.kit.rememberEntered()
+    val bmp = if (entered) rememberImage(name, 1440) else null
     val ratio = bmp?.let { (it.width.toFloat() / it.height).coerceIn(0.5f, 3f) } ?: 1.5f
     Box(
         Modifier.fillMaxWidth().padding(vertical = Space.s).aspectRatio(ratio).clip(RoundedCornerShape(Radius.lx))

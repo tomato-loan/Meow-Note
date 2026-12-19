@@ -5,7 +5,7 @@ sealed interface Md {
     val line: Int
 
     data class Heading(override val line: Int, val level: Int, val text: String) : Md
-    data class Para(override val line: Int, val text: String) : Md
+    data class Para(override val line: Int, val text: String, val center: Boolean = false) : Md
     data class Quote(override val line: Int, val text: String, val callout: String? = null) : Md
     data class Item(
         override val line: Int,
@@ -43,7 +43,7 @@ object Markdown {
         val para = StringBuilder()
         var paraStart = -1
         fun flush() {
-            if (paraStart >= 0) out += Md.Para(paraStart, para.toString().trimEnd())
+            if (paraStart >= 0) out += para.toString().trimEnd().let { p -> Md.Para(paraStart, if (HtmlMd.hasTag(p)) HtmlMd.inline(p) else p) }
             para.clear(); paraStart = -1
         }
         while (i < lines.size) {
@@ -64,6 +64,15 @@ object Markdown {
                     out += Md.Code(start, lang, body.toString())
                 }
                 l.isBlank() -> flush()
+                // 夹在 Markdown 里的 HTML 块（到空行为止）
+                HtmlMd.startsBlock(t) -> {
+                    flush()
+                    val start = i
+                    val html = StringBuilder()
+                    while (i < lines.size && lines[i].isNotBlank()) { html.append(lines[i]).append('\n'); i++ }
+                    i--
+                    out += HtmlMd.blocks(start, html.toString())
+                }
                 heading.matches(t) -> {
                     flush()
                     val m = heading.matchEntire(t)!!
@@ -114,7 +123,7 @@ object Markdown {
                         number = marker.trimEnd('.', ')').toIntOrNull() ?: 0,
                         task = box.isNotEmpty(),
                         done = box.contains('x', ignoreCase = true),
-                        text = m.groupValues[4],
+                        text = m.groupValues[4].let { if (HtmlMd.hasTag(it)) HtmlMd.inline(it) else it },
                     )
                 }
                 else -> {

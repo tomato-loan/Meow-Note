@@ -571,6 +571,72 @@ if group('round1219b'):
         bb = ball()
         if bb: u.shell('input tap %d %d' % u.center(bb)); time.sleep(2)
 
+# ---------------- 本轮：HTML 渲染、面板键盘、弹窗回弹、长按待办 ----------------
+if group('round1219c'):
+    # HTML 混排的 Markdown 在阅读模式下正常显示
+    u.sh('push', '/tmp/mj-readme.md', '/sdcard/Download/mj-readme.md')
+    u.shell('am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$(cat /sdcard/Download/mj-readme.md)" -n com.tomato.miaoji/.ui.ShareActivity')
+    u.wait_for('#share_open', timeout=15); u.tap('#share_open', wait=3)
+    u.tap('阅读', wait=2.5)
+    x = u.dump()
+    raw = any('<p' in n['text'] or '<img' in n['text'] or '<b>' in n['text'] for n in u.nodes(x))
+    ok = u.find('基于 QtQuick 框架构建的现代高性能跨平台音乐播放器', x=x, exact=False) is not None
+    u.check('HTML 标签不再原样显示，粗体居中段落、徽章链接正常', ok and not raw, shot_name=s('html_reader'))
+    u.back(); u.back()
+
+    # 长按待办：按住时卡片边缘不透出底色
+    u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3)
+    u.tap('待办', wait=2)
+    n = u.wait_for('给猫咪买冻干和猫砂', timeout=5)
+    if n:
+        x0, y0 = u.center(n)
+        u.shell(f'input motionevent DOWN {x0} {y0}'); time.sleep(0.45)
+        u.shot(s('todo_longpress_hold'), wait=0)
+        u.shell(f'input motionevent UP {x0} {y0}'); time.sleep(1)
+    u.check('长按待办已取证', n is not None)
+    u.back()
+
+    # 悬浮面板：弹出键盘后面板贴着键盘，按钮不被压扁；“已添加”和关闭键不重叠
+    b = leave_app(); time.sleep(2)
+    bb = ball()
+    if bb:
+        u.shell('input tap %d %d' % u.center(bb)); time.sleep(1.8)
+        m = u.wait_for('#float_action_todo', timeout=6, windows=True)
+        if m: u.shell('input tap %d %d' % u.center(m)); time.sleep(3)
+        u.tap('要做什么', wait=1.5, windows=True)
+        u.shell('input text Buy%sfish'); time.sleep(1.2)
+        u.tap('添加', wait=1.5, windows=True)
+        time.sleep(1)
+        x = u.dump(windows=True)
+        chip = u.find('已添加 1 项', x=x); close = u.find('#panel_close', x=x); add = u.find('添加', x=x); p = u.find('#quick_panel', x=x)
+        apart = chip is not None and close is not None and chip['b'][2] <= close['b'][0] + 4
+        u.check('“已添加 1 项”与关闭键不重叠', apart, note=f"{chip and chip['b']} {close and close['b']}", shot_name=s('panel_todo_ime'))
+        u.check('键盘弹出时面板贴着键盘，按钮完整', p is not None and add is not None and add['b'][3] - add['b'][1] > 100, note=f"{p and p['b']} {add and add['b']}")
+        u.key(4); time.sleep(1)
+        bb = ball()
+        if bb: u.shell('input tap %d %d' % u.center(bb)); time.sleep(2)
+        bb = ball()
+        if bb:
+            u.shell('input tap %d %d' % u.center(bb)); time.sleep(1.8)
+            m = u.wait_for('#float_action_quick', timeout=6, windows=True)
+            if m: u.shell('input tap %d %d' % u.center(m)); time.sleep(3)
+            u.tap('此刻在想什么', wait=1.5, windows=True)
+            u.shell('input text idea'); time.sleep(1.2)
+            x = u.dump(windows=True)
+            save = u.find('保存闪念', x=x)
+            u.check('闪念面板弹出键盘后按钮文字完整', save is not None and save['b'][3] - save['b'][1] > 60, note=str(save and save['b']), shot_name=s('panel_quick_ime'))
+            u.key(4); time.sleep(1)
+            bb = ball()
+            if bb: u.shell('input tap %d %d' % u.center(bb)); time.sleep(2)
+
+    # 底部弹窗打开过程录屏，检查收尾不回弹
+    u.shell('am force-stop com.tomato.miaoji'); goto_settings(); u.scroll_to('今日日记格式', tries=24)
+    u.shell('screenrecord --time-limit 5 /sdcard/mj-sheet.mp4 > /dev/null 2>&1 &'); time.sleep(0.8)
+    u.tap('今日日记格式', wait=4.5)
+    u.sh('pull', '/sdcard/mj-sheet.mp4', f'{u.OUT}/sheet_open.mp4')
+    u.check('日记格式弹窗打开录屏已保存', os.path.exists(f'{u.OUT}/sheet_open.mp4'))
+    u.back()
+
 u.shell('svc wifi enable; svc data enable')
 u.shell('settings put global animator_duration_scale 1')
 u.shell('settings put global always_finish_activities 0')

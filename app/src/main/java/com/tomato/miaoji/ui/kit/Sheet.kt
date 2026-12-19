@@ -1,5 +1,7 @@
 package com.tomato.miaoji.ui.kit
 
+import com.tomato.miaoji.ui.theme.Dim
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -106,18 +108,21 @@ fun rememberSheetState(onDismiss: () -> Unit): SheetState {
 // 为真时底部弹窗直接画在所在的容器里（悬浮写作面板用它把待办、闪念弹窗原样放进面板），弹窗里再开的弹窗照常是独立窗口
 val LocalInlineSheet = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+// 面板里右上角关闭按钮占的宽度：标题行右侧的内容要让开它
+val LocalSheetCloseInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
+
 @Composable
 private fun InlineSheet(state: SheetState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     BackHandler { state.close() }
     LaunchedEffect(Unit) { state.offset.snapTo(0f) }
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxWidth().imePadding().windowInsetsPadding(WindowInsets.navigationBars).padding(top = Space.l, bottom = Space.l)
+        modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.l)
             .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) },
     ) {
         // 面板里没有下拉收起的把手，右上角给一个明确的关闭按钮
         androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) {
-            CompositionLocalProvider(LocalInlineSheet provides false, LocalSegmentColor provides scheme.surfaceContainerHigh) {
+            CompositionLocalProvider(LocalInlineSheet provides false, LocalSegmentColor provides scheme.surfaceContainerHigh, LocalSheetCloseInset provides Dim.touch) {
                 Column(content = content)
             }
             androidx.compose.material3.IconButton(
@@ -194,7 +199,8 @@ fun MiaoSheet(
                         .fillMaxWidth()
                         .heightIn(max = maxH)
                         .onSizeChanged { state.height = it.height.toFloat() }
-                        .graphicsLayer { translationY = state.offset.value * state.height.coerceAtLeast(size.height) }
+                        // 弹簧收尾的回弹不越过停靠位置，避免最后一下往上顶再落回、底边露出一条缝
+                        .graphicsLayer { translationY = state.offset.value.coerceAtLeast(0f) * state.height.coerceAtLeast(size.height) }
                         .nestedScroll(nested)
                         .draggable(
                             rememberDraggableState { state.dragging = true; state.dragBy(it) },

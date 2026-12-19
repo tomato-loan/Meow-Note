@@ -396,5 +396,5 @@ fun rememberSegLimit(doc: EditorDoc): Int {
 
 private fun weight(s: Seg) = if (s.kind == SegKind.Image) 400 else s.value.text.length
 
-private const val FIRST_CHARS = 3000
-private const val BATCH_CHARS = 1600
+private const val FIRST_CHARS = 1200
+private const val BATCH_CHARS = 700

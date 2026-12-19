@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -260,6 +262,9 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
             val originX = anchor?.let { it[0] / constraints.maxWidth.coerceAtLeast(1) } ?: 0.5f
             // 新建待办、闪念这类短表单：面板高度跟内容走，不留下方空白
             val fitContent = loaded && !locked && nav.current == Route.Home && sheet.isNotEmpty()
+            // 短表单弹出键盘时整块面板贴到键盘上方，不在面板里垫一截空白
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            val lift = fitContent && WindowInsets.isImeVisible
             val originY = anchor?.let { (it[1] - top) / (constraints.maxHeight - top).coerceAtLeast(1f) } ?: 0f
 
             // 遮罩：点空白处收起
@@ -271,17 +276,18 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
             )
             Box(
                 // 悬浮卡片：四角都是大圆角，离开导航栏留出同样的边距，不再像被截断的底部面板
-                Modifier.fillMaxSize().offset { IntOffset(0, top.roundToInt()) }
+                Modifier.fillMaxSize().offset { IntOffset(0, if (lift) 0 else top.roundToInt()) }
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                    .then(if (lift) Modifier.windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.statusBars) else Modifier)
                     .padding(start = FloatTokens.panelMargin, end = FloatTokens.panelMargin, bottom = FloatTokens.panelMargin),
-                contentAlignment = Alignment.TopCenter,
+                contentAlignment = if (lift) Alignment.BottomCenter else Alignment.TopCenter,
             ) {
                 Surface(
                     color = scheme.surface,
                     shape = RoundedCornerShape(Radius.xxl),
                     shadowElevation = PanelShadow,
                     modifier = Modifier.widthIn(max = PanelMaxWidth).fillMaxWidth()
-                        .padding(bottom = with(density) { top.toDp() })
+                        .padding(bottom = if (lift) 0.dp else with(density) { top.toDp() })
                         .then(if (fitContent) Modifier.wrapContentHeight(Alignment.Top) else Modifier.fillMaxSize())
                         // 面板从球的位置长出来：缩放的原点就是球心
                         .graphicsLayer {

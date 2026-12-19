@@ -341,7 +341,8 @@ private fun SwipeTodo(t: Todo, modifier: Modifier, onToggle: () -> Unit, onDelet
             val dir = state.dismissDirection
             val scheme = MaterialTheme.colorScheme
             val color = if (dir == SwipeToDismissBoxValue.EndToStart) scheme.errorContainer else scheme.primaryContainer
-            Row(
+            // 只在真正滑动时画底色：按住缩小的卡片边缘不再透出蓝色
+            if (dir != SwipeToDismissBoxValue.Settled) Row(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.lx)).background(color).padding(horizontal = Space.xxl),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (dir == SwipeToDismissBoxValue.EndToStart) Arrangement.End else Arrangement.Start,
@@ -564,6 +565,7 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
                 }, label = "added") { n ->
                     if (n > 0) Tag("已添加 $n 项", Icons.Rounded.Check, tint = MaterialTheme.colorScheme.primary)
                 }
+                Spacer(Modifier.width(com.tomato.miaoji.ui.kit.LocalSheetCloseInset.current))
                 if (initial != null) {
                     IconButton(onClick = tapped {
                         buzz(Buzz.Danger); app.store.deleteTodos(listOf(initial.id)); Reminders.cancel(app, "todo", initial.id)

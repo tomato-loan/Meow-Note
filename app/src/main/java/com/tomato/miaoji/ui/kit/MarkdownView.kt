@@ -212,7 +212,11 @@ private fun MdBlock(b: Md, accent: Color, st: MdStyle, act: MdActions, onHeading
                 if (b.level == 1) Box(Modifier.padding(top = Space.xxs + Space.s).size(40.dp, 4.dp).clip(CircleShape).background(accent))
             }
         }
-        is Md.Para -> Text(remember(b.text, accent) { inlineMd(b.text, accent, codeBg, mark, act) }, style = body)
+        is Md.Para -> Text(
+            remember(b.text, accent) { inlineMd(b.text, accent, codeBg, mark, act) }, style = body,
+            textAlign = if (b.center) TextAlign.Center else TextAlign.Unspecified,
+            modifier = if (b.center) Modifier.fillMaxWidth() else Modifier,
+        )
         is Md.Quote -> CalloutBlock(b, accent, body, codeBg, mark, act)
         is Md.Item -> ItemBlock(b, accent, body, codeBg, mark, act)
         is Md.Code -> CodeBlock(b, act)
