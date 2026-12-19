@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -248,17 +249,20 @@ private fun BallWindow(host: FloatHost, s: Settings, reduce: Boolean) {
     val slop = remember { ViewConfiguration.get(view.context).scaledTouchSlop.toFloat() }
     val longPress = remember { ViewConfiguration.getLongPressTimeout().toLong() }
     val gesture = remember { BallGesture() }
-    val shift by animateFloatAsState(if (docked) (if (right) -1f else 1f) * FloatTokens.DOCK_HIDE / 2f else 0f, Motion.defaultSpatial(), label = "iconShift")
+    // 默认样式贴边时加号随球体一起藏进屏幕边缘，不再挪到露出的那一半
+    val shift = 0f
 
     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(ballDp)
+                // 离屏合成层四周留出阴影的位置，避免阴影被层的边界裁成方块
+                .size(ballDp + BallShadowRoom * 2)
                 .graphicsLayer {
                     // 整颗球（含阴影）先离屏合成再整体变透明，半透明时不会透出阴影的方块
                     compositingStrategy = CompositingStrategy.Offscreen
                     alpha = ballAlpha * (if (leaving) press else 1f); scaleX = press; scaleY = press
                 }
+                .padding(BallShadowRoom)
                 .semantics {
                     role = Role.Button
                     contentDescription = if (panel) "收起写作面板" else "喵记快记，轻点展开快捷功能"
@@ -634,6 +638,8 @@ private class MorphShape(private val morph: Morph, private val progress: Float) 
 // 悬浮球令牌：按压缩放、阴影、关闭小标、弧线浓度、按钮命中范围（按钮直径的倍数）、收起靶相关
 private const val BallPressed = 0.88f
 private val BallShadow = 6.dp
+// 球的离屏层向外多留的空间，放得下 BallShadow 的模糊和下偏移
+private val BallShadowRoom = 14.dp
 private val ItemShadow = 3.dp
 private val CloseBadge = 18.dp
 private const val TrackAlpha = 0.45f

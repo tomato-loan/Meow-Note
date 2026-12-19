@@ -112,7 +112,7 @@ private fun InlineSheet(state: SheetState, modifier: Modifier, content: @Composa
     LaunchedEffect(Unit) { state.offset.snapTo(0f) }
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.navigationBars).padding(top = Space.l)
+        modifier.fillMaxWidth().imePadding().windowInsetsPadding(WindowInsets.navigationBars).padding(top = Space.l, bottom = Space.l)
             .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) },
     ) {
         // 面板里没有下拉收起的把手，右上角给一个明确的关闭按钮

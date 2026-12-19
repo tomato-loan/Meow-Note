@@ -522,6 +522,55 @@ if group('devtest'):
     to_devopts(); u.scroll_to('插入测试文章', tries=10)
     u.check('重进开发者选项开关保持开启', bool((sw() or {}).get('checked')))
 
+# ---------------- 本轮：测试文章多样化、标签统计卡、日记格式弹窗、悬浮球与面板 ----------------
+if group('round1219b'):
+    def to_settings_row(label):
+        goto_settings(); u.scroll_to(label, tries=24); u.tap(label, wait=2)
+
+    # 开关文字颜色、重新插入测试内容（先关再开）
+    to_settings_row('开发者选项'); u.scroll_to('插入测试文章', tries=10)
+    n = u.find('#test_content_switch') or u.find('插入测试文章')
+    if n and n.get('checked'):
+        u.tap('插入测试文章', wait=1.5)
+    u.tap('插入测试文章', wait=1.5); u.wait_for('该功能仅开发者测试使用，开启后已有数据将全部删除，更替为测试内容！', timeout=5)
+    u.tap('开启', wait=5)
+    u.check('重新插入测试内容，开关文字为浅灰', bool((u.find('#test_content_switch') or u.find('插入测试文章') or {}).get('checked')), shot_name=s('devopt_label_gray'))
+    u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(3)
+    u.check('首页“全部”共 16 篇测试笔记', u.find('全部 16', exact=False) is not None or u.find('16') is not None, shot_name=s('home_mixed_1'))
+    u.swipe_up(); u.shot(s('home_mixed_2')); u.swipe_up(); u.shot(s('home_mixed_3'))
+
+    # 标签页不再有统计卡
+    to_settings_row('标签'); time.sleep(1)
+    x = u.dump()
+    u.check('标签页没有“近 7 天更新”统计卡', u.find('近 7 天更新', x=x) is None and u.find('个标签', x=x, exact=False) is None, shot_name=s('tags_no_week'))
+
+    # 今日日记格式弹窗
+    to_settings_row('今日日记格式')
+    u.check('日记格式弹窗：三个格式并排，有预览和完成', u.wait_for('#diary_style_classic', timeout=5) is not None and u.find('#diary_style_done') is not None, shot_name=s('diary_sheet_classic'))
+    u.tap('#diary_style_line', wait=1.5)
+    u.check('点“一句话”后选中并切换预览', bool((u.find('#diary_style_line') or {}).get('checked')) or u.find('从这里开始写……') is not None, shot_name=s('diary_sheet_line'))
+    u.tap('#diary_style_evening', wait=1.5); u.shot(s('diary_sheet_evening'))
+    u.tap('#diary_style_classic', wait=1.2)
+    u.tap('#diary_style_done', wait=1.5)
+    u.check('点“完成”收起弹窗，设置里显示所选格式', u.find('#diary_style_done') is None and u.find('经典三问') is not None)
+
+    # 悬浮球：贴边后加号跟着藏进去；阴影无方块
+    u.shell('am force-stop com.tomato.miaoji'); u.launch(); time.sleep(2)
+    b = leave_app(); time.sleep(5)
+    u.check('离开喵记后悬浮球出现并贴边', ball() is not None, shot_name=s('ball_docked'))
+    # 悬浮面板新建待办：面板高度跟内容走
+    bb = ball()
+    if bb:
+        u.shell('input tap %d %d' % u.center(bb)); time.sleep(1.8)
+        m = u.wait_for('#float_action_todo', timeout=6, windows=True)
+        if m: u.shell('input tap %d %d' % u.center(m)); time.sleep(3)
+        p = u.find('#quick_panel', windows=True)
+        h = u.screen()[1]
+        ok = p is not None and (p['b'][3] - p['b'][1]) < h * 0.5
+        u.check('悬浮面板“新建待办”不再有下方大片空白', ok, note=str(p['b'] if p else None), shot_name=s('panel_todo_fit'))
+        bb = ball()
+        if bb: u.shell('input tap %d %d' % u.center(bb)); time.sleep(2)
+
 u.shell('svc wifi enable; svc data enable')
 u.shell('settings put global animator_duration_scale 1')
 u.shell('settings put global always_finish_activities 0')

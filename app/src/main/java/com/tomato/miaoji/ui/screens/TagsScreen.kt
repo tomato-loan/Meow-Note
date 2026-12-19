@@ -153,7 +153,6 @@ fun TagsScreen() {
                 }
                 return@LazyVerticalGrid
             }
-            if (!compact) item(key = "week", span = full, contentType = "week") { TagWeek(catalog) }
             item(key = "search", span = full, contentType = "search") {
                 TagFilters(query, sort, onInput = { query = it }, onSort = { sort = it })
             }
@@ -167,7 +166,6 @@ fun TagsScreen() {
                     onOpen = { focus.clearFocus(); nav.go(Route.Search("#${entry.name}")) },
                     onPin = { pin(entry.name) }, onMore = { menu = entry.name }, onRename = { editing = entry.name })
             }
-            if (compact) item(key = "week", span = full, contentType = "week") { TagWeek(catalog) }
         }
     }
     menu?.let { tag ->
@@ -199,33 +197,6 @@ fun TagsScreen() {
         val entry = catalog.entries.firstOrNull { it.name == tag } ?: return@let
         ConfirmDialog("删除标签？", "从 ${entry.count} 篇笔记中移除 #$tag。笔记和子标签会保留。", "删除", danger = true,
             onDismiss = { removing = null }) { removing = null; apply(tag, null) }
-    }
-}
-
-@Composable
-private fun TagWeek(index: TagIndex) {
-    val scheme = MaterialTheme.colorScheme
-    val peak = index.week.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val reveal by animateFloatAsState(if (rememberEntered()) 1f else 0f, Motion.calmSpatial(), label = "week")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.xl)).background(scheme.primaryContainer).padding(Space.l)) {
-        Text("${index.entries.size} 个标签，${index.notes} 篇笔记", style = MaterialTheme.typography.titleLarge, color = scheme.onPrimaryContainer)
-        Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text("近 7 天更新", style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer)
-                Text("${index.week.sum()} 篇", style = MaterialTheme.typography.headlineMedium, color = scheme.onPrimaryContainer)
-            }
-            Row(Modifier.widthIn(max = 152.dp).weight(1f).semantics {
-                contentDescription = "从六天前到今天，每天最后更新的笔记数：${index.week.joinToString()}"
-            }, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.Bottom) {
-                index.week.forEachIndexed { i, value ->
-                    val bar = if (value == 0) scheme.onPrimaryContainer.copy(alpha = 0.26f) else if (i == 6) scheme.onPrimaryContainer else scheme.primary
-                    Spacer(Modifier.weight(1f).height(6.dp + 42.dp * (value.toFloat() / peak)).graphicsLayer {
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                        scaleY = 0.2f + 0.8f * reveal
-                    }.background(bar, CircleShape))
-                }
-            }
-        }
     }
 }
 

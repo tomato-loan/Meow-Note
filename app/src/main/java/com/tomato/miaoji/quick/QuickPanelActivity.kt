@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -257,6 +258,8 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
             val maxTop = constraints.maxHeight * MaxTopFraction
             val top = if (short) statusTop.toFloat() else topPx.coerceIn(statusTop.toFloat(), maxTop)
             val originX = anchor?.let { it[0] / constraints.maxWidth.coerceAtLeast(1) } ?: 0.5f
+            // 新建待办、闪念这类短表单：面板高度跟内容走，不留下方空白
+            val fitContent = loaded && !locked && nav.current == Route.Home && sheet.isNotEmpty()
             val originY = anchor?.let { (it[1] - top) / (constraints.maxHeight - top).coerceAtLeast(1f) } ?: 0f
 
             // 遮罩：点空白处收起
@@ -279,7 +282,7 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                     shadowElevation = PanelShadow,
                     modifier = Modifier.widthIn(max = PanelMaxWidth).fillMaxWidth()
                         .padding(bottom = with(density) { top.toDp() })
-                        .fillMaxSize()
+                        .then(if (fitContent) Modifier.wrapContentHeight(Alignment.Top) else Modifier.fillMaxSize())
                         // 面板从球的位置长出来：缩放的原点就是球心
                         .graphicsLayer {
                             val p = reveal.value
@@ -290,7 +293,7 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                         .consumeWindowInsets(WindowInsets.statusBars)
                         .testTag("quick_panel"),
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                    Box(if (fitContent) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
                         when {
                             !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.tomato.miaoji.ui.kit.BusyBlock() }
                             locked -> AppLockScreen()

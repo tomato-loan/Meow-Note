@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.togetherWith
 import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.DiaryStyle
 import com.tomato.miaoji.data.HomeCard
@@ -60,38 +62,40 @@ fun HomeCardsSheet(onDismiss: () -> Unit) {
     }
 }
 
-// 今日日记格式：每种格式一张可选卡片，卡片里直接预览写日记时会自动填入的内容；点选即保存，选中卡片换成次色容器并亮出勾
+// 今日日记格式：上方三个格式并排点选，下方一张纸面预览当前格式写日记时会填入的内容；点选即保存，“完成”收起
 @Composable
 fun DiaryStyleSheet(onDismiss: () -> Unit) {
     val prefs = MiaojiApp.instance.prefs
     val settings by prefs.settings.collectAsState()
     val sheet = rememberSheetState(onDismiss)
     val buzz = rememberBuzz()
-    // 点选即保存：先让勾和选中色走完，再自动收起，不需要额外的“完成”按钮
-    var picked by remember { mutableIntStateOf(0) }
-    LaunchedEffect(picked) { if (picked > 0) { kotlinx.coroutines.delay(DiaryCloseDelay); sheet.close() } }
-    // 矮屏（横屏手机）收起预览，只留图标、名称和一句说明，三种格式一屏内都能看到、点到
+    // 矮屏（横屏手机）不显示预览，三个格式和“完成”一屏内都能点到
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < CompactHeightDp
     MiaoSheet(sheet) {
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f, fill = false).selectableGroup(),
-            contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = Space.l),
-            verticalArrangement = Arrangement.spacedBy(Space.m),
+        Text("今日日记格式", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Space.page))
+        Row(
+            Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = Space.l).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            item(key = "title", contentType = "heading") {
-                Column(Modifier.padding(start = Space.xs, bottom = Space.xs)) {
-                    Text("今日日记格式", style = MaterialTheme.typography.titleLarge)
-                    Text("点一下即可切换，只影响之后新建的今日日记", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Space.xxs))
-                }
-            }
-            itemsIndexed(DiaryStyle.entries, key = { _, style -> style.name }, contentType = { _, _ -> "style" }) { _, style ->
-                DiaryStyleCard(style, settings.diaryStyle == style, compact) {
+            DiaryStyle.entries.forEach { style ->
+                DiaryStyleChoice(style, settings.diaryStyle == style, Modifier.weight(1f)) {
                     if (settings.diaryStyle != style) { buzz(Buzz.Segment); prefs.update { it.copy(diaryStyle = style) } }
-                    picked++
                 }
             }
         }
+        if (!compact) androidx.compose.animation.AnimatedContent(
+            settings.diaryStyle,
+            modifier = Modifier.weight(1f, fill = false),
+            transitionSpec = {
+                androidx.compose.animation.fadeIn(Motion.defaultEffects()) togetherWith androidx.compose.animation.fadeOut(Motion.fastEffects())
+            },
+            label = "diaryPreview",
+        ) { style -> DiaryPaper(style.body(), Modifier.padding(start = Space.page, end = Space.page, top = Space.l)) }
+        Button(
+            onClick = tapped { sheet.close() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.l).heightIn(min = Dim.touch)
+                .testTag("diary_style_done"),
+        ) { Text("完成") }
     }
 }
 
@@ -101,80 +105,57 @@ private val DiaryStyle.icon get() = when (this) {
     DiaryStyle.Evening -> Icons.Rounded.Bedtime
 }
 
-private val DiaryStyle.hint get() = when (this) {
-    DiaryStyle.Classic -> "三个问题带你回顾这一天"
-    DiaryStyle.Line -> "只放一个标签，想写多少写多少"
-    DiaryStyle.Evening -> "睡前复盘，顺手写下明天的待办"
-}
-
+// 格式选项：图标在上、名称在下的方块，选中换成主色容器
 @Composable
-private fun DiaryStyleCard(style: DiaryStyle, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
+private fun DiaryStyleChoice(style: DiaryStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val bg by androidx.compose.animation.animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow, Motion.defaultEffects(), label = "dsBg")
-    val ring by androidx.compose.animation.animateColorAsState(if (selected) scheme.primary else androidx.compose.ui.graphics.Color.Transparent, Motion.defaultEffects(), label = "dsRing")
-    val fg = if (selected) scheme.onSecondaryContainer else scheme.onSurface
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.xl)
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh, Motion.defaultEffects(), label = "dsBg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, Motion.defaultEffects(), label = "dsFg")
     Column(
-        Modifier.fillMaxWidth().pressScale(source, 0.98f).clip(shape)
-            .background(bg).border(androidx.compose.ui.unit.Dp(2f), ring, shape)
+        modifier.pressScale(source, 0.96f).clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.xl)).background(bg)
             .selectable(selected, interactionSource = source, indication = ripple(), role = Role.RadioButton, onClick = onClick)
-            .padding(Space.l),
+            .heightIn(min = Dim.touch * 2).padding(vertical = Space.m, horizontal = Space.s)
+            .testTag("diary_style_" + style.name.lowercase()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterVertically),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(style.icon, tint = if (selected) scheme.onPrimary else scheme.onSecondaryContainer, container = if (selected) scheme.primary else scheme.secondaryContainer)
-            Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
-                Text(style.label, style = MaterialTheme.typography.titleMedium, color = fg)
-                Text(style.hint, style = MaterialTheme.typography.bodyMedium, color = if (selected) fg.copy(alpha = 0.8f) else scheme.onSurfaceVariant)
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                selected,
-                enter = androidx.compose.animation.scaleIn(Motion.fastSpatial()) + androidx.compose.animation.fadeIn(Motion.fastEffects()),
-                exit = androidx.compose.animation.scaleOut(Motion.fastSpatial()) + androidx.compose.animation.fadeOut(Motion.fastEffects()),
-            ) { Icon(Icons.Rounded.CheckCircle, "已选", tint = scheme.primary) }
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            !compact,
-            enter = androidx.compose.animation.expandVertically(Motion.defaultSpatial()) + androidx.compose.animation.fadeIn(Motion.defaultEffects()),
-            exit = androidx.compose.animation.shrinkVertically(Motion.defaultSpatial()) + androidx.compose.animation.fadeOut(Motion.defaultEffects()),
-        ) { DiaryPreview(style.body(), Modifier.padding(top = Space.m)) }
+        Icon(style.icon, null, tint = fg)
+        Text(style.label, style = MaterialTheme.typography.bodyLarge, color = fg, maxLines = 1)
     }
 }
 
-// 模板预览：标签行、小标题、待办框按日记里的样子缩小显示，空行折叠
+// 纸面预览：小标题、标签、待办框按日记里的样子显示，空行折叠
 @Composable
-private fun DiaryPreview(body: String, modifier: Modifier) {
+private fun DiaryPaper(body: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val lines = remember(body) { body.lines().map { it.trimEnd() }.filter { it.isNotBlank() }.take(PreviewLines) }
     Column(
-        modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.m)).background(scheme.surfaceContainerLowest.copy(alpha = 0.7f))
-            .padding(horizontal = Space.m, vertical = Space.s)
+        modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.xl)).background(scheme.surfaceContainerLow)
+            .padding(Space.xl)
             .clearAndSetSemantics { contentDescription = "预览：" + lines.joinToString("，") { it.trimStart('#', ' ', '-', '[', ']') } },
-        verticalArrangement = Arrangement.spacedBy(Space.xxs),
+        verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         lines.forEach { l ->
             when {
-                l.startsWith("## ") -> Text(l.removePrefix("## "), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                l.startsWith("## ") -> Text(l.removePrefix("## "), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
                 l.startsWith("#") -> Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     l.split(" ").filter { it.startsWith("#") }.forEach { Tag(it, tint = scheme.primary) }
                 }
                 l.startsWith("- [ ]") -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = scheme.outline, modifier = Modifier.size(Dim.iconXs))
-                    Spacer(Modifier.size(Space.xs))
-                    Text(l.removePrefix("- [ ]").trim().ifEmpty { "待办" }, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = scheme.outline, modifier = Modifier.size(Dim.iconS))
+                    Spacer(Modifier.size(Space.s))
+                    Text(l.removePrefix("- [ ]").trim().ifEmpty { "待办" }, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                 }
-                else -> Text(l, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                else -> Text(l, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
             }
         }
-        if (lines.size == 1) Text("从这里开始写……", style = MaterialTheme.typography.bodySmall, color = scheme.outline)
+        if (lines.size == 1) Text("从这里开始写……", style = MaterialTheme.typography.bodyLarge, color = scheme.outline)
     }
 }
 
-// 选中后自动收起前的停留时长（毫秒），让选中动效能被看清
-private const val DiaryCloseDelay = 320L
-
-// 低于此高度（dp）视为矮屏，日记格式卡片不显示预览
+// 低于此高度（dp）视为矮屏，不显示预览
 private const val CompactHeightDp = 480
 
 // 预览最多显示的非空行数
-private const val PreviewLines = 6
+private const val PreviewLines = 8

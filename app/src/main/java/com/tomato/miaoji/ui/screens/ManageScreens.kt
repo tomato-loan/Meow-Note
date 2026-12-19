@@ -271,7 +271,7 @@ fun DevOptionsScreen() {
         SectionLabel("数据")
         Group {
             storage.forEach { (k, v) -> InfoRow(k, v) { copy(k, v) } }
-            SwitchRow("插入测试文章", settings.testContent, modifier = Modifier.testTag("test_content_switch")) { on ->
+            SwitchRow("插入测试文章", settings.testContent, modifier = Modifier.testTag("test_content_switch"), titleColor = MaterialTheme.colorScheme.onSurfaceVariant) { on ->
                 if (on) askTest = true else app.prefs.update { it.copy(testContent = false) }
             }
         }

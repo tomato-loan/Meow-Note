@@ -279,7 +279,7 @@ fun ListRow(
 
 // 开关列表项：整行可切换，按压态同步给开关，滑块带勾或叉图标
 @Composable
-fun SwitchRow(title: String, checked: Boolean, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, checked: Boolean, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, titleColor: Color = Color.Unspecified, onChange: (Boolean) -> Unit) {
     val buzz = rememberBuzz()
     val source = remember { MutableInteractionSource() }
     val action = Modifier.toggleable(value = checked, interactionSource = source, indication = ripple(), enabled = enabled, role = Role.Switch) { v ->
@@ -287,7 +287,7 @@ fun SwitchRow(title: String, checked: Boolean, icon: ImageVector? = null, enable
     }
     RowFrame(modifier.then(action), enabled, source) {
         icon?.let { RowIcon(it, false) }
-        RowTitle(title, MaterialTheme.colorScheme.onSurface)
+        RowTitle(title, titleColor.takeOrElse { MaterialTheme.colorScheme.onSurface })
         Switch(
             checked = checked, onCheckedChange = null, enabled = enabled, interactionSource = source,
             thumbContent = { Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize)) },
