@@ -1,6 +1,6 @@
 <header class="masthead" id="app-bar">
   <a class="masthead-brand" href="{{site}}/" target="_blank" rel="noopener" aria-label="喵记官网">
-    <img src="/assets/img/icon-128.webp" width="28" height="28" alt="">
+    <img src="/assets/img/icon-128.webp" width="40" height="40" alt="">
   </a>
   <p class="masthead-title" id="app-bar-title" aria-hidden="true">{{title}}</p>
 </header>
@@ -34,15 +34,15 @@
 </div>
 
 <div class="reading-bar" role="toolbar" aria-label="阅读工具">
-  <button class="bar-btn" type="button" id="outline-open" aria-haspopup="dialog" hidden>
+  <button class="bar-btn" type="button" id="outline-open" aria-label="目录" aria-haspopup="dialog" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h2M9 6.5h11M4 12h2M9 12h11M4 17.5h2M9 17.5h11"/></svg>
     <span class="bar-label">目录</span>
   </button>
-  <button class="bar-btn" type="button" data-action="copy-link">
+  <button class="bar-btn" type="button" data-action="copy-link" aria-label="复制链接">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>
     <span class="bar-label">复制链接</span>
   </button>
-  <button class="bar-btn" type="button" data-action="report" aria-haspopup="dialog">
+  <button class="bar-btn" type="button" data-action="report" aria-label="举报" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6"/></svg>
     <span class="bar-label">举报</span>
   </button>

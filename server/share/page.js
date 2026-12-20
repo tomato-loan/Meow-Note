@@ -308,6 +308,7 @@
   let lastP = -1;
   let phase = 0;
   let waving = 0;
+  let lastY = scrollY;
 
   // 圆环沿半径做正弦起伏；起点在正上方，顺时针走到当前进度，终点处收拢振幅让终点稳定
   function ringPath(from, to, wave) {
@@ -359,6 +360,15 @@
       }
       drawRing(p);
     }
+    // 往下读时收起工具栏让出正文，往回滑、回到顶部附近或读到底时再出来；键盘焦点在栏内时不收
+    const bar = toTop.parentElement;
+    const dy = y - lastY;
+    if (Math.abs(dy) > 6) {
+      const tuck = dy > 0 && y > 240 && p < 0.985 && !bar.contains(document.activeElement);
+      bar.classList.toggle("is-tucked", tuck);
+      lastY = y;
+    }
+    if (p >= 0.985 || y < 120) bar.classList.remove("is-tucked");
     appBar.classList.toggle("is-scrolled", y > 4);
     appBar.classList.toggle("show-title", coverTitle.getBoundingClientRect().bottom < appBar.offsetHeight);
     toTop.classList.toggle("is-shown", y > innerHeight * 0.5);
@@ -374,6 +384,8 @@
     { passive: true },
   );
   addEventListener("resize", onScroll, { passive: true });
+
+  toTop.parentElement.addEventListener("focusin", () => toTop.parentElement.classList.remove("is-tucked"));
 
   toTop.addEventListener("click", () => {
     scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });

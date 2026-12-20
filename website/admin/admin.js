@@ -39,7 +39,8 @@
     more: "M12 6h.01M12 12h.01M12 18h.01",
     note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
     folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-    todo: "M5 12.5l3 3 6-6M4 4h16v16H4z",
+    todo: "M7.5 4h9A3.5 3.5 0 0 1 20 7.5v9a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 16.5v-9A3.5 3.5 0 0 1 7.5 4ZM8.3 12.3l2.5 2.5 4.9-5.4",
+    settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM10.3 3.6l-.5 2.1a6.8 6.8 0 0 0-1.6.9l-2-.7-1.7 3 1.6 1.4a6.9 6.9 0 0 0 0 1.8l-1.6 1.4 1.7 3 2-.7c.5.4 1 .7 1.6.9l.5 2.1h3.4l.5-2.1c.6-.2 1.1-.5 1.6-.9l2 .7 1.7-3-1.6-1.4a6.9 6.9 0 0 0 0-1.8l1.6-1.4-1.7-3-2 .7a6.8 6.8 0 0 0-1.6-.9l-.5-2.1z",
   };
 
   function icon(name, cls = "i") {
@@ -740,7 +741,17 @@
       clearTimeout(timer);
       timer = setTimeout(() => onSearch(input.value.trim()), 320);
     });
-    const form = h("form.search", { role: "search" }, icon("search"), input);
+    const clear = h("button.icon-btn.search-clear", { type: "button", "aria-label": "清空搜索", hidden: !value }, icon("close"));
+    const syncClear = () => (clear.hidden = !input.value);
+    input.addEventListener("input", syncClear);
+    clear.addEventListener("click", () => {
+      input.value = "";
+      syncClear();
+      clearTimeout(timer);
+      onSearch("");
+      input.focus();
+    });
+    const form = h("form.search", { role: "search" }, icon("search"), input, clear);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       clearTimeout(timer);
@@ -807,7 +818,7 @@
     ["items", "#/items", "云数据", "cloud"],
     ["logs", "#/logs", "记录", "log"],
   ];
-  const TITLES = { overview: "概览", users: "用户", reports: "举报", shares: "分享", items: "云数据", logs: "操作记录" };
+  const TITLES = { overview: "概览", users: "用户", reports: "举报", shares: "分享", items: "云数据", logs: "操作记录", settings: "设置" };
   const VIEWS = {};
 
   function parseRoute() {
@@ -824,31 +835,25 @@
   };
 
   function buildShell(user) {
-    const navLink = ([key, href, label, ic], cls) => {
+    // 手机和电脑共用同一条侧栏：只放图标，名称交给读屏和悬停提示，当前页标题写在顶栏
+    const navLink = ([key, href, label, ic]) => {
       const badge = key === "reports" ? h("span.nav-badge", { hidden: true }) : null;
-      return h(`a.${cls}`, { href, "data-key": key }, h("span.nav-ind", icon(ic), badge), h("span.nav-label", label));
-    };
-    const logoutBtn = (cls) => {
-      const b = h(`button.${cls}`, { type: "button", "aria-label": "退出登录" }, icon("logout"));
-      b.addEventListener("click", doLogout);
-      return b;
+      return h("a.rail-item", { href, "data-key": key, "data-label": label, "aria-label": label }, h("span.nav-ind", icon(ic), badge));
     };
     const rail = h(
       "nav.rail",
       { "aria-label": "后台导航" },
-      h("a.rail-brand", { href: "#/", "aria-label": "喵记后台首页" }, h("img", { src: "/assets/img/icon-256.webp", alt: "", width: "40", height: "40" })),
-      h(".rail-items", NAV.map((n) => navLink(n, "rail-item"))),
-      h(".rail-foot", logoutBtn("icon-btn")),
+      h("a.rail-brand", { href: "#/", "aria-label": "喵记后台首页" }, h("img", { src: "/assets/img/icon-256.webp", alt: "", width: "44", height: "44" })),
+      h(".rail-items", NAV.map(navLink)),
+      h(".rail-foot", navLink(["settings", "#/settings", "设置", "settings"])),
     );
-    const bottom = h("nav.navbar", { "aria-label": "后台导航" }, NAV.filter((n) => n[0] !== "logs").map((n) => navLink(n, "navbar-item")));
     const title = h("h1.topbar-title");
-    const logsLink = h("a.icon-btn.topbar-logs", { href: "#/logs", "aria-label": "操作记录" }, icon("log"));
-    const topbar = h("header.topbar", title, h("span.topbar-user", user), logsLink, logoutBtn("icon-btn.topbar-logout"));
+    const topbar = h("header.topbar", title);
     const main = h("main.main", { tabindex: "-1" });
-    const frame = h(".frame", rail, h(".stage", topbar, main), bottom);
+    const frame = h(".frame", rail, h(".stage", topbar, main));
     app.replaceChildren(frame);
     app.removeAttribute("aria-busy");
-    return { frame, main, title, navs: [...frame.querySelectorAll("[data-key]")], badges: [...frame.querySelectorAll(".nav-badge")] };
+    return { frame, main, title, user, navs: [...frame.querySelectorAll("[data-key]")], badges: [...frame.querySelectorAll(".nav-badge")] };
   }
 
   async function doLogout() {
@@ -881,7 +886,10 @@
     }
   }
 
+  // 换页走淡出再淡入：旧页先轻轻退下，新页从下方浮上来；同一页内（如列表进详情）不整页过渡
   let lastRoute = "";
+  let swapToken = 0;
+  let swapTimer = 0;
   function render() {
     if (!shell) return;
     closeMenu(false);
@@ -892,13 +900,33 @@
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    shell.title.textContent = TITLES[route.name];
-    document.title = `${TITLES[route.name]} 喵记后台`;
-    shell.frame.dataset.view = route.name;
     const sameView = lastRoute === route.name;
+    const first = !lastRoute;
     lastRoute = route.name;
-    VIEWS[route.name](route, sameView);
-    if (!sameView) shell.main.focus({ preventScroll: true });
+    const main = shell.main;
+    const show = () => {
+      shell.title.textContent = TITLES[route.name];
+      document.title = `${TITLES[route.name]} 喵记后台`;
+      shell.frame.dataset.view = route.name;
+      main.classList.remove("is-leaving");
+      VIEWS[route.name](route, sameView);
+      if (sameView) return;
+      scrollTo({ top: 0 });
+      main.focus({ preventScroll: true });
+      if (reducedMotion.matches) return;
+      main.classList.remove("is-entering");
+      void main.offsetWidth;
+      main.classList.add("is-entering");
+      shell.title.classList.remove("is-entering");
+      void shell.title.offsetWidth;
+      shell.title.classList.add("is-entering");
+    };
+    clearTimeout(swapTimer);
+    const my = ++swapToken;
+    if (sameView || first || reducedMotion.matches) return show();
+    main.classList.remove("is-entering");
+    main.classList.add("is-leaving");
+    swapTimer = setTimeout(() => my === swapToken && show(), 110);
   }
 
   async function start() {
@@ -938,17 +966,29 @@
 
   function overviewView(s, logs) {
     const pending = s.pendingReports;
+    // 值班区：待处理数字放在九瓣饼干形里，有待办时用第三色提醒，清空后退回安静的表面色
     const duty = h(
       `section.duty${pending ? ".has-work" : ""}`,
       { "aria-labelledby": "duty-t" },
-      h("h2.duty-label#duty-t", "待处理举报"),
-      h("p.duty-num", fmtNum(pending)),
-      pending
-        ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理")
-        : h("p.duty-clear", "举报都处理完了"),
+      h(".duty-shape", { "aria-hidden": "true" }, h("span.duty-num", fmtNum(pending))),
+      h(
+        ".duty-text",
+        h("h2.duty-label#duty-t", pending ? [h("span.sr-only", `${pending} `), "条举报等你处理"] : "举报都处理完了"),
+        pending ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理") : h("a.btn.btn-tonal.duty-go", { href: "#/reports?status=handled" }, "看处理记录"),
+      ),
     );
 
-    // 两周注册柱形图：每根柱子有自己的读屏名称
+    // 三个最常看的数字横排，大字号直接对齐比较，不套卡片
+    const headline = (label, value, href) => h("a.hl", { href }, h("span.hl-num", value), h("span.hl-label", label));
+    const headlines = h(
+      "section.headlines",
+      { "aria-label": "主要数字" },
+      headline("用户", fmtNum(s.users), "#/users"),
+      headline("有效分享", fmtNum(s.activeShares), "#/shares"),
+      headline("笔记", fmtNum(s.notes), "#/items?kind=note"),
+    );
+
+    // 两周注册柱形图：每根柱子有自己的读屏名称，数字只写在有注册的柱子上
     const max = Math.max(1, ...s.signups.map((d) => d.users));
     const total14 = s.signups.reduce((a, d) => a + d.users, 0);
     const bars = h(
@@ -956,15 +996,14 @@
       { "aria-label": "近 14 天每日注册" },
       s.signups.map((d, i) =>
         h(
-          `li.bar${i === s.signups.length - 1 ? ".is-today" : ""}`,
+          `li.bar${i === s.signups.length - 1 ? ".is-today" : ""}${d.users ? "" : ".is-zero"}`,
           { style: `--v:${d.users / max}`, "aria-label": `${d.day} 注册 ${d.users} 人` },
-          h("span.bar-val", { "aria-hidden": "true" }, d.users ? String(d.users) : ""),
-          h("span.bar-col", { "aria-hidden": "true" }),
+          h("span.bar-col", { "aria-hidden": "true" }, d.users ? h("span.bar-val", String(d.users)) : null),
           h("span.bar-day", { "aria-hidden": "true" }, (s.signups.length - 1 - i) % 2 === 0 ? d.day : ""),
         ),
       ),
     );
-    const growth = h("section.growth", { "aria-labelledby": "growth-t" }, h(".growth-head", h("h2.section-title#growth-t", "近 14 天注册"), h("p.growth-sum", `${fmtNum(total14)} 人`)), bars);
+    const growth = h("section.growth", { "aria-labelledby": "growth-t" }, h(".growth-head", h("h2.section-title#growth-t", "近 14 天注册"), h("p.growth-sum", h("span", fmtNum(total14)), " 人")), bars);
 
     const figure = (label, value, href) => {
       const inner = [h("dt", label), h("dd", value)];
@@ -976,13 +1015,10 @@
       h("h2.section-title#ledger-t", "账号与内容"),
       h(
         "dl.ledger-list",
-        figure("用户", fmtNum(s.users), "#/users"),
         figure("近 7 天新增", fmtNum(s.newUsers7d)),
         figure("在线设备的用户", fmtNum(s.online)),
         figure("封禁中", fmtNum(s.banned), "#/users?filter=banned"),
-        figure("笔记", fmtNum(s.notes), "#/items?kind=note"),
         figure("待办", fmtNum(s.todos), "#/items?kind=todo"),
-        figure("有效分享", fmtNum(s.activeShares), "#/shares"),
         figure("分享总数", fmtNum(s.shares), "#/shares"),
         figure("附件与头像", fmtSize(s.storage)),
       ),
@@ -992,11 +1028,9 @@
       "section.recent",
       { "aria-labelledby": "recent-t" },
       h(".recent-head", h("h2.section-title#recent-t", "最近操作"), h("a.btn.btn-text", { href: "#/logs" }, "全部记录")),
-      logs.length
-        ? h("ol.timeline.is-short", logs.map((l) => logRow(l, true)))
-        : emptyBlock("还没有操作记录"),
+      logs.length ? h("ol.timeline.is-short", logs.map((l) => logRow(l, true))) : emptyBlock("还没有操作记录"),
     );
-    return h(".overview", duty, growth, ledger, recent);
+    return h(".overview", duty, headlines, growth, ledger, recent);
   }
 
   // ================= 用户 =================
@@ -1031,7 +1065,15 @@
       });
     }
     const wrap = m.querySelector(".users");
+    // 窄屏上列表和详情是两层：进详情从右侧推入，返回时列表从左侧回来
+    const had = wrap.classList.contains("has-detail");
     wrap.classList.toggle("has-detail", !!route.id);
+    if (sameView && had !== !!route.id && compact.matches && !reducedMotion.matches) {
+      const target = route.id ? wrap.querySelector(".dossier-pane") : wrap.querySelector(".users-list");
+      target.classList.remove("push-in", "push-back");
+      void target.offsetWidth;
+      target.classList.add(route.id ? "push-in" : "push-back");
+    }
     wrap.querySelectorAll(".user-row").forEach((a) => {
       if (a.dataset.id === route.id) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
@@ -1606,9 +1648,8 @@
         const open = h(
           "button.sr-open",
           { type: "button" },
-          h("span.sr-title", s.locked ? icon("lock", "i i-sm") : null, s.title),
-          h("span.sr-owner", s.nickname),
-          h("span.sr-kind", s.kind === "page" ? "分享页" : "直链"),
+          h("span.sr-title", s.locked ? icon("lock", "i i-sm") : null, h("span.sr-title-text", s.title)),
+          h("span.sr-sub", h("span.sr-owner", s.nickname), h("span.sr-kind", s.kind === "page" ? "分享页" : "直链")),
         );
         open.addEventListener("click", () => shareSheet(s.id, open, list.reload));
         return h(
@@ -1800,6 +1841,128 @@
         return frag;
       },
     });
+  };
+
+
+  // ================= 设置 =================
+
+  const MODE_OPTIONS = [
+    ["system", "跟随系统"],
+    ["light", "浅色"],
+    ["dark", "深色"],
+  ];
+
+  // 迷你界面示意：与 App 外观页的预览卡同一构图（标题、搜索条、两张卡片、悬浮按钮），颜色取对应主题
+  function mockup(vars) {
+    const el = h(".mock", { "aria-hidden": "true" }, h(".mock-title"), h(".mock-search"), h(".mock-card.c1"), h(".mock-card.c2"), h(".mock-chip"), h(".mock-fab"));
+    for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+    return el;
+  }
+
+  // 切换主题时让主要色彩角色平滑过渡，过渡结束后撤掉，平时改颜色不拖慢
+  let themeAnimTimer = 0;
+  function changeTheme(patch) {
+    const root = document.documentElement;
+    if (!reducedMotion.matches) {
+      root.classList.add("theme-anim");
+      clearTimeout(themeAnimTimer);
+      themeAnimTimer = setTimeout(() => root.classList.remove("theme-anim"), 700);
+    }
+    MjTheme.set(patch);
+  }
+
+  VIEWS.settings = () => {
+    const m = shell.main;
+    const T = window.MjTheme;
+
+    const modeCards = MODE_OPTIONS.map(([value, label]) => {
+      const b = h("button.mode-card", { type: "button", role: "radio", "data-value": value, "aria-label": label }, h(".mode-frame"), h("span.mode-check", { "aria-hidden": "true" }, icon("check")), h("span.mode-label", { "aria-hidden": "true" }, label));
+      b.addEventListener("click", () => changeTheme({ mode: value }));
+      return b;
+    });
+    const modeGroup = h(".mode-cards", { role: "radiogroup", "aria-labelledby": "set-mode-t" }, modeCards);
+
+    const swatches = T.ACCENTS.map((a) => {
+      const b = h(
+        "button.swatch",
+        { type: "button", role: "radio", "data-value": a.id, "aria-label": a.name },
+        h("span.swatch-shape", { "aria-hidden": "true" }, h("span.swatch-disc", h("span.sw-p"), h("span.sw-s"), h("span.sw-t")), h("span.swatch-check", icon("check"))),
+        h("span.swatch-name", { "aria-hidden": "true" }, a.name),
+      );
+      b.addEventListener("click", () => changeTheme({ accent: a.id }));
+      return b;
+    });
+    const swatchGroup = h(".swatches", { role: "radiogroup", "aria-labelledby": "set-accent-t" }, swatches);
+
+    // 单选组的方向键：在组内移动并立即选中，和系统单选按钮一致
+    function arrowKeys(group, buttons, pick) {
+      group.addEventListener("keydown", (e) => {
+        const i = buttons.indexOf(document.activeElement);
+        if (i < 0) return;
+        let j = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % buttons.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + buttons.length) % buttons.length;
+        if (j < 0) return;
+        e.preventDefault();
+        buttons[j].focus();
+        pick(buttons[j].dataset.value);
+      });
+    }
+    arrowKeys(modeGroup, modeCards, (v) => changeTheme({ mode: v }));
+    arrowKeys(swatchGroup, swatches, (v) => changeTheme({ accent: v }));
+
+    function paint() {
+      const st = T.get();
+      const accent = T.ACCENTS.find((a) => a.id === st.accent) || T.ACCENTS[0];
+      const light = T.scheme(accent, false);
+      const dark = T.scheme(accent, true);
+      modeCards.forEach((b) => {
+        const on = b.dataset.value === st.mode;
+        b.setAttribute("aria-checked", String(on));
+        b.tabIndex = on ? 0 : -1;
+        const frame = b.querySelector(".mode-frame");
+        const v = b.dataset.value;
+        frame.replaceChildren(v === "dark" ? mockup(dark) : mockup(light));
+        if (v === "system") frame.append(h(".mode-split", mockup(dark)));
+      });
+      const darkNow = T.isDark();
+      swatches.forEach((b) => {
+        const on = b.dataset.value === st.accent;
+        b.setAttribute("aria-checked", String(on));
+        b.tabIndex = on ? 0 : -1;
+        const sch = T.scheme(T.ACCENTS.find((a) => a.id === b.dataset.value), darkNow);
+        const shape = b.querySelector(".swatch-shape");
+        shape.style.setProperty("--sw-p", sch["--primary"]);
+        shape.style.setProperty("--sw-s", sch["--secondary-container"]);
+        shape.style.setProperty("--sw-t", sch["--tertiary-container"]);
+        shape.style.setProperty("--sw-on", sch["--on-primary"]);
+      });
+    }
+    paint();
+    T.onChange(() => {
+      if (modeGroup.isConnected) paint();
+    });
+
+    const appearance = h(
+      "section.set-block",
+      { "aria-labelledby": "set-look-t" },
+      h("h2.set-title#set-look-t", "外观"),
+      h("h3.set-sub#set-mode-t", "主题模式"),
+      modeGroup,
+      h("h3.set-sub#set-accent-t", "主题色"),
+      swatchGroup,
+    );
+
+    const logout = h("button.btn.btn-tonal", { type: "button" }, icon("logout"), "退出登录");
+    logout.addEventListener("click", doLogout);
+    const name = shell.user || "管理员";
+    const account = h(
+      "section.set-block.set-account",
+      { "aria-labelledby": "set-acc-t" },
+      h("h2.set-title#set-acc-t", "账号"),
+      h(".acc-row", h("span.avatar.avatar-lg", { "aria-hidden": "true" }, [...name][0].toUpperCase()), h("p.acc-name", name), logout),
+    );
+    m.replaceChildren(h(".settings", appearance, account));
   };
 
   // 宽窄屏切换时，详情页的返回按钮和列表的显示随之变化，由样式处理；这里只关闭浮层
