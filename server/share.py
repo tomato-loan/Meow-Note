@@ -403,17 +403,45 @@ def page_shell(h, status, title, main, nonce=None, extra_head=""):
     )
 
 
-def notice(h, status, text):
+NOTICES = {
+    "missing": (
+        404,
+        "分享不存在或已撤销",
+        "链接可能不完整，或者分享者已经撤销了这条分享。",
+        "",
+        '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4L11.5 6"/>'
+        '<path d="M14 10a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.2"/>'
+        '<path d="M4 4l16 16"/>',
+    ),
+    "expired": (
+        410,
+        "分享已过期",
+        "这条分享的有效期已经结束，可以请分享者重新分享。",
+        " is-warn",
+        '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.8M9.5 2.8h5"/>',
+    ),
+    "gone": (
+        404,
+        "内容已被删除",
+        "分享者已经删除了这篇笔记，分享随之下线。",
+        " is-muted",
+        '<path d="M5 7h14M10 4h4M7 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7"/>'
+        '<path d="M10.5 11v5.5M13.5 11v5.5"/>',
+    ),
+}
+
+
+def notice(h, state):
+    status, title, text, tone, icon = NOTICES[state]
     page_shell(
         h,
         status,
-        text,
-        '<main class="center"><section class="notice enter">'
-        '<div class="shape-badge" aria-hidden="true"><svg viewBox="0 0 24 24">'
-        '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4L11.5 6"/>'
-        '<path d="M14 10a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.2"/>'
-        '<path d="M4 4l16 16"/></svg></div>'
-        f'<h1>{esc(text)}</h1><a class="btn tonal" href="{esc(SITE)}/">访问官网</a>'
+        title,
+        '<main class="stage"><section class="stage-card" aria-labelledby="notice-title">'
+        f'<div class="stage-badge{tone}" aria-hidden="true"><svg viewBox="0 0 24 24">{icon}</svg></div>'
+        f'<h1 class="stage-title" id="notice-title">{esc(title)}</h1>'
+        f'<p class="stage-body">{esc(text)}</p>'
+        f'<a class="btn btn-tonal" href="{esc(SITE)}/">了解喵记</a>'
         "</section></main>",
     )
 
@@ -458,9 +486,10 @@ def render_page(h, row, data_dir):
         os.path.join(data_dir, "avatars", f"{row['uid']}.img")
     )
     avatar = (
-        f'<img class="avatar" src="/s/{row["id"]}/avatar?v={row["avatar_ver"]}" alt="">'
+        f'<img class="avatar" src="/s/{row["id"]}/avatar?v={row["avatar_ver"]}"'
+        ' width="44" height="44" alt="">'
         if has_avatar
-        else '<span class="avatar">喵</span>'
+        else '<span class="avatar" aria-hidden="true">喵</span>'
     )
     created = time.strftime(
         "%Y-%m-%d %H:%M", time.localtime((m["created"] or row["created"] * 1000) / 1000)
@@ -484,8 +513,9 @@ def render_page(h, row, data_dir):
             "body": article(row),
             "site": esc(SITE),
             "expires_item": (
-                f'<li class="chip">有效期至&nbsp;<time data-ms="{row["expires"] * 1000}">'
-                f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(row["expires"]))}</time></li>'
+                '<div class="fact"><dt>有效期至</dt><dd>'
+                f'<time data-ms="{row["expires"] * 1000}">'
+                f'{time.strftime("%Y-%m-%d %H:%M", time.localtime(row["expires"]))}</time></dd></div>'
                 if row["expires"]
                 else ""
             ),
@@ -499,18 +529,20 @@ def render_page(h, row, data_dir):
     page_shell(h, 200, row["title"] or "无标题", main, extra_head=head)
 
 
-def render_gate(h, row, wrong=False):
-    error = '<p class="error" role="alert">密码不正确</p>' if wrong else ""
+def render_gate(h, row, status=200, error=""):
+    """密码页；error 非空时把输入框标为错误并在下方提示。"""
     main = fill(
         asset("gate.html"),
         {
             "id": row["id"],
-            "error": error,
-            "wrong": " wrong" if wrong else "",
             "title": esc(row["title"] or "无标题"),
+            "invalid": " is-invalid" if error else "",
+            "aria_invalid": ' aria-invalid="true"' if error else "",
+            "help_role": 'role="alert"' if error else "",
+            "help": esc(error),
         },
     )
-    page_shell(h, 401 if wrong else 200, "输入访问密码", main)
+    page_shell(h, status, "输入访问密码", main)
 
 
 def read_form(h, limit=4096):
@@ -552,14 +584,7 @@ def public(h, method, path, db, data_dir, send_mail):
     if state != "ok":
         if rest:
             return send(h, 404, "{}", "application/json; charset=utf-8")
-        text = {
-            "missing": "分享不存在或已撤销",
-            "expired": "分享已过期",
-            "gone": "内容已被删除",
-        }
-        return notice(
-            h, {"missing": 404, "expired": 410, "gone": 404}[state], text[state]
-        )
+        return notice(h, state)
 
     if rest == ["report"] and method == "POST":
         return report(h, row, c, send_mail)
@@ -615,15 +640,7 @@ def image_type(raw):
 def unlock(h, row, data_dir):
     key = row["id"] + "|" + client_ip(h)
     if hit_limited(_unlock_fails, key, UNLOCK_MAX_FAILS, UNLOCK_WINDOW):
-        main = fill(
-            asset("gate.html"),
-            {
-                "id": row["id"],
-                "title": esc(row["title"] or "无标题"),
-                "error": '<p class="error" role="alert">尝试次数过多，请 10 分钟后再试</p>',
-            },
-        )
-        return page_shell(h, 429, "输入访问密码", main)
+        return render_gate(h, row, 429, "尝试次数过多，请 10 分钟后再试")
     form = dict(parse_qsl(read_form(h)))
     if not row["pw"] or pw_ok(form.get("password", ""), row["pw"]):
         cookie = (
@@ -638,7 +655,7 @@ def unlock(h, row, data_dir):
             {"Location": f"/s/{row['id']}", "Set-Cookie": cookie},
         )
     add_hit(_unlock_fails, key)
-    return render_gate(h, row, wrong=True)
+    return render_gate(h, row, 401, "密码不正确，请重新输入")
 
 
 def report(h, row, c, send_mail):

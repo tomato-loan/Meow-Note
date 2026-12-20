@@ -2,23 +2,26 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
-<title>{{title}}</title>
+<meta name="theme-color" content="#10151c" media="(prefers-color-scheme: dark)">
+<title>{{title}} · 喵记</title>
 {{head}}
 <link rel="icon" href="/assets/img/icon-256.webp">
 <style nonce="{{nonce}}">{{css}}</style>
 </head>
 <body>
 {{main}}
-<footer class="sign">
-  <p class="sign-text"><strong>该日记分享页由喵记托管</strong><span>© 2026 番茄酱诶</span></p>
-  <a class="btn text" href="{{site}}/" target="_blank" rel="noopener">访问官网</a>
+<footer class="colophon">
+  <p class="colophon-text"><span class="colophon-name">该日记分享页由喵记托管</span><span>© 2026 番茄酱诶</span></p>
+  <a class="btn btn-text" href="{{site}}/" target="_blank" rel="noopener">访问官网</a>
 </footer>
-<div class="snack" id="snack" role="status" aria-live="polite" popover="manual"></div>
+<div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden>
+  <span class="snackbar-text" id="snackbar-text"></span>
+  <button class="btn btn-text snackbar-action" type="button" id="snackbar-action" hidden></button>
+</div>
 <script nonce="{{nonce}}">{{js}}</script>
 </body>
 </html>

@@ -1,14 +1,19 @@
-<main class="center gate">
-  <form class="gate-panel enter" id="gate-form" method="post" action="/s/{{id}}/unlock">
-    <div class="shape-badge" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
+<main class="stage">
+  <form class="stage-card" id="gate-form" method="post" action="/s/{{id}}/unlock" novalidate>
+    <div class="stage-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.2v2.2"/></svg>
     </div>
-    <h1>输入访问密码</h1>
-    <label class="field{{wrong}}">
-      <input type="password" name="password" maxlength="32" autocomplete="off" placeholder=" " required autofocus>
-      <span class="field-label">访问密码</span>
-    </label>
-    {{error}}
-    <button class="btn filled wide" type="submit" id="gate-submit"><span class="btn-label">查看</span><svg class="spinner" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
+    <h1 class="stage-title">需要访问密码</h1>
+    <p class="stage-body">分享者给《{{title}}》设了密码，输入后就能阅读。</p>
+    <div class="field field-outlined field-trailing{{invalid}}">
+      <input id="gate-password" type="password" name="password" minlength="4" maxlength="32" autocomplete="off" placeholder=" " required autofocus aria-describedby="gate-help"{{aria_invalid}}>
+      <label for="gate-password">访问密码</label>
+      <button class="icon-btn field-trail" type="button" id="gate-reveal" aria-label="显示密码" aria-pressed="false">
+        <svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M9.9 6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.5M6.3 7.6C3.9 9.3 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg>
+      </button>
+      <p class="field-support" id="gate-help" {{help_role}}>{{help}}</p>
+    </div>
+    <button class="btn btn-filled btn-wide" type="submit" id="gate-submit"><span class="btn-label">解锁阅读</span><span class="spinner" aria-hidden="true"></span></button>
   </form>
 </main>

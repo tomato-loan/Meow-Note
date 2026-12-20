@@ -1,499 +1,514 @@
-// 分享页交互：本地时区时间、水波纹、波浪进度与波浪圆环、顶栏抬升、专注模式、举报面板、看图、提示条、内容定时刷新
-(function () {
+/* 喵记分享页交互：阅读进度、目录、复制、看图、举报、密码页，以及笔记改动后的自动更新。无外部依赖。 */
+(() => {
   "use strict";
-  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var root = getComputedStyle(document.documentElement);
-  function spring(name) {
-    return {
-      easing: root.getPropertyValue("--" + name).trim() || "ease",
-      duration: reduce.matches ? 0 : parseFloat(root.getPropertyValue("--" + name + "-ms")) || 200,
-    };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const POLL_MS = 20000;
+
+  // ---------- 提示条：同一时间只显示一条，后来的替换前一条 ----------
+  const snackbar = $("#snackbar");
+  let snackTimer = 0;
+  let snackAction = null;
+
+  function showSnack(text, action) {
+    if (!snackbar) return;
+    clearTimeout(snackTimer);
+    $("#snackbar-text").textContent = text;
+    const btn = $("#snackbar-action");
+    snackAction = action ? action.run : null;
+    btn.hidden = !action;
+    if (action) btn.textContent = action.label;
+    snackbar.hidden = false;
+    requestAnimationFrame(() => snackbar.classList.add("is-open"));
+    snackTimer = setTimeout(hideSnack, action ? 8000 : 4000);
   }
 
-  function pad(n) {
-    return n < 10 ? "0" + n : "" + n;
+  function hideSnack() {
+    clearTimeout(snackTimer);
+    snackbar.classList.remove("is-open");
+    snackTimer = setTimeout(() => {
+      snackbar.hidden = true;
+    }, 220);
   }
-  function formatTime(ms) {
-    var d = new Date(ms);
-    return (
-      d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
-      " " + pad(d.getHours()) + ":" + pad(d.getMinutes())
-    );
-  }
-  function localizeTimes() {
-    var list = document.querySelectorAll("time[data-ms]");
-    for (var i = 0; i < list.length; i++) {
-      var ms = Number(list[i].getAttribute("data-ms"));
-      if (ms > 0) {
-        list[i].textContent = formatTime(ms);
-        list[i].setAttribute("datetime", new Date(ms).toISOString());
-      }
-    }
-  }
-  localizeTimes();
 
-  // 波浪圆环：半径随角度正弦起伏的闭合路径，样式里只露出旋转中的一段
-  function wavyRing(r, amp, waves) {
-    var d = "";
-    for (var i = 0; i <= 120; i++) {
-      var a = (i / 120) * Math.PI * 2;
-      var rr = r + amp * Math.sin(a * waves);
-      d += (i ? "L" : "M") + (24 + rr * Math.cos(a)).toFixed(2) + " " + (24 + rr * Math.sin(a)).toFixed(2);
-    }
-    return d + "Z";
-  }
-  var ring = wavyRing(17, 1.6, 9);
-  var spinners = document.querySelectorAll(".spinner path");
-  for (var k = 0; k < spinners.length; k++) spinners[k].setAttribute("d", ring);
-
-  // 水波纹：从按下点扩散，松手、移出或转成滚动后淡出
-  document.addEventListener("pointerdown", function (e) {
-    var host = e.target.closest && e.target.closest(".btn, .icon-btn, .option");
-    if (!host || e.button > 0 || reduce.matches || !host.animate || host.disabled) return;
-    var clip = host.querySelector(":scope > .ink-clip");
-    if (!clip) {
-      clip = document.createElement("span");
-      clip.className = "ink-clip";
-      host.appendChild(clip);
-    }
-    var rect = host.getBoundingClientRect();
-    var size = Math.hypot(rect.width, rect.height) * 2;
-    var dot = document.createElement("span");
-    dot.className = "ripple";
-    dot.style.width = dot.style.height = size + "px";
-    dot.style.left = e.clientX - rect.left - size / 2 + "px";
-    dot.style.top = e.clientY - rect.top - size / 2 + "px";
-    clip.appendChild(dot);
-    var grow = dot.animate([{ transform: "scale(0.2)" }, { transform: "scale(1)" }], {
-      duration: 450,
-      easing: "cubic-bezier(0.2, 0, 0, 1)",
-      fill: "forwards",
+  if (snackbar) {
+    $("#snackbar-action").addEventListener("click", () => {
+      const run = snackAction;
+      hideSnack();
+      if (run) run();
     });
-    function release() {
-      document.removeEventListener("pointerup", release);
-      document.removeEventListener("pointercancel", release);
-      host.removeEventListener("pointerleave", release);
-      var fade = function () {
-        dot.animate([{ opacity: 0.12 }, { opacity: 0 }], { duration: 375, fill: "forwards" })
-          .onfinish = function () {
-            dot.remove();
-          };
-      };
-      if (grow.playState === "finished") fade();
-      else setTimeout(fade, Math.max(0, 120 - (grow.currentTime || 0)));
-    }
-    document.addEventListener("pointerup", release);
-    document.addEventListener("pointercancel", release);
-    host.addEventListener("pointerleave", release);
+  }
+
+  // ---------- 弹层：带进出场动效的 dialog，关闭后焦点回到触发处 ----------
+  function openLayer(dialog, opener) {
+    if (dialog.open) return;
+    dialog.returnFocus = opener || document.activeElement;
+    dialog.showModal();
+    document.body.classList.add("is-locked");
+    requestAnimationFrame(() => requestAnimationFrame(() => dialog.classList.add("is-open")));
+  }
+
+  function closeLayer(dialog) {
+    if (!dialog.open || dialog.closing) return;
+    dialog.closing = true;
+    dialog.classList.remove("is-open");
+    const done = () => {
+      dialog.closing = false;
+      dialog.close();
+      document.body.classList.remove("is-locked");
+      const back = dialog.returnFocus;
+      if (back && back.isConnected) back.focus({ preventScroll: true });
+    };
+    if (reducedMotion.matches) done();
+    else setTimeout(done, 200);
+  }
+
+  $$("dialog").forEach((dialog) => {
+    // Esc 与安卓返回键走同一条带动效的关闭路径
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeLayer(dialog);
+    });
+    // 点到遮罩（dialog 自身而非内容）时关闭
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) closeLayer(dialog);
+    });
   });
 
-  // 提示条：放进浏览器顶层（popover），每次重新弹出都排到已打开的弹窗之上；不支持时挂到打开的弹窗里
-  var snack = document.getElementById("snack");
-  var snackTimer = 0;
-  var canPop = !!(snack && snack.showPopover);
-  function toast(text) {
-    if (!snack) return;
-    clearTimeout(snackTimer);
-    snack.textContent = text;
-    // 底部面板打开时提示条浮在面板上沿，不挡面板底部的按钮；面板太高放不下时仍贴底
-    var sheet = document.querySelector("dialog[open]");
-    var lift = "";
-    if (sheet) {
-      var r = sheet.getBoundingClientRect();
-      var above = window.innerHeight - r.top + 12;
-      if (r.bottom >= window.innerHeight - 1 && above < window.innerHeight - 96) lift = above + "px";
+  // ---------- 复制 ----------
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.className = "visually-hidden";
+      document.body.append(area);
+      area.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {
+        ok = false;
+      }
+      area.remove();
+      return ok;
     }
-    snack.style.bottom = lift;
-    if (canPop) {
-      if (snack.matches(":popover-open")) snack.hidePopover();
-      snack.showPopover();
-    } else {
-      var open = document.querySelector("dialog[open]");
-      (open || document.body).appendChild(snack);
-    }
-    snack.classList.remove("show");
-    void snack.offsetWidth;
-    snack.classList.add("show");
-    snackTimer = setTimeout(function () {
-      snack.classList.remove("show");
-      snackTimer = setTimeout(function () {
-        if (canPop && snack.matches(":popover-open")) snack.hidePopover();
-      }, spring("default-spatial").duration);
-    }, 2600);
   }
 
-  // 密码页：提交后按钮原地转圈，防止重复提交
-  var gate = document.getElementById("gate-form");
+  // ---------- 密码页 ----------
+  const gate = $("#gate-form");
   if (gate) {
-    gate.addEventListener("submit", function (e) {
-      var btn = document.getElementById("gate-submit");
-      if (btn.classList.contains("busy")) {
+    const input = $("#gate-password");
+    const reveal = $("#gate-reveal");
+    const submit = $("#gate-submit");
+    const field = input.closest(".field");
+    reveal.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      reveal.setAttribute("aria-pressed", String(show));
+      reveal.setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
+      input.focus();
+    });
+    input.addEventListener("input", () => {
+      if (!field.classList.contains("is-invalid")) return;
+      field.classList.remove("is-invalid");
+      input.removeAttribute("aria-invalid");
+      $("#gate-help").textContent = "";
+    });
+    gate.addEventListener("submit", (e) => {
+      if (submit.disabled) {
         e.preventDefault();
         return;
       }
-      btn.classList.add("busy");
-      btn.setAttribute("aria-busy", "true");
-    });
-    // 从缓存返回时恢复按钮
-    window.addEventListener("pageshow", function () {
-      var btn = document.getElementById("gate-submit");
-      btn.classList.remove("busy");
-      btn.removeAttribute("aria-busy");
-    });
-  }
-
-  var page = document.getElementById("page");
-  if (!page || !document.getElementById("bar")) return;
-  var id = page.getAttribute("data-id");
-
-  // 波浪阅读进度：已读部分是波浪线，未读部分是直线轨道，末端一个小圆点；靠近两端时波幅收平
-  var bar = document.getElementById("bar");
-  var title = document.getElementById("note-title");
-  var progress = document.getElementById("progress");
-  var waveActive = progress.querySelector(".wave-active");
-  var waveTrack = progress.querySelector(".wave-track");
-  var waveStop = progress.querySelector(".wave-stop");
-  function drawProgress(p, phase) {
-    var w = progress.clientWidth || bar.clientWidth;
-    if (!w) return;
-    var mid = 5;
-    var gap = 4;
-    var x = p * w;
-    var amp = 2.5 * Math.min(1, x / 24, Math.max(0, (w - x) / 24));
-    var lambda = 32;
-    var d = "";
-    if (x > 1) {
-      for (var i = 0; i <= x; i += 2) {
-        var y = mid + amp * Math.sin(((i + phase) / lambda) * Math.PI * 2);
-        d += (i ? "L" : "M") + i.toFixed(1) + " " + y.toFixed(2);
+      if (input.value.length < 4) {
+        e.preventDefault();
+        field.classList.add("is-invalid");
+        input.setAttribute("aria-invalid", "true");
+        const help = $("#gate-help");
+        help.setAttribute("role", "alert");
+        help.textContent = input.value ? "访问密码为 4 到 32 位" : "请输入访问密码";
+        input.focus();
+        return;
       }
-    }
-    waveActive.setAttribute("d", d);
-    var start = x > 1 ? x + gap : 0;
-    waveTrack.setAttribute("d", start < w - 6 ? "M" + start.toFixed(1) + " " + mid + "H" + (w - 6) : "");
-    waveStop.setAttribute("cx", w - 2);
-    waveStop.setAttribute("cy", mid);
-    progress.setAttribute("viewBox", "0 0 " + w + " 10");
+      submit.disabled = true;
+      submit.classList.add("is-loading");
+      submit.setAttribute("aria-busy", "true");
+    });
+    // 从缓存返回本页时恢复按钮
+    addEventListener("pageshow", () => {
+      submit.disabled = false;
+      submit.classList.remove("is-loading");
+      submit.removeAttribute("aria-busy");
+    });
   }
 
-  // 顶栏抬升、阅读进度与专注模式下退出按钮的随滚动隐藏，全部按帧跟随滚动位置
-  var lastY = window.scrollY;
-  var ticking = false;
-  function onFrame() {
-    ticking = false;
-    var y = window.scrollY;
-    var max = document.documentElement.scrollHeight - window.innerHeight;
-    // 波浪随滚动向前推进，停下就静止
-    drawProgress(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0, reduce.matches ? 0 : -y * 0.25);
-    // 标题滚出顶栏后抬升；用视口位置判断，不受入场动画的 transform 影响
-    bar.classList.toggle("raised", title.getBoundingClientRect().bottom < bar.offsetHeight);
-    if (Math.abs(y - lastY) > 6) {
-      document.body.classList.toggle("scrolling-down", y > lastY && y > 80);
-      lastY = y;
-    }
-  }
-  function onScroll() {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(onFrame);
-    }
-  }
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll);
-  onFrame();
+  const reader = $("#reader");
+  if (!reader) return;
 
-  // 专注模式：支持的浏览器用 View Transition 让版面连贯变形，记住访客的选择
-  var FOCUS_KEY = "miaoji-share-focus";
-  var focusBtn = document.getElementById("focus-btn");
-  function applyFocus(on) {
-    document.body.classList.toggle("focus", on);
-    focusBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    onFrame();
+  const sid = reader.dataset.id;
+  const appBar = $("#app-bar");
+  const progress = $("#progress");
+  const body = $("#note-body");
+  const toTop = $("#to-top");
+  let version = reader.dataset.version;
+
+  // ---------- 时间：按访客所在时区显示 ----------
+  const fullTime = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  function relative(ms) {
+    const diff = Date.now() - ms;
+    if (diff < 0) return null;
+    const min = Math.floor(diff / 60000);
+    if (min < 1) return "刚刚";
+    if (min < 60) return `${min} 分钟前`;
+    const hour = Math.floor(min / 60);
+    if (hour < 24) return `${hour} 小时前`;
+    const day = Math.floor(hour / 24);
+    if (day < 7) return `${day} 天前`;
+    return null;
   }
-  function setFocus(on) {
-    try {
-      localStorage.setItem(FOCUS_KEY, on ? "1" : "0");
-    } catch (e) {}
-    if (document.startViewTransition && !reduce.matches) {
-      var anchor = window.scrollY;
-      document.startViewTransition(function () {
-        applyFocus(on);
-        window.scrollTo(0, anchor);
+
+  function paintTimes() {
+    $$("time[data-ms]").forEach((el) => {
+      const ms = Number(el.dataset.ms);
+      if (!ms) return;
+      const full = fullTime.format(new Date(ms)).replace(/\//g, "-");
+      el.dateTime = new Date(ms).toISOString();
+      const rel = "relative" in el.dataset ? relative(ms) : null;
+      el.textContent = rel || full;
+      el.title = full;
+    });
+  }
+
+  // ---------- 正文增强：代码块复制、图片可点开 ----------
+  const copyIcon =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>';
+
+  function enhance() {
+    $$("pre", body).forEach((pre) => {
+      if (pre.parentElement.classList.contains("code")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "code";
+      pre.before(wrap);
+      wrap.append(pre);
+      pre.tabIndex = 0;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "icon-btn";
+      btn.setAttribute("aria-label", "复制代码");
+      btn.innerHTML = copyIcon;
+      btn.addEventListener("click", async () => {
+        const ok = await copyText(pre.innerText.replace(/\n$/, ""));
+        showSnack(ok ? "代码已复制" : "复制失败，请长按选择后复制");
       });
-    } else applyFocus(on);
+      wrap.append(btn);
+    });
+    $$("figure img", body).forEach((img) => {
+      if (img.parentElement.classList.contains("figure-btn")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "figure-btn";
+      btn.setAttribute("aria-label", "查看大图");
+      img.before(btn);
+      btn.append(img);
+      img.addEventListener("error", () => btn.setAttribute("aria-label", "图片加载失败"), { once: true });
+    });
   }
-  try {
-    if (localStorage.getItem(FOCUS_KEY) === "1") applyFocus(true);
-  } catch (e) {}
-  focusBtn.addEventListener("click", function () {
-    setFocus(!document.body.classList.contains("focus"));
-  });
-  document.getElementById("focus-exit").addEventListener("click", function () {
-    setFocus(false);
-    focusBtn.focus();
+
+  // ---------- 目录：标题够两个才出现，阅读位置高亮当前章节 ----------
+  let headings = [];
+  let spy = null;
+
+  function buildOutline() {
+    headings = $$("h1, h2, h3, h4, h5, h6", body).filter((h) => h.textContent.trim());
+    const minLevel = Math.min(...headings.map((h) => Number(h.tagName[1])), 6);
+    const lists = $$("[data-outline]");
+    lists.forEach((list) => list.replaceChildren());
+    headings.forEach((h, i) => {
+      h.id = `sec-${i + 1}`;
+      lists.forEach((list) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.className = "outline-link";
+        a.href = `#${h.id}`;
+        a.dataset.level = String(Number(h.tagName[1]) - minLevel + 1);
+        a.textContent = h.textContent.trim();
+        li.append(a);
+        list.append(li);
+      });
+    });
+    const enough = headings.length >= 2;
+    $("#outline-pane").hidden = !enough;
+    $("#outline-open").hidden = !enough;
+    watchHeadings();
+  }
+
+  function markCurrent(id) {
+    $$(".outline-link").forEach((a) => {
+      if (a.hash === `#${id}`) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+  }
+
+  function watchHeadings() {
+    if (spy) spy.disconnect();
+    if (headings.length < 2 || !("IntersectionObserver" in window)) return;
+    spy = new IntersectionObserver(
+      () => {
+        const line = appBar.offsetHeight + 24;
+        let current = headings[0];
+        for (const h of headings) {
+          if (h.getBoundingClientRect().top <= line) current = h;
+          else break;
+        }
+        markCurrent(current.id);
+      },
+      { rootMargin: "0px 0px -60% 0px", threshold: [0, 1] },
+    );
+    headings.forEach((h) => spy.observe(h));
+  }
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest(".outline-link");
+    if (!link) return;
+    e.preventDefault();
+    const target = document.getElementById(link.hash.slice(1));
+    if (!target) return;
+    const sheet = $("#outline-sheet");
+    if (sheet.open) closeLayer(sheet);
+    // 自己算落点：标题停在应用栏下方 16px，不依赖各浏览器对 scroll-margin 与吸顶栏的不同处理
+    const top = target.getBoundingClientRect().top + scrollY - appBar.offsetHeight - 16;
+    scrollTo({ top: Math.max(0, top), behavior: reducedMotion.matches ? "auto" : "smooth" });
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    history.replaceState(null, "", link.hash);
+    markCurrent(target.id);
   });
 
-  // 举报：宽屏对话框、窄屏底部面板；面板可按住顶部拖动，松手按位置与速度决定收起或弹回
-  var dialog = document.getElementById("report");
-  var form = document.getElementById("report-form");
-  var submit = document.getElementById("report-submit");
-  var opener = null;
-  var closing = false;
-  var sending = false;
-  function closeReport() {
-    if (!dialog.open || closing) return;
-    closing = true;
-    dialog.classList.add("closing");
-    var done = function () {
-      dialog.classList.remove("closing");
-      dialog.style.transform = "";
-      dialog.style.removeProperty("--sheet-drag");
-      dialog.close();
-      closing = false;
-      if (opener) opener.focus();
-    };
-    if (reduce.matches) done();
-    else setTimeout(done, spring("default-spatial").duration);
+  $("#outline-open").addEventListener("click", (e) => openLayer($("#outline-sheet"), e.currentTarget));
+
+  // ---------- 滚动：应用栏着色、标题出现、进度、回到顶部 ----------
+  const coverTitle = $("#note-title");
+  let ticking = false;
+
+  function onScroll() {
+    ticking = false;
+    const y = scrollY;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 1;
+    progress.style.setProperty("--p", p.toFixed(4));
+    progress.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+    progress.toggleAttribute("data-done", p >= 0.999);
+    appBar.classList.toggle("is-scrolled", y > 4);
+    appBar.classList.toggle("show-title", coverTitle.getBoundingClientRect().bottom < appBar.offsetHeight);
+    const showFab = y > innerHeight * 1.5;
+    toTop.classList.toggle("is-shown", showFab);
+    toTop.tabIndex = showFab ? 0 : -1;
+    document.body.classList.toggle("has-fab", showFab);
   }
-  document.getElementById("report-btn").addEventListener("click", function (e) {
-    if (dialog.open) return;
-    opener = e.currentTarget;
-    if (!sending) form.reset();
-    dialog.showModal();
-    var first = form.querySelector("input[name=reason]");
-    if (first) first.focus();
-  });
-  document.getElementById("report-cancel").addEventListener("click", closeReport);
-  dialog.addEventListener("cancel", function (e) {
-    e.preventDefault();
-    closeReport();
-  });
-  dialog.addEventListener("click", function (e) {
-    if (e.target !== dialog) return;
-    var r = dialog.getBoundingClientRect();
-    var inside =
-      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!inside) closeReport();
+
+  addEventListener(
+    "scroll",
+    () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(onScroll);
+    },
+    { passive: true },
+  );
+  addEventListener("resize", onScroll, { passive: true });
+
+  toTop.addEventListener("click", () => {
+    scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+    $("#app-bar a").focus({ preventScroll: true });
   });
 
-  var handle = document.getElementById("report-handle");
-  var drag = null;
-  handle.addEventListener("pointerdown", function (e) {
-    if (getComputedStyle(handle.firstElementChild).display === "none" || closing) return;
-    e.preventDefault();
-    drag = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
-    handle.setPointerCapture(e.pointerId);
-  });
-  handle.addEventListener("pointermove", function (e) {
-    if (!drag) return;
-    var dy = Math.max(0, e.clientY - drag.y);
-    var dt = Math.max(1, e.timeStamp - drag.t);
-    drag.v = (dy - drag.dy) / dt;
-    drag.dy = dy;
-    drag.t = e.timeStamp;
-    dialog.style.transform = "translateY(" + dy + "px)";
-  });
-  function endDrag() {
-    if (!drag) return;
-    var d = drag;
-    drag = null;
-    if (d.dy > dialog.offsetHeight * 0.35 || d.v > 0.6) {
-      dialog.style.setProperty("--sheet-drag", d.dy + "px");
-      dialog.style.transform = "";
-      closeReport();
-    } else if (dialog.animate && d.dy > 0) {
-      var s = spring("default-spatial");
-      dialog.animate(
-        [{ transform: "translateY(" + d.dy + "px)" }, { transform: "translateY(0)" }],
-        { duration: s.duration, easing: s.easing }
-      );
-      dialog.style.transform = "";
-    } else dialog.style.transform = "";
-  }
-  handle.addEventListener("pointerup", endDrag);
-  handle.addEventListener("pointercancel", endDrag);
-  handle.addEventListener("lostpointercapture", endDrag);
+  // ---------- 复制链接 ----------
+  $$('[data-action="copy-link"]').forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      const url = location.origin + location.pathname;
+      const ok = await copyText(url);
+      showSnack(ok ? "链接已复制" : "复制失败，请从地址栏复制");
+    }),
+  );
 
-  function setSending(on) {
-    sending = on;
-    submit.disabled = on;
-    submit.classList.toggle("busy", on);
-    if (on) submit.setAttribute("aria-busy", "true");
-    else submit.removeAttribute("aria-busy");
+  // ---------- 看图 ----------
+  const viewer = $("#viewer");
+  const viewerImg = $("#viewer-img");
+  body.addEventListener("click", (e) => {
+    const btn = e.target.closest(".figure-btn");
+    if (!btn) return;
+    const img = $("img", btn);
+    if (!img.complete || !img.naturalWidth) return;
+    viewerImg.src = img.currentSrc || img.src;
+    openLayer(viewer, btn);
+  });
+  $("#viewer-close").addEventListener("click", () => closeLayer(viewer));
+  viewerImg.addEventListener("click", () => closeLayer(viewer));
+
+  // ---------- 举报 ----------
+  const reportDialog = $("#report-dialog");
+  const reportForm = $("#report-form");
+  const reportSubmit = $("#report-submit");
+  const reasons = $(".radio-list", reportForm);
+  const reasonError = $("#report-reason-error");
+  const detail = $("#report-detail");
+  const reportError = $("#report-error");
+  let reporting = false;
+
+  $$('[data-action="report"]').forEach((btn) =>
+    btn.addEventListener("click", (e) => {
+      reportError.textContent = "";
+      openLayer(reportDialog, e.currentTarget);
+      const first = $("input:checked", reasons) || $("input", reasons);
+      first.focus();
+    }),
+  );
+  $("#report-cancel").addEventListener("click", () => closeLayer(reportDialog));
+  detail.addEventListener("input", () => {
+    $("#report-count").textContent = String(detail.value.length);
+  });
+  reasons.addEventListener("change", () => {
+    reasons.classList.remove("is-invalid");
+    reasonError.hidden = true;
+  });
+
+  function setReporting(on) {
+    reporting = on;
+    reportSubmit.disabled = on;
+    reportSubmit.classList.toggle("is-loading", on);
+    reportSubmit.toggleAttribute("aria-busy", on);
   }
-  form.addEventListener("submit", function (e) {
+
+  reportForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (sending || closing) return;
-    var picked = form.querySelector("input[name=reason]:checked");
-    if (!picked) {
-      toast("请选择举报原因");
+    if (reporting) return;
+    const reason = $("input:checked", reasons);
+    if (!reason) {
+      reasons.classList.add("is-invalid");
+      reasonError.hidden = false;
+      reasonError.setAttribute("role", "alert");
+      $("input", reasons).focus();
       return;
     }
-    setSending(true);
-    fetch("/s/" + id + "/report", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: picked.value, detail: form.detail.value }),
-    })
-      .then(function (r) {
-        return r.json().then(
-          function (j) {
-            return { ok: r.ok, body: j };
-          },
-          function () {
-            return { ok: false, body: {} };
-          }
-        );
-      })
-      .then(function (res) {
-        setSending(false);
-        if (res.ok) {
-          closeReport();
-          toast("已提交举报");
-        } else toast(res.body.message || "提交失败，请稍后再试");
-      })
-      .catch(function () {
-        setSending(false);
-        toast("网络连接失败，请稍后再试");
+    reportError.textContent = "";
+    setReporting(true);
+    try {
+      const res = await fetch(`/s/${sid}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.value, detail: detail.value.trim() }),
+        cache: "no-store",
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        closeLayer(reportDialog);
+        reportForm.reset();
+        $("#report-count").textContent = "0";
+        showSnack("已收到举报，感谢你的反馈");
+      } else if (res.status === 404 || res.status === 410) {
+        reportError.textContent = "这条分享已失效，无需再举报";
+      } else {
+        reportError.textContent = data.message || "提交失败，请稍后再试";
+      }
+    } catch (_) {
+      reportError.textContent = navigator.onLine ? "提交失败，请稍后再试" : "网络已断开，连上后再提交";
+    } finally {
+      setReporting(false);
+    }
   });
 
-  // 看图：从原图位置放大到全屏；点按或下拉关闭，下拉时图片跟手移动、背景随距离变淡
-  var viewer = document.getElementById("viewer");
-  var big = viewer.querySelector("img");
-  var source = null;
-  function flipFrom(rect) {
-    var to = big.getBoundingClientRect();
-    if (!to.width) return "none";
-    var sx = rect.width / to.width;
-    var sy = rect.height / to.height;
-    return (
-      "translate(" + (rect.left - to.left) + "px," + (rect.top - to.top) + "px) " +
-      "scale(" + sx + "," + sy + ")"
-    );
-  }
-  function openViewer(img) {
-    source = img;
-    big.src = img.currentSrc || img.src;
-    big.alt = img.alt || "";
-    big.style.transformOrigin = "0 0";
-    viewer.hidden = false;
-    var start = function () {
-      var s = spring("slow-spatial");
-      if (big.animate)
-        big.animate([{ transform: flipFrom(img.getBoundingClientRect()) }, { transform: "none" }], {
-          duration: s.duration,
-          easing: s.easing,
-        });
-      requestAnimationFrame(function () {
-        viewer.classList.add("open");
-      });
-    };
-    if (big.complete) start();
-    else big.onload = start;
-  }
-  function closeViewer(fromY) {
-    viewer.classList.remove("open");
-    var s = spring("default-spatial");
-    var from = fromY ? "translateY(" + fromY + "px)" : "none";
-    var end = function () {
-      viewer.hidden = true;
-      big.style.transform = "";
-      big.removeAttribute("src");
-    };
-    if (!big.animate || !source || reduce.matches) return end();
-    big.animate([{ transform: from }, { transform: flipFrom(source.getBoundingClientRect()) }], {
-      duration: s.duration,
-      easing: s.easing,
-      fill: "forwards",
-    }).onfinish = end;
-  }
-  document.getElementById("note-body").addEventListener("click", function (e) {
-    var img = e.target.closest("img");
-    if (img && !img.closest("a")) openViewer(img);
-  });
-  var pull = null;
-  viewer.addEventListener("pointerdown", function (e) {
-    pull = { y: e.clientY, dy: 0 };
-    viewer.setPointerCapture(e.pointerId);
-  });
-  viewer.addEventListener("pointermove", function (e) {
-    if (!pull) return;
-    pull.dy = e.clientY - pull.y;
-    big.style.transform = "translateY(" + pull.dy + "px)";
-    viewer.style.backgroundColor =
-      "rgba(0,0,0," + Math.max(0.2, 0.9 - Math.abs(pull.dy) / 600) + ")";
-  });
-  function endPull() {
-    if (!pull) return;
-    var dy = pull.dy;
-    pull = null;
-    viewer.style.backgroundColor = "";
-    if (Math.abs(dy) < 8 || Math.abs(dy) > 120) closeViewer(dy);
-    else if (big.animate) {
-      var s = spring("default-spatial");
-      big.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], {
-        duration: s.duration,
-        easing: s.easing,
-      });
-      big.style.transform = "";
-    } else big.style.transform = "";
-  }
-  viewer.addEventListener("pointerup", endPull);
-  viewer.addEventListener("pointercancel", function () {
-    if (!pull) return;
-    pull = null;
-    viewer.style.backgroundColor = "";
-    big.style.transform = "";
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
-    if (!viewer.hidden) closeViewer(0);
-    else if (document.body.classList.contains("focus") && !dialog.open) setFocus(false);
-  });
+  // ---------- 自动更新：分享者改了笔记，这里拉到新版本后提示刷新 ----------
+  let pending = null;
+  let polling = false;
+  let pollTimer = 0;
+  let stopped = false;
 
-  // 作者改动笔记后，页面在可见时每 15 秒拉取一次，有变化就淡入新正文，保留阅读位置
-  var version = page.getAttribute("data-version");
-  var barTitle = document.getElementById("bar-title");
-  var body = document.getElementById("note-body");
-  var created = document.getElementById("meta-created");
-  var updated = document.getElementById("meta-updated");
-  var words = document.getElementById("meta-words");
-  var busy = false;
-  function refresh() {
-    if (busy || document.hidden) return;
-    busy = true;
-    fetch("/s/" + id + "/data", { cache: "no-store" })
-      .then(function (r) {
-        if (r.status === 404 || r.status === 410 || r.status === 401) {
-          location.reload();
-          return null;
-        }
-        return r.ok ? r.json() : null;
-      })
-      .then(function (d) {
-        if (!d || String(d.version) === version) return;
-        version = String(d.version);
-        var name = d.title || "无标题";
-        title.textContent = name;
-        barTitle.textContent = name;
-        document.title = name;
-        body.classList.add("swap");
-        setTimeout(function () {
-          body.innerHTML = d.html;
-          body.classList.remove("swap");
-          onFrame();
-        }, spring("fast-effects").duration);
-        if (d.created) created.setAttribute("data-ms", d.created);
-        if (d.updated) updated.setAttribute("data-ms", d.updated);
-        words.textContent = d.words;
-        localizeTimes();
-      })
-      .catch(function () {})
-      .then(function () {
-        busy = false;
-      });
+  function applyUpdate() {
+    if (!pending) return;
+    const data = pending;
+    pending = null;
+    version = String(data.version);
+    reader.dataset.version = version;
+    body.innerHTML = data.html;
+    coverTitle.textContent = data.title || "无标题";
+    $("#app-bar-title").textContent = data.title || "无标题";
+    document.title = `${data.title || "无标题"} · 喵记`;
+    $("#meta-words").textContent = String(data.words);
+    const updated = $("#meta-updated");
+    if (data.updated) updated.dataset.ms = String(data.updated);
+    paintTimes();
+    enhance();
+    buildOutline();
+    if (!reducedMotion.matches) {
+      body.classList.remove("is-fresh");
+      void body.offsetWidth;
+      body.classList.add("is-fresh");
+    }
+    onScroll();
   }
-  setInterval(refresh, 15000);
-  document.addEventListener("visibilitychange", refresh);
+
+  function showBanner(text) {
+    $("#banner-text").textContent = text;
+    $("#banner").hidden = false;
+  }
+
+  async function poll() {
+    if (polling || stopped || document.hidden) return;
+    polling = true;
+    try {
+      const res = await fetch(`/s/${sid}/data`, { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 401) {
+        stopped = true;
+        showBanner("分享者修改了访问密码，刷新页面后重新输入即可继续阅读。");
+        return;
+      }
+      if (res.status === 404 || res.status === 410) {
+        stopped = true;
+        showBanner("这条分享已失效，下面是你之前打开时的内容。");
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      $("#banner").hidden = true;
+      if (String(data.version) === version) return;
+      if (pending && String(pending.version) === String(data.version)) return;
+      pending = data;
+      showSnack("笔记有更新", { label: "查看新内容", run: applyUpdate });
+    } catch (_) {
+      // 断网时等 online 事件再拉，不打扰阅读
+    } finally {
+      polling = false;
+    }
+  }
+
+  function schedule() {
+    clearInterval(pollTimer);
+    if (!stopped) pollTimer = setInterval(poll, POLL_MS);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) poll();
+  });
+  addEventListener("online", poll);
+  addEventListener("offline", () => showSnack("网络已断开，恢复后会自动检查更新"));
+
+  paintTimes();
+  enhance();
+  buildOutline();
+  onScroll();
+  schedule();
+  setInterval(paintTimes, 60000);
 })();
