@@ -18,6 +18,7 @@ from email.utils import formataddr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
+import admin
 import share
 
 HOST = os.environ.get("MJ_HOST", "127.0.0.1")
@@ -96,6 +97,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS counters(uid INTEGER PRIMARY KEY, seq INTEGER NOT NULL);
         """)
     share.init(c)
+    admin.init(c)
     c.commit()
 
 
@@ -259,6 +261,16 @@ def next_seq(uid):
     return c.execute("SELECT seq FROM counters WHERE uid=?", (uid,)).fetchone()[0]
 
 
+def delete_user(uid):
+    """删除账号及其数据（令牌、同步数据、分享随外键一并删除），并移除头像文件；调用方负责提交。"""
+    c = db()
+    c.execute("DELETE FROM users WHERE id=?", (uid,))
+    c.execute("DELETE FROM counters WHERE uid=?", (uid,))
+    p = os.path.join(DATA, "avatars", f"{uid}.img")
+    if os.path.exists(p):
+        os.remove(p)
+
+
 def unique_fields(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
@@ -280,12 +292,15 @@ class Handler(BaseHTTPRequestHandler):
         raw=None,
         ctype="application/json; charset=utf-8",
         cache="public, max-age=300",
+        headers=None,
     ):
         body = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store" if raw is None else cache)
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -329,6 +344,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         if not row:
             raise ApiError(401, "unauthorized", "登录已失效，请重新登录")
+        ban = admin.ban_of(db(), row["id"])
+        if ban:
+            raise ApiError(403, "banned", admin.ban_message(ban))
         return row
 
     def route(self, method):
@@ -339,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith(prefix):
                 path = path[len(prefix) :]
                 break
+        if path == "/admin" or path.startswith("/admin/"):
+            return admin.handle(self, method, path[6:], ADMIN_CTX)
         fn = ROUTES.get((method, path))
         if fn is None and method == "GET" and path.startswith("/avatar/"):
             return self.avatar(path[8:])
@@ -351,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_any(self, method):
         try:
             self.route(method)
-        except (ApiError, share.ShareError) as e:
+        except (ApiError, share.ShareError, admin.AdminError) as e:
             self.reply(e.status, {"ok": False, "code": e.code, "message": e.msg})
         except smtplib.SMTPException:
             self.reply(
@@ -465,6 +485,9 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(401, "wrong_password", "密码不正确")
         with _fail_lock:
             _login_fails.pop(email, None)
+        ban = admin.ban_of(c, u["id"])
+        if ban:
+            raise ApiError(403, "banned", admin.ban_message(ban))
         tok = issue_token(u["id"], b.get("device") or "")
         c.commit()
         self.reply(200, {"ok": True, "token": tok, "user": user_json(u)})
@@ -673,13 +696,8 @@ class Handler(BaseHTTPRequestHandler):
         b = self.body()
         if not check_pw(b.get("password") or "", u["pw"]):
             raise ApiError(400, "bad_password", "密码不正确")
-        c = db()
-        c.execute("DELETE FROM users WHERE id=?", (u["id"],))
-        c.execute("DELETE FROM counters WHERE uid=?", (u["id"],))
-        c.commit()
-        for p in (os.path.join(DATA, "avatars", f"{u['id']}.img"),):
-            if os.path.exists(p):
-                os.remove(p)
+        delete_user(u["id"])
+        db().commit()
         self.reply(200, {"ok": True})
 
     # 客户端上传崩溃记录或运行日志，按日期分目录保存；同一来源每分钟最多 6 次
@@ -779,6 +797,13 @@ ROUTES = {
     ("GET", "/shares"): Handler.share_list,
     ("POST", "/share/settings"): Handler.share_settings,
     ("POST", "/share/revoke"): Handler.share_revoke,
+}
+
+ADMIN_CTX = {
+    "db": db,
+    "data": DATA,
+    "check_pw": check_pw,
+    "delete_user": delete_user,
 }
 
 if __name__ == "__main__":

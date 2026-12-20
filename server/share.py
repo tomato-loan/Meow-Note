@@ -13,6 +13,7 @@ import threading
 import time
 from urllib.parse import parse_qsl
 
+import admin
 import share_md
 
 SHARE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "share")
@@ -420,6 +421,13 @@ NOTICES = {
         " is-warn",
         '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.8M9.5 2.8h5"/>',
     ),
+    "blocked": (
+        403,
+        "分享暂不可访问",
+        "分享者的账号目前处于封禁状态，这条分享暂时无法查看。",
+        " is-muted",
+        '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    ),
     "gone": (
         404,
         "内容已被删除",
@@ -460,6 +468,8 @@ def find(c, sid):
         return row, "expired"
     if row["gone"]:
         return row, "gone"
+    if admin.ban_of(c, row["uid"]):
+        return row, "blocked"
     return row, "ok"
 
 
@@ -570,8 +580,9 @@ def public(h, method, path, db, data_dir, send_mail):
                 "missing": "分享不存在或已撤销",
                 "expired": "分享已过期",
                 "gone": "内容已被删除",
+                "blocked": "分享暂不可访问",
             }
-            code = {"missing": 404, "expired": 410, "gone": 404}[state]
+            code = {"missing": 404, "expired": 410, "gone": 404, "blocked": 403}[state]
             return send(h, code, text[state], "text/plain; charset=utf-8", cors)
         if share_md.plain_problem(row["body"]):
             return send(h, 409, "内容已不是纯文本", "text/plain; charset=utf-8", cors)
