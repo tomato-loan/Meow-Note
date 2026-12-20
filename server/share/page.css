@@ -1,5 +1,5 @@
 /* 喵记分享页：配色与 App 默认「霜蓝」同一套公式（色相 212），跟随访客系统切换浅色与深色。
-   版面：封面卡给出标题、作者和笔记信息，正文按阅读行宽居中；阅读工具收进底部小号浮动工具栏，往下读时自动收起。 */
+   版面：封面卡给出标题、作者和笔记信息，正文按阅读行宽居中；阅读工具收进底部常驻的小号浮动工具栏。 */
 :root {
   color-scheme: light dark;
   --primary: hsl(212 56% 42%);
@@ -226,7 +226,7 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-li
 .md.is-fresh { animation: fresh 700ms var(--emph-dec); }
 @keyframes fresh { from { opacity: .35; transform: translateY(8px); } }
 
-/* ---------- 浮动工具栏：小号、贴底，往下读时收起，往回滑或读到底时再出来 ---------- */
+/* ---------- 浮动工具栏：小号、常驻贴底 ---------- */
 .reading-bar {
   position: fixed; z-index: 30; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 28px;
@@ -234,7 +234,6 @@ svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-li
   transform: translateX(-50%); transition: transform 420ms var(--emph-dec), opacity 200ms;
   animation: bar-in 520ms var(--emph-dec) both 200ms;
 }
-.reading-bar.is-tucked { transform: translate(-50%, calc(100% + 32px)); opacity: 0; transition: transform 260ms var(--emph-acc), opacity 200ms 60ms; }
 @keyframes bar-in { from { transform: translate(-50%, 24px); opacity: 0; } }
 .bar-btn {
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 48px; min-width: 48px; padding: 0 14px;
@@ -333,7 +332,7 @@ dialog.is-open::backdrop { opacity: 1; }
 .snackbar.is-open { opacity: 1; transform: none; }
 .snackbar-text { flex: 1; padding: 10px 0; }
 .snackbar-action { color: var(--inverse-primary); margin-left: auto; }
-body:has(.reading-bar:not(.is-tucked)) .snackbar { bottom: calc(84px + env(safe-area-inset-bottom)); }
+body:has(.reading-bar) .snackbar { bottom: calc(84px + env(safe-area-inset-bottom)); }
 
 /* ---------- 密码页与状态页 ---------- */
 .stage { flex: 1; display: grid; place-items: center; padding: 40px 16px; }
