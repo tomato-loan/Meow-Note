@@ -1,4 +1,4 @@
-/* 喵记分享页交互：阅读进度、目录、复制、看图、举报、密码页，以及笔记改动后的自动更新。无外部依赖。 */
+/* 喵记分享页交互：波浪进度环、目录、复制、看图、举报、密码页，以及笔记改动后的自动更新。无外部依赖。 */
 (() => {
   "use strict";
 
@@ -252,6 +252,7 @@
     const enough = headings.length >= 2;
     $("#outline-pane").hidden = !enough;
     $("#outline-open").hidden = !enough;
+    $("#reader").closest(".layout").classList.toggle("has-outline", enough);
     watchHeadings();
   }
 
@@ -299,24 +300,68 @@
 
   $("#outline-open").addEventListener("click", (e) => openLayer($("#outline-sheet"), e.currentTarget));
 
-  // ---------- 滚动：应用栏着色、标题出现、进度、回到顶部 ----------
+  // ---------- 滚动：刊头标题、波浪进度环、回到顶部 ----------
   const coverTitle = $("#note-title");
+  const ringActive = $(".ring-active", progress);
+  const ringTrack = $(".ring-track", progress);
   let ticking = false;
+  let lastP = -1;
+  let phase = 0;
+  let waving = 0;
+
+  // 圆环沿半径做正弦起伏；起点在正上方，顺时针走到当前进度，终点处收拢振幅让终点稳定
+  function ringPath(from, to, wave) {
+    if (to - from < 0.002) return "";
+    const c = 28;
+    const r = 23;
+    const amp = wave ? 1.5 : 0;
+    const n = 12;
+    const steps = Math.max(8, Math.ceil((to - from) * 160));
+    let d = "";
+    for (let i = 0; i <= steps; i++) {
+      const t = from + ((to - from) * i) / steps;
+      const a = t * Math.PI * 2 - Math.PI / 2;
+      const edge = Math.min(1, (t - from) * 40, (to - t) * 40);
+      const rr = r + Math.sin(a * n + phase) * amp * edge;
+      d += `${i ? "L" : "M"}${(c + Math.cos(a) * rr).toFixed(2)} ${(c + Math.sin(a) * rr).toFixed(2)}`;
+    }
+    return d;
+  }
+
+  function drawRing(p) {
+    const gap = p > 0.004 && p < 0.996 ? 0.035 : 0;
+    ringActive.setAttribute("d", ringPath(0, p, true));
+    ringTrack.setAttribute("d", p >= 0.996 ? "" : ringPath(p + gap, 1 - (p > 0.004 ? gap : 0), false));
+  }
+
+  function waveLoop() {
+    if (!waving) return;
+    phase += 0.18;
+    drawRing(lastP);
+    waving -= 1;
+    requestAnimationFrame(waveLoop);
+  }
 
   function onScroll() {
     ticking = false;
     const y = scrollY;
     const max = document.documentElement.scrollHeight - innerHeight;
     const p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 1;
-    progress.style.setProperty("--p", p.toFixed(4));
-    progress.setAttribute("aria-valuenow", String(Math.round(p * 100)));
-    progress.toggleAttribute("data-done", p >= 0.999);
+    if (Math.abs(p - lastP) > 0.0005) {
+      lastP = p;
+      progress.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+      progress.toggleAttribute("data-done", p >= 0.999);
+      // 滚动时波纹流动，停下后静止
+      if (!reducedMotion.matches) {
+        const idle = !waving;
+        waving = 36;
+        if (idle) requestAnimationFrame(waveLoop);
+      }
+      drawRing(p);
+    }
     appBar.classList.toggle("is-scrolled", y > 4);
     appBar.classList.toggle("show-title", coverTitle.getBoundingClientRect().bottom < appBar.offsetHeight);
-    const showFab = y > innerHeight * 1.5;
-    toTop.classList.toggle("is-shown", showFab);
-    toTop.tabIndex = showFab ? 0 : -1;
-    document.body.classList.toggle("has-fab", showFab);
+    toTop.classList.toggle("is-shown", y > innerHeight * 0.5);
   }
 
   addEventListener(
@@ -445,7 +490,7 @@
     body.innerHTML = data.html;
     coverTitle.textContent = data.title || "无标题";
     $("#app-bar-title").textContent = data.title || "无标题";
-    document.title = `${data.title || "无标题"} · 喵记`;
+    document.title = `${data.title || "无标题"} 喵记`;
     $("#meta-words").textContent = String(data.words);
     const updated = $("#meta-updated");
     if (data.updated) updated.dataset.ms = String(data.updated);

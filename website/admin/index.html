@@ -7,20 +7,16 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10151c" media="(prefers-color-scheme: dark)">
-<title>喵记管理后台</title>
+<meta name="theme-color" content="#eef2f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1118" media="(prefers-color-scheme: dark)">
+<title>喵记后台</title>
 <link rel="icon" href="/assets/img/icon-256.webp">
-<link rel="stylesheet" href="admin.css?v=20261220a">
-<script src="admin.js?v=20261220a" defer></script>
+<link rel="stylesheet" href="admin.css?v=20261220r2">
+<script src="admin.js?v=20261220r2" defer></script>
 </head>
 <body>
-<div id="app" aria-busy="true">
-  <div class="boot" role="status"><span class="spinner" aria-hidden="true"></span><span>正在打开管理后台…</span></div>
-</div>
-<div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden>
-  <span class="snackbar-text" id="snackbar-text"></span>
-</div>
-<noscript><p class="noscript">管理后台需要启用 JavaScript。</p></noscript>
+<div id="app" aria-busy="true"></div>
+<div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden><span id="snackbar-text"></span></div>
+<noscript><p class="noscript">后台需要启用 JavaScript。</p></noscript>
 </body>
 </html>

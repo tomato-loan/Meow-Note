@@ -1,66 +1,58 @@
-<header class="app-bar" id="app-bar">
-  <a class="app-bar-brand" href="{{site}}/" target="_blank" rel="noopener" aria-label="喵记官网">
-    <img src="/assets/img/icon-128.webp" width="32" height="32" alt="">
+<header class="masthead" id="app-bar">
+  <a class="masthead-brand" href="{{site}}/" target="_blank" rel="noopener" aria-label="喵记官网">
+    <img src="/assets/img/icon-128.webp" width="28" height="28" alt="">
   </a>
-  <p class="app-bar-title" id="app-bar-title" aria-hidden="true">{{title}}</p>
-  <div class="app-bar-actions">
-    <button class="icon-btn compact-only" type="button" id="outline-open" aria-label="目录" aria-haspopup="dialog" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h2M9 6.5h11M4 12h2M9 12h11M4 17.5h2M9 17.5h11"/></svg>
-    </button>
-    <button class="icon-btn compact-only" type="button" data-action="copy-link" aria-label="复制链接">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>
-    </button>
-    <button class="icon-btn compact-only" type="button" data-action="report" aria-label="举报" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6"/></svg>
-    </button>
-  </div>
-  <div class="progress" id="progress" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-    <span class="progress-active"></span><span class="progress-track"></span><span class="progress-stop"></span>
-  </div>
+  <p class="masthead-title" id="app-bar-title" aria-hidden="true">{{title}}</p>
 </header>
 <div class="banner" id="banner" role="alert" hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>
   <p id="banner-text"></p>
 </div>
 <div class="layout">
+  <nav class="outline" id="outline-pane" aria-labelledby="outline-pane-title" hidden>
+    <h2 class="outline-title" id="outline-pane-title">目录</h2>
+    <ol class="outline-list" data-outline></ol>
+  </nav>
   <main class="reader" id="reader" data-id="{{id}}" data-version="{{version}}">
     <article class="note" aria-labelledby="note-title">
       <header class="cover">
+        <h1 class="cover-title" id="note-title">{{title}}</h1>
         <div class="byline">
           {{avatar}}
-          <p class="byline-text"><span class="byline-name">{{nickname}}</span><span class="byline-sub">分享了一篇笔记</span></p>
+          <p class="byline-name">{{nickname}}</p>
         </div>
-        <h1 class="cover-title" id="note-title">{{title}}</h1>
         <dl class="facts" aria-label="笔记信息">
           <div class="fact"><dt>创建</dt><dd><time id="meta-created" data-ms="{{created_ms}}">{{created}}</time></dd></div>
           <div class="fact"><dt>更新</dt><dd><time id="meta-updated" data-ms="{{updated_ms}}" data-relative>{{updated}}</time></dd></div>
-          <div class="fact"><dt>字数</dt><dd><span id="meta-words">{{words}}</span> 字</dd></div>
+          <div class="fact"><dt>字数</dt><dd><span id="meta-words">{{words}}</span></dd></div>
           {{expires_item}}
         </dl>
       </header>
       <div class="md" id="note-body">{{body}}</div>
     </article>
   </main>
-  <aside class="pane" aria-label="阅读工具">
-    <nav class="outline" id="outline-pane" aria-labelledby="outline-pane-title" hidden>
-      <h2 class="pane-title" id="outline-pane-title">目录</h2>
-      <ol class="outline-list" data-outline></ol>
-    </nav>
-    <div class="pane-actions">
-      <button class="btn btn-tonal" type="button" data-action="copy-link">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>
-        复制链接
-      </button>
-      <button class="btn btn-text" type="button" data-action="report" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6"/></svg>
-        举报
-      </button>
-    </div>
-  </aside>
 </div>
-<button class="fab" type="button" id="to-top" aria-label="回到顶部" tabindex="-1">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg>
-</button>
+
+<div class="reading-bar" role="toolbar" aria-label="阅读工具">
+  <button class="bar-btn" type="button" id="outline-open" aria-haspopup="dialog" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h2M9 6.5h11M4 12h2M9 12h11M4 17.5h2M9 17.5h11"/></svg>
+    <span class="bar-label">目录</span>
+  </button>
+  <button class="bar-btn" type="button" data-action="copy-link">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>
+    <span class="bar-label">复制链接</span>
+  </button>
+  <button class="bar-btn" type="button" data-action="report" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6"/></svg>
+    <span class="bar-label">举报</span>
+  </button>
+  <button class="bar-fab" type="button" id="to-top" aria-label="回到顶部">
+    <span class="ring" id="progress" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="0 0 56 56" aria-hidden="true"><path class="ring-track" d=""/><path class="ring-active" d=""/></svg>
+    </span>
+    <svg class="bar-fab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg>
+  </button>
+</div>
 
 <dialog class="sheet" id="outline-sheet" aria-labelledby="outline-sheet-title">
   <div class="sheet-handle" aria-hidden="true"></div>
@@ -72,7 +64,7 @@
   <form class="dialog-form" id="report-form" novalidate>
     <h2 class="dialog-title" id="report-title">举报这篇笔记</h2>
     <p class="dialog-desc" id="report-desc">我们会查看被举报的内容，你的身份不会告诉分享者。</p>
-    <fieldset class="radio-list" aria-describedby="report-reason-error">
+    <fieldset class="reasons radio-list" aria-describedby="report-reason-error">
       <legend class="visually-hidden">举报原因</legend>
       <label class="radio-item"><input type="radio" name="reason" value="违法违规"><span>违法违规</span></label>
       <label class="radio-item"><input type="radio" name="reason" value="色情低俗"><span>色情低俗</span></label>
@@ -81,14 +73,14 @@
       <label class="radio-item"><input type="radio" name="reason" value="其他"><span>其他</span></label>
     </fieldset>
     <p class="field-error" id="report-reason-error" hidden>请选择一个原因</p>
-    <div class="field field-outlined">
-      <textarea id="report-detail" name="detail" rows="3" maxlength="500" placeholder=" " aria-describedby="report-detail-help"></textarea>
+    <div class="field">
       <label for="report-detail">补充说明（选填）</label>
-      <p class="field-support" id="report-detail-help"><span id="report-error" class="field-error-inline"></span><span class="field-count"><span id="report-count">0</span>/500</span></p>
+      <div class="field-box"><textarea id="report-detail" name="detail" rows="3" maxlength="500" aria-describedby="report-detail-help"></textarea></div>
+      <p class="field-help" id="report-detail-help"><span id="report-error" class="field-error-inline"></span><span class="field-count"><span id="report-count">0</span>/500</span></p>
     </div>
     <div class="dialog-actions">
-      <button class="btn btn-text" type="button" value="cancel" id="report-cancel">取消</button>
-      <button class="btn btn-text" type="submit" id="report-submit"><span class="btn-label">提交</span><span class="spinner" aria-hidden="true"></span></button>
+      <button class="btn btn-text" type="button" id="report-cancel">取消</button>
+      <button class="btn btn-filled" type="submit" id="report-submit"><span class="btn-label">提交举报</span><span class="busy" aria-hidden="true"></span></button>
     </div>
   </form>
 </dialog>

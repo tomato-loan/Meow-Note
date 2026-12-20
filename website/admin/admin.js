@@ -1,40 +1,51 @@
-/* 喵记管理后台前端：哈希路由，原生 DOM，所有文字用 textContent 写入，不拼接 HTML。 */
+/* 喵记后台：哈希路由与原生 DOM。所有文字都经 textContent 写入，不拼接 HTML。 */
 (() => {
   "use strict";
 
   if (window.top !== window.self) {
-    document.body.textContent = "管理后台不能在框架中打开。";
+    document.body.textContent = "后台不能在框架中打开。";
     return;
   }
 
   const API = "/api/admin";
   const app = document.getElementById("app");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let pendingReports = 0;
+  const compact = matchMedia("(max-width: 839px)");
 
-  // ---------- 小工具 ----------
+  // ================= 基础工具 =================
+
   const ICONS = {
-    menu: "M4 7h16M4 12h16M4 17h16",
-    overview: "M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-3H4z",
+    overview: "M4 5.5A1.5 1.5 0 0 1 5.5 4h4A1.5 1.5 0 0 1 11 5.5v6A1.5 1.5 0 0 1 9.5 13h-4A1.5 1.5 0 0 1 4 11.5zM13 5.5A1.5 1.5 0 0 1 14.5 4h4A1.5 1.5 0 0 1 20 5.5v2A1.5 1.5 0 0 1 18.5 9h-4A1.5 1.5 0 0 1 13 7.5zM13 12.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5zM4 16.5A1.5 1.5 0 0 1 5.5 15h4a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 9.5 20h-4A1.5 1.5 0 0 1 4 18.5z",
     users: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.5A6.5 6.5 0 0 1 21.5 20",
-    share: "M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1",
     report: "M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6",
+    share: "M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1",
     cloud: "M7 18.5h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18.5Z",
-    log: "M7 4h10a2 2 0 0 1 2 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 0 1 2-2ZM9 9h6M9 13h6",
+    log: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
     logout: "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10",
     search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM20 20l-4.8-4.8",
     back: "M20 12H5M11 5l-7 7 7 7",
+    close: "M6 6l12 12M18 6L6 18",
     check: "M5 12.5l4.5 4.5L19 7.5",
+    down: "M7 10l5 5 5-5",
     open: "M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4",
     lock: "M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
-    empty: "M4 13l2.5-7h11L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h5l1 2h4l1-2h5",
     refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6",
+    edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+    image: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
+    devices: "M3 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7H3zM1 17h15M19 9h2a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z",
+    block: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.6 5.6l12.8 12.8",
+    trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+    restore: "M4 12a8 8 0 1 0 2.3-5.7M4 5v5h5",
+    more: "M12 6h.01M12 12h.01M12 18h.01",
+    note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
+    folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+    todo: "M5 12.5l3 3 6-6M4 4h16v16H4z",
   };
 
-  function icon(name) {
+  function icon(name, cls = "i") {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("class", "i");
+    svg.setAttribute("class", cls);
     svg.setAttribute("aria-hidden", "true");
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", ICONS[name]);
@@ -42,7 +53,7 @@
     return svg;
   }
 
-  // h("div.cls#id", {attrs}, ...children)；字符串子节点按文本写入
+  // h("tag.cls#id", {属性}, ...子节点)；字符串子节点按文本写入
   function h(tag, attrs, ...kids) {
     const [name, ...rest] = (/^[.#]/.test(tag) ? "div" + tag : tag).split(/(?=[.#])/);
     const el = document.createElement(name || "div");
@@ -58,20 +69,49 @@
       if (v === false || v === null || v === undefined) continue;
       if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
       else if (k === "text") el.textContent = v;
+      else if (k === "style") {
+        // 页面 CSP 不允许 style 属性，经 CSSOM 写入自定义属性
+        for (const decl of String(v).split(";")) {
+          const [prop, val] = decl.split(":");
+          if (prop && val !== undefined) el.style.setProperty(prop.trim(), val.trim());
+        }
+      }
       else el.setAttribute(k, v === true ? "" : String(v));
     }
     for (const kid of kids.flat()) {
-      if (kid === null || kid === undefined || kid === false) continue;
+      if (kid === null || kid === undefined || kid === false || kid === "") continue;
       el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
     }
     return el;
   }
 
+  const svgEl = (tag, attrs = {}) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  };
+
   const pad = (n) => String(n).padStart(2, "0");
   function fmtTime(sec) {
-    if (!sec) return "—";
+    if (!sec) return "";
     const d = new Date(sec * 1000);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function fmtDay(sec) {
+    const d = new Date(sec * 1000);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  function fmtClock(sec) {
+    const d = new Date(sec * 1000);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function fmtAgo(sec) {
+    const diff = Date.now() / 1000 - sec;
+    if (diff < 60) return "刚刚";
+    if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+    if (diff < 86400 * 30) return `${Math.floor(diff / 86400)} 天前`;
+    return fmtDay(sec);
   }
   const fmtMs = (ms) => fmtTime(Math.floor(ms / 1000));
   function fmtSize(n) {
@@ -80,20 +120,47 @@
     if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} MB`;
     return `${(n / 1024 ** 3).toFixed(2)} GB`;
   }
+  const fmtNum = (n) => Number(n || 0).toLocaleString("zh-CN");
   function banText(ban) {
     if (!ban) return "";
     return ban.until === 0 ? "永久封禁" : `封禁至 ${fmtTime(ban.until)}`;
   }
   const KIND = { note: "笔记", folder: "文件夹", todo: "待办" };
   const REPORT_ACTION = { dismiss: "已忽略", revoke: "已撤销分享", revoke_ban: "已撤销并封禁" };
+  const BAN_OPTIONS = [
+    [1, "封禁 1 天"],
+    [7, "封禁 7 天"],
+    [30, "封禁 30 天"],
+    [0, "永久封禁"],
+  ];
+  const DURATION = { 1: "1 天", 7: "7 天", 30: "30 天", 0: "永久" };
 
-  // ---------- 接口 ----------
+  // ================= 接口 =================
+
   class ApiErr extends Error {
     constructor(status, code, message) {
       super(message);
       this.status = status;
       this.code = code;
     }
+  }
+
+  function readResponse(status, text) {
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      data = null;
+    }
+    if (!data) throw new ApiErr(status, "bad_response", status >= 500 || status === 0 ? "服务暂时不可用，请稍后再试" : "服务返回了无法识别的内容");
+    if (!data.ok) {
+      if (status === 401 && data.code === "admin_login" && shell) {
+        shell = null;
+        showLogin("登录已过期，请重新登录");
+      }
+      throw new ApiErr(status, data.code, data.message || "请求失败");
+    }
+    return data;
   }
 
   async function api(path, body) {
@@ -108,18 +175,31 @@
     try {
       res = await fetch(API + path, opts);
     } catch (_) {
-      throw new ApiErr(0, "offline", navigator.onLine ? "连接服务器失败，请稍后再试" : "网络已断开");
+      throw new ApiErr(0, "offline", navigator.onLine ? "连不上服务器，请检查网络后重试" : "网络已断开");
     }
-    const data = await res.json().catch(() => null);
-    if (!data) throw new ApiErr(res.status, "bad_response", res.status >= 500 ? "服务暂时不可用" : "服务返回了无法识别的内容");
-    if (!data.ok) {
-      if (res.status === 401 && data.code === "admin_login" && shell) {
-        shell = null;
-        showLogin("登录已过期，请重新登录");
-      }
-      throw new ApiErr(res.status, data.code, data.message || "请求失败");
-    }
-    return data;
+    return readResponse(res.status, await res.text().catch(() => ""));
+  }
+
+  // 带上传进度的写请求，头像上传用它驱动波浪进度条
+  function apiUpload(path, body, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", API + path);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.setRequestHeader("X-Admin", "1");
+      xhr.upload.onprogress = (e) => onProgress(e.lengthComputable ? e.loaded / e.total : null);
+      xhr.upload.onload = () => onProgress(1, true);
+      xhr.onerror = () => reject(new ApiErr(0, "offline", "连不上服务器，请检查网络后重试"));
+      xhr.onload = () => {
+        try {
+          resolve(readResponse(xhr.status, xhr.responseText));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      xhr.send(JSON.stringify(body));
+    });
   }
 
   const qs = (obj) =>
@@ -128,1005 +208,1602 @@
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join("&");
 
-  // ---------- 提示条 ----------
+  // ================= 反馈组件 =================
+
   const snackbar = document.getElementById("snackbar");
+  const snackText = document.getElementById("snackbar-text");
   let snackTimer = 0;
   function toast(text) {
-    clearTimeout(snackTimer);
-    document.getElementById("snackbar-text").textContent = text;
+    snackText.textContent = text;
     snackbar.hidden = false;
-    requestAnimationFrame(() => snackbar.classList.add("is-open"));
+    snackbar.classList.remove("is-in");
+    void snackbar.offsetWidth;
+    snackbar.classList.add("is-in");
+    clearTimeout(snackTimer);
     snackTimer = setTimeout(() => {
-      snackbar.classList.remove("is-open");
+      snackbar.classList.remove("is-in");
       snackTimer = setTimeout(() => (snackbar.hidden = true), 220);
     }, 4000);
   }
 
-  // ---------- 对话框 ----------
-  function openDialog(dialog, opener) {
-    document.body.append(dialog);
-    dialog.returnFocus = opener || document.activeElement;
-    dialog.showModal();
-    document.body.classList.add("is-locked");
-    requestAnimationFrame(() => requestAnimationFrame(() => dialog.classList.add("is-open")));
-    dialog.addEventListener("cancel", (e) => {
-      e.preventDefault();
-      if (!dialog.busy) closeDialog(dialog);
-    });
-    dialog.addEventListener("click", (e) => {
-      if (e.target === dialog && !dialog.busy) closeDialog(dialog);
-    });
+  // M3 Expressive 变形加载指示器：多种圆润几何轮廓连续变换并旋转
+  const SHAPES = [
+    [[9, 0.11]],
+    [[5, 0.2]],
+    [[4, 0.16]],
+    [[12, 0.07]],
+    [[3, 0.13]],
+    [[6, 0.14]],
+  ];
+  const SAMPLES = 72;
+  function radii(spec) {
+    const out = [];
+    for (let i = 0; i < SAMPLES; i++) {
+      const a = (i / SAMPLES) * Math.PI * 2;
+      let r = 1;
+      for (const [n, amp] of spec) r += amp * Math.cos(n * a);
+      out.push(r);
+    }
+    const max = Math.max(...out);
+    return out.map((r) => r / max);
   }
+  const SHAPE_RADII = SHAPES.map(radii);
+  function shapePath(rs, size, rot) {
+    const c = size / 2;
+    const pts = rs.map((r, i) => {
+      const a = (i / SAMPLES) * Math.PI * 2 + rot;
+      return [c + Math.cos(a) * r * c, c + Math.sin(a) * r * c];
+    });
+    let d = "";
+    for (let i = 0; i < pts.length; i++) {
+      const p0 = pts[(i - 1 + pts.length) % pts.length];
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % pts.length];
+      const p3 = pts[(i + 2) % pts.length];
+      if (i === 0) d += `M${p1[0].toFixed(2)} ${p1[1].toFixed(2)}`;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+    }
+    return d + "Z";
+  }
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  function loadingIndicator(label = "正在加载", size = 48) {
+    const inner = size * 0.6;
+    const svg = svgEl("svg", { viewBox: `0 0 ${inner} ${inner}`, width: inner, height: inner, "aria-hidden": "true" });
+    const path = svgEl("path");
+    svg.append(path);
+    const el = h(".loader", { role: "progressbar", "aria-label": label, style: `--size:${size}px` }, svg);
+    let start = 0;
+    let raf = 0;
+    const step = (ts) => {
+      if (!el.isConnected) {
+        cancelAnimationFrame(raf);
+        return;
+      }
+      if (!start) start = ts;
+      const t = (ts - start) / 650;
+      const idx = Math.floor(t) % SHAPES.length;
+      const f = ease(t % 1);
+      const a = SHAPE_RADII[idx];
+      const b = SHAPE_RADII[(idx + 1) % SHAPES.length];
+      const mix = a.map((r, i) => r + (b[i] - r) * f);
+      path.setAttribute("d", shapePath(mix, inner, (ts - start) / 1000 * 2.2 + f * 0.9));
+      raf = requestAnimationFrame(step);
+    };
+    if (reducedMotion.matches) path.setAttribute("d", shapePath(SHAPE_RADII[0], inner, 0));
+    else raf = requestAnimationFrame(step);
+    return el;
+  }
+  const loadingBlock = (label) => h(".loading-block", loadingIndicator(label));
 
-  function closeDialog(dialog) {
-    if (!dialog.open || dialog.closing) return;
-    dialog.closing = true;
-    dialog.classList.remove("is-open");
-    setTimeout(
-      () => {
-        dialog.close();
-        dialog.remove();
-        if (!document.querySelector("dialog[open]")) document.body.classList.remove("is-locked");
-        const back = dialog.returnFocus;
-        if (back && back.isConnected) back.focus({ preventScroll: true });
+  // 线性波浪进度条：<progress> 承载语义，SVG 只负责画面
+  function wavyProgress(label) {
+    const prog = h("progress.sr-only", { max: "100", "aria-label": label });
+    const svg = svgEl("svg", { class: "wave-svg", "aria-hidden": "true", preserveAspectRatio: "none" });
+    const active = svgEl("path", { class: "wave-active" });
+    const track = svgEl("line", { class: "wave-track" });
+    const stop = svgEl("circle", { class: "wave-stop", r: 2 });
+    svg.append(track, active, stop);
+    const el = h(".wave", prog, svg);
+    let value = null;
+    let phase = 0;
+    let raf = 0;
+    let paused = false;
+    function draw() {
+      const w = el.clientWidth || 240;
+      const H = 12;
+      const mid = H / 2;
+      svg.setAttribute("viewBox", `0 0 ${w} ${H}`);
+      track.setAttribute("y1", mid);
+      track.setAttribute("y2", mid);
+      stop.setAttribute("cx", w - 2);
+      stop.setAttribute("cy", mid);
+      const amp = paused || reducedMotion.matches ? 2.2 : 2.6;
+      const len = 22;
+      if (value === null) {
+        // 进度未知：一段波浪沿轨道往返
+        const seg = w * 0.38;
+        const x0 = ((phase * 0.6) % (w + seg)) - seg;
+        const from = Math.max(0, x0);
+        const to = Math.min(w, x0 + seg);
+        active.setAttribute("d", wavePath(from, to, mid, amp, len, phase));
+        track.setAttribute("x1", 0);
+        track.setAttribute("x2", w);
+        el.classList.add("is-indeterminate");
+        return;
+      }
+      el.classList.remove("is-indeterminate");
+      const end = Math.max(0, Math.min(1, value)) * w;
+      active.setAttribute("d", end > 1 ? wavePath(0, end, mid, amp, len, phase) : "");
+      const gap = end > 1 ? 4 : 0;
+      track.setAttribute("x1", Math.min(w, end + gap));
+      track.setAttribute("x2", w);
+      track.style.opacity = end >= w - 1 ? "0" : "1";
+    }
+    function wavePath(from, to, mid, amp, len, ph) {
+      if (to - from < 1) return "";
+      let d = "";
+      for (let x = from; x <= to; x += 1.5) {
+        // 终点处收拢振幅，让终点稳定落在进度值上
+        const tail = Math.min(1, (to - x) / 6, (x - from + 0.0001) / 6);
+        const y = mid + Math.sin(((x + ph) / len) * Math.PI * 2) * amp * tail;
+        d += `${d ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(2)}`;
+      }
+      return d + `L${to.toFixed(1)} ${mid}`;
+    }
+    function loop() {
+      if (!el.isConnected) return;
+      if (!paused && !reducedMotion.matches) phase += 0.9;
+      draw();
+      raf = requestAnimationFrame(loop);
+    }
+    raf = requestAnimationFrame(loop);
+    return {
+      el,
+      set(v) {
+        value = v;
+        if (v === null) prog.removeAttribute("value");
+        else prog.value = Math.round(v * 100);
+        draw();
       },
-      reducedMotion.matches ? 0 : 200,
-    );
+      pause(on) {
+        paused = on;
+      },
+      stop() {
+        cancelAnimationFrame(raf);
+      },
+    };
   }
 
-  function busyButton(btn, on) {
-    btn.disabled = on;
-    btn.classList.toggle("is-loading", on);
-    btn.toggleAttribute("aria-busy", on);
+  function errorBlock(message, retry) {
+    const btn = h("button.btn.btn-tonal", { type: "button" }, icon("refresh"), "重试");
+    btn.addEventListener("click", retry);
+    return h(".state-block.is-error", { role: "alert" }, h("p.state-title", message), btn);
   }
+  const emptyBlock = (title, action) => h(".state-block", h("p.state-title", title), action || null);
 
-  // 确认对话框：run 失败时对话框保持打开并显示原因
-  function confirmAction({ title, text, confirm, danger, extra, run, opener }) {
-    const err = h("p.form-error", { role: "alert", hidden: true });
-    const ok = h(`button.btn.${danger ? "btn-danger" : "btn-filled"}`, { type: "submit" }, h("span", confirm), h("span.spinner", { "aria-hidden": "true" }));
-    const cancel = h("button.btn.btn-text", { type: "button" }, "取消");
-    const form = h("form.dialog-body", { method: "dialog" }, h("h2.dialog-title", title), text ? h("p.dialog-text", text) : null, extra || null, err, h(".dialog-actions", cancel, ok));
-    const dialog = h("dialog.dialog", { "aria-label": title }, form);
-    cancel.addEventListener("click", () => closeDialog(dialog));
-    form.addEventListener("submit", async (e) => {
+  // ================= 交互组件 =================
+
+  // 连体按钮组：单选，方向键在选项间移动，选中项改变形状与填色
+  function connectedGroup(options, current, label, onPick) {
+    const group = h(".cgroup", { role: "radiogroup", "aria-label": label });
+    const buttons = options.map(([value, text]) => {
+      const b = h("button.cg-btn", { type: "button", role: "radio", "aria-checked": String(value === current), tabindex: value === current ? "0" : "-1", "data-value": value }, h("span.cg-check", icon("check")), h("span", text));
+      b.addEventListener("click", () => pick(value));
+      return b;
+    });
+    function pick(value, focus) {
+      buttons.forEach((b) => {
+        const on = b.dataset.value === String(value);
+        b.setAttribute("aria-checked", String(on));
+        b.tabIndex = on ? 0 : -1;
+        if (on && focus) b.focus();
+      });
+      group.value = value;
+      if (onPick) onPick(value);
+    }
+    group.addEventListener("keydown", (e) => {
+      const i = buttons.indexOf(document.activeElement);
+      if (i < 0) return;
+      let j = -1;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % buttons.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + buttons.length) % buttons.length;
+      else if (e.key === "Home") j = 0;
+      else if (e.key === "End") j = buttons.length - 1;
+      if (j < 0) return;
       e.preventDefault();
-      if (dialog.busy) return;
-      dialog.busy = true;
-      busyButton(ok, true);
-      err.hidden = true;
-      try {
-        await run();
-        closeDialog(dialog);
-      } catch (ex) {
-        err.textContent = ex.message;
-        err.hidden = false;
-      } finally {
-        dialog.busy = false;
-        busyButton(ok, false);
+      pick(options[j][0], true);
+    });
+    group.value = current;
+    group.append(...buttons);
+    return group;
+  }
+
+  // 菜单：靠近触发项，方向键移动，Esc 或点外部关闭并把焦点还给触发项
+  let openMenuState = null;
+  function closeMenu(restore = true) {
+    if (!openMenuState) return;
+    const { menu, trigger } = openMenuState;
+    openMenuState = null;
+    menu.remove();
+    trigger.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onOutside, true);
+    if (restore) trigger.focus();
+  }
+  function onOutside(e) {
+    if (openMenuState && !openMenuState.menu.contains(e.target) && !openMenuState.trigger.contains(e.target)) closeMenu(false);
+  }
+  function openMenu(trigger, items, label) {
+    if (openMenuState) {
+      const same = openMenuState.trigger === trigger;
+      closeMenu(false);
+      if (same) return;
+    }
+    const menu = h(".menu", { role: "menu", "aria-label": label });
+    const entries = items.map(([text, run, danger]) => {
+      const it = h(`button.menu-item${danger ? ".is-danger" : ""}`, { type: "button", role: "menuitem", tabindex: "-1" }, text);
+      it.addEventListener("click", () => {
+        closeMenu(false);
+        run(trigger);
+      });
+      return it;
+    });
+    menu.append(...entries);
+    menu.addEventListener("keydown", (e) => {
+      const i = entries.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") entries[(i + 1) % entries.length].focus();
+      else if (e.key === "ArrowUp") entries[(i - 1 + entries.length) % entries.length].focus();
+      else if (e.key === "Home") entries[0].focus();
+      else if (e.key === "End") entries[entries.length - 1].focus();
+      else if (e.key === "Escape" || e.key === "Tab") {
+        if (e.key === "Escape") e.stopPropagation();
+        closeMenu(e.key === "Escape");
+        return;
+      } else return;
+      e.preventDefault();
+    });
+    const host = trigger.closest("dialog") || document.body;
+    host.append(menu);
+    const r = trigger.getBoundingClientRect();
+    const mw = menu.offsetWidth;
+    const mh = menu.offsetHeight;
+    let left = r.right - mw;
+    if (left < 8) left = Math.min(r.left, innerWidth - mw - 8);
+    let top = r.bottom + 4;
+    if (top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${top}px`;
+    trigger.setAttribute("aria-expanded", "true");
+    openMenuState = { menu, trigger };
+    document.addEventListener("pointerdown", onOutside, true);
+    entries[0].focus();
+  }
+  addEventListener("resize", () => closeMenu(false));
+
+  // 分裂按钮：主体执行默认动作，尾部打开其他选项
+  function splitButton({ text, onMain, menuLabel, items, tone = "filled" }) {
+    const main = h(`button.split-main.btn-${tone}`, { type: "button" }, text);
+    const more = h(`button.split-more.btn-${tone}`, { type: "button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": menuLabel }, icon("down"));
+    main.addEventListener("click", () => onMain(main));
+    more.addEventListener("click", () => openMenu(more, items, menuLabel));
+    more.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        openMenu(more, items, menuLabel);
       }
     });
-    openDialog(dialog, opener);
-    return dialog;
+    return h(".split", main, more);
   }
 
-  // ---------- 表单组件 ----------
-  let fieldSeq = 0;
-  function textField({ label, value = "", type = "text", max, multiline, autocomplete, required }) {
-    const id = `f${++fieldSeq}`;
-    const input = h(multiline ? "textarea" : "input", {
-      id,
-      type: multiline ? null : type,
-      placeholder: " ",
-      maxlength: max || null,
-      autocomplete: autocomplete || "off",
-      required: required || null,
-      rows: multiline ? 3 : null,
+  function busy(btn, on) {
+    btn.disabled = on;
+    btn.classList.toggle("is-busy", on);
+    if (on) btn.setAttribute("aria-busy", "true");
+    else btn.removeAttribute("aria-busy");
+  }
+
+  // 对话框：showModal 自带焦点圈定，关闭后焦点回到打开它的按钮
+  function openDialog(dialog, opener) {
+    document.body.append(dialog);
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      if (!dialog.dataset.busy) closeDialog(dialog);
     });
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog && !dialog.dataset.busy) closeDialog(dialog);
+    });
+    dialog._opener = opener || document.activeElement;
+    dialog.showModal();
+    document.body.classList.add("is-locked");
+    const first = dialog.querySelector("[autofocus]") || dialog.querySelector("input, textarea, button:not([disabled])");
+    if (first) first.focus();
+  }
+  function closeDialog(dialog) {
+    closeMenu(false);
+    if (dialog.classList.contains("is-closing")) return;
+    // 先退出模态，页面立刻可操作；退场动画只是画面，结束后再移除节点
+    dialog.close();
+    dialog.classList.add("is-closing");
+    if (!document.querySelector("dialog[open]:not(.is-closing)")) document.body.classList.remove("is-locked");
+    const back = dialog._opener;
+    const restore = () => back && back.isConnected && back.focus();
+    if (reducedMotion.matches) {
+      dialog.remove();
+      return restore();
+    }
+    dialog.setAttribute("inert", "");
+    dialog.show();
+    restore();
+    setTimeout(() => {
+      dialog.close();
+      dialog.remove();
+    }, 160);
+  }
+
+  function field({ label, value = "", type = "text", max, multiline, autocomplete, hint, name }) {
+    const id = `f${Math.random().toString(36).slice(2, 8)}`;
+    const input = multiline
+      ? h("textarea", { id, rows: "3", maxlength: max, name })
+      : h("input", { id, type, maxlength: max, autocomplete: autocomplete || "off", name, spellcheck: "false" });
     input.value = value;
-    const count = max ? h("span.count", `${value.length}/${max}`) : null;
-    const help = h("span.help");
-    const support = h("p.field-support", { id: `${id}-help` }, help, count);
-    input.setAttribute("aria-describedby", `${id}-help`);
-    const wrap = h(".field", input, h("label", { for: id }, label), support);
+    const err = h("p.field-error", { id: `${id}e`, "aria-live": "polite" });
+    const counter = max ? h("span.field-count", { "aria-hidden": "true" }) : null;
+    const wrap = h(".field", h("label", { for: id }, label), input, h(".field-foot", hint ? h("span.field-hint", hint) : h("span"), counter), err);
+    const upd = () => {
+      if (counter) counter.textContent = `${[...input.value].length}/${max}`;
+    };
     input.addEventListener("input", () => {
-      if (count) count.textContent = `${input.value.length}/${max}`;
+      upd();
       setInvalid(wrap, "");
     });
+    upd();
     wrap.input = input;
     return wrap;
   }
-
   function setInvalid(wrap, message) {
+    const err = wrap.querySelector(".field-error");
+    err.textContent = message;
     wrap.classList.toggle("is-invalid", !!message);
-    wrap.querySelector(".help").textContent = message;
-    if (message) wrap.input.setAttribute("aria-invalid", "true");
-    else wrap.input.removeAttribute("aria-invalid");
-  }
-
-  function chips(options, current, onPick, label) {
-    const group = h(".chips", { role: "group", "aria-label": label });
-    for (const [value, text] of options) {
-      const chip = h("button.chip", { type: "button", "aria-pressed": String(value === current) }, icon("check"), text);
-      chip.addEventListener("click", () => onPick(value));
-      group.append(chip);
+    if (message) {
+      wrap.input.setAttribute("aria-invalid", "true");
+      wrap.input.setAttribute("aria-describedby", err.id);
+    } else {
+      wrap.input.removeAttribute("aria-invalid");
+      wrap.input.removeAttribute("aria-describedby");
     }
-    return group;
   }
 
-  function segmented(options, current, label) {
-    const group = h(".segmented", { role: "radiogroup", "aria-label": label });
-    group.value = current;
-    const buttons = options.map(([value, text]) => {
-      const b = h("button.seg", { type: "button", role: "radio", "aria-checked": String(value === current), tabindex: value === current ? "0" : "-1" }, icon("check"), text);
-      b.addEventListener("click", () => pick(value, b));
-      group.append(b);
-      return [value, b];
-    });
-    function pick(value, btn) {
-      group.value = value;
-      for (const [v, b] of buttons) {
-        b.setAttribute("aria-checked", String(v === value));
-        b.tabIndex = v === value ? 0 : -1;
+  // 确认对话框：run 抛错时就地显示原因并保持可重试
+  function confirmDialog({ title, text, confirm, danger, extra, run, opener }) {
+    const msg = h("p.dialog-error", { role: "alert" });
+    msg.hidden = true;
+    const cancel = h("button.btn.btn-text", { type: "button" }, "取消");
+    const ok = h(`button.btn.${danger ? "btn-danger" : "btn-filled"}`, { type: "button" }, confirm);
+    const dialog = h("dialog.dialog", { "aria-labelledby": "dlg-t" }, h(".dialog-body", h("h2.dialog-title#dlg-t", title), text ? h("p.dialog-text", text) : null, extra || null, msg, h(".dialog-actions", cancel, ok)));
+    cancel.addEventListener("click", () => closeDialog(dialog));
+    ok.addEventListener("click", async () => {
+      busy(ok, true);
+      cancel.disabled = true;
+      dialog.dataset.busy = "1";
+      msg.hidden = true;
+      try {
+        const keep = await run();
+        delete dialog.dataset.busy;
+        if (keep !== false) closeDialog(dialog);
+        else {
+          busy(ok, false);
+          cancel.disabled = false;
+        }
+      } catch (e) {
+        delete dialog.dataset.busy;
+        busy(ok, false);
+        cancel.disabled = false;
+        if (e.code === "admin_login") return closeDialog(dialog);
+        msg.textContent = e.message;
+        msg.hidden = false;
       }
-      btn.focus();
-    }
-    group.addEventListener("keydown", (e) => {
-      const idx = buttons.findIndex(([v]) => v === group.value);
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const [v, b] = buttons[(idx + step + buttons.length) % buttons.length];
-      pick(v, b);
     });
-    return group;
+    openDialog(dialog, opener);
+    if (!extra || !extra.querySelector("input,textarea,button")) (danger ? cancel : ok).focus();
+    return dialog;
   }
 
-  function avatarOf(u, cls = "") {
+  function banDialog(user, days, opener, after) {
+    const reason = field({ label: "原因", max: 100, hint: "用户登录时会看到" });
+    const extra = h("div", reason);
+    confirmDialog({
+      title: days === 0 ? `永久封禁 ${user.nickname}？` : `封禁 ${user.nickname} ${days} 天？`,
+      text: "封禁后立即退出所有设备，不能登录和同步，公开的分享页暂停访问。",
+      confirm: days === 0 ? "永久封禁" : `封禁 ${days} 天`,
+      danger: true,
+      extra,
+      opener,
+      run: async () => {
+        const d = await api("/user/ban", { id: user.id, days, reason: reason.input.value.trim() });
+        toast(days === 0 ? "已永久封禁" : `已封禁 ${days} 天`);
+        after(d.user);
+      },
+    });
+  }
+
+  // 头像：图片按接口读取，没有就用昵称首字
+  function avatar(u, size = "") {
     const name = (u.nickname || "喵").trim().slice(0, 1) || "喵";
+    const el = h(`span.avatar${size ? `.avatar-${size}` : ""}`, { "aria-hidden": "true" });
+    el.style.setProperty("--hue", String((u.id * 47) % 360));
     if (u.hasAvatar) {
-      const img = h(`img.avatar${cls}`, { src: `${API}/user/avatar?id=${u.id}&v=${u.avatarVer}`, alt: "", loading: "lazy" });
-      img.addEventListener("error", () => img.replaceWith(h(`span.avatar${cls}`, { "aria-hidden": "true" }, name)), { once: true });
-      return img;
-    }
-    return h(`span.avatar${cls}`, { "aria-hidden": "true" }, name);
+      const img = h("img", { alt: "", src: `${API}/user/avatar?id=${u.id}&v=${u.avatarVer}`, loading: "lazy", decoding: "async" });
+      img.addEventListener("error", () => img.replaceWith(document.createTextNode(name)));
+      el.append(img);
+    } else el.textContent = name;
+    return el;
   }
 
-  const loading = () => h(".loading-block", { role: "status", "aria-label": "加载中" }, h("span.spinner.spinner-lg", { "aria-hidden": "true" }));
-  const empty = (text) => h(".empty", icon("empty"), h("p", text));
-  function failed(message, retry) {
-    return h(".error-block", { role: "alert" }, h("p", message), h("button.btn.btn-tonal", { type: "button", onclick: retry }, icon("refresh"), "重试"));
+  // 浮动工具栏：选中条目后从底部升起，Esc 清空选择
+  function floatingToolbar(host, onClear) {
+    const count = h("span.ft-count", { "aria-live": "polite" });
+    const clear = h("button.icon-btn", { type: "button", "aria-label": "取消选择" }, icon("close"));
+    clear.addEventListener("click", onClear);
+    const actions = h(".ft-actions");
+    const bar = h(".ftoolbar", { role: "toolbar", "aria-label": "批量操作" }, clear, count, actions);
+    bar.hidden = true;
+    bar.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClear();
+      }
+    });
+    host.append(bar);
+    return {
+      bar,
+      update(n, build) {
+        const was = !bar.hidden;
+        if (!n) {
+          if (!was) return;
+          bar.classList.remove("is-in");
+          if (bar.contains(document.activeElement) && shell) shell.main.focus();
+          setTimeout(() => {
+            if (!bar.classList.contains("is-in")) bar.hidden = true;
+          }, reducedMotion.matches ? 0 : 180);
+          return;
+        }
+        count.textContent = `已选 ${n} 条`;
+        actions.replaceChildren(...build());
+        bar.hidden = false;
+        requestAnimationFrame(() => bar.classList.add("is-in"));
+      },
+    };
   }
 
-  // 分页列表：每页 30 条，“加载更多”追加；同一列表的旧请求结果会被丢弃
-  function pagedList({ fetchPage, renderRow, emptyText, container }) {
-    const list = h("ul.list", { role: "list" });
-    const foot = h(".list-foot");
+  // 分页列表：首屏加载用指示器，失败可重试，追加页保留已有内容
+  function pagedList({ container, fetchPage, renderRow, emptyText, listTag = "ul", listClass = "rows", onLoaded }) {
     let page = 0;
+    let shown = 0;
     let token = 0;
-    let loaded = 0;
-    container.replaceChildren(loading());
+    const list = h(`${listTag}.${listClass}`);
+    const foot = h(".list-foot");
     async function load(reset) {
       const my = ++token;
       if (reset) {
         page = 0;
-        loaded = 0;
-      }
-      const more = foot.querySelector("button");
-      if (more) busyButton(more, true);
-      try {
-        const data = await fetchPage(page);
-        if (my !== token) return;
-        const rows = data.rows;
-        if (reset) list.replaceChildren();
-        rows.forEach((r, i) => {
-          if (loaded + i > 0) list.append(h("li.list-divider", { role: "presentation" }));
-          list.append(h("li", renderRow(r)));
-        });
-        loaded += rows.length;
-        foot.replaceChildren(h("span", `共 ${data.total} 条，已显示 ${loaded} 条`));
-        if (loaded < data.total) {
-          const btn = h("button.btn.btn-text", { type: "button" }, h("span", "加载更多"), h("span.spinner", { "aria-hidden": "true" }));
-          btn.addEventListener("click", () => {
-            page += 1;
-            load(false);
-          });
-          foot.append(btn);
-        }
-        if (reset) container.replaceChildren(data.total ? h("div", list, foot) : empty(emptyText));
-      } catch (e) {
-        if (my !== token) return;
-        if (e.code === "admin_login") return;
-        if (reset) container.replaceChildren(failed(e.message, () => load(true)));
-        else {
-          toast(e.message);
-          if (more) busyButton(more, false);
-        }
-      }
-    }
-    load(true);
-    return { reload: () => load(true) };
-  }
-
-  // ---------- 登录 ----------
-  function showLogin(message) {
-    document.title = "登录 · 喵记管理后台";
-    const user = textField({ label: "账号", autocomplete: "username", required: true });
-    const pass = textField({ label: "密码", type: "password", autocomplete: "current-password", required: true });
-    const err = h("p.form-error", { role: "alert", hidden: !message }, message || "");
-    const submit = h("button.btn.btn-filled.btn-wide", { type: "submit" }, h("span", "登录"), h("span.spinner", { "aria-hidden": "true" }));
-    const form = h(
-      "form.login-card",
-      { novalidate: true },
-      h(".login-brand", h("img", { src: "/assets/img/icon-128.webp", alt: "", width: 48, height: 48 }), h("div", h("h1.login-title", "喵记管理后台"), h("p.login-sub", "仅限管理员使用"))),
-      user,
-      pass,
-      err,
-      submit,
-    );
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (submit.disabled) return;
-      let bad = false;
-      if (!user.input.value.trim()) {
-        setInvalid(user, "请输入账号");
-        bad = true;
-      }
-      if (!pass.input.value) {
-        setInvalid(pass, "请输入密码");
-        bad = true;
-      }
-      if (bad) {
-        form.querySelector("[aria-invalid]").focus();
-        return;
-      }
-      busyButton(submit, true);
-      err.hidden = true;
-      try {
-        await api("/login", { username: user.input.value.trim(), password: pass.input.value });
-        pass.input.value = "";
-        start();
-      } catch (ex) {
-        err.textContent = ex.message;
-        err.hidden = false;
-        pass.input.select();
-      } finally {
-        busyButton(submit, false);
-      }
-    });
-    app.removeAttribute("aria-busy");
-    app.replaceChildren(h("main.login", form));
-    user.input.focus();
-  }
-
-  // ---------- 框架与路由 ----------
-  const NAV = [
-    ["overview", "概览", "overview"],
-    ["users", "用户", "users"],
-    ["shares", "分享", "share"],
-    ["reports", "举报", "report"],
-    ["items", "云数据", "cloud"],
-    ["logs", "操作记录", "log"],
-  ];
-  let shell = null;
-
-  function parseRoute() {
-    const raw = location.hash.replace(/^#\/?/, "");
-    const [path, query = ""] = raw.split("?");
-    const parts = path.split("/").filter(Boolean);
-    const params = Object.fromEntries(new URLSearchParams(query));
-    return { name: NAV.some(([n]) => n === parts[0]) ? parts[0] : "overview", id: parts[1] || "", params };
-  }
-
-  function go(hash) {
-    if (location.hash === hash) render();
-    else location.hash = hash;
-  }
-
-  function buildShell() {
-    const rail = h("nav.rail", { "aria-label": "主导航" }, h(".rail-brand", h("img", { src: "/assets/img/icon-128.webp", alt: "喵记", width: 40, height: 40 })));
-    const navLinks = [];
-    for (const [name, label, ic] of NAV) {
-      const a = h("a.nav-item", { href: `#/${name}` }, h("span.nav-icon", icon(ic), name === "reports" ? h("span.nav-badge", { hidden: true }) : null), h("span", label));
-      navLinks.push(a);
-      rail.append(a);
-    }
-    const logout = h("button.icon-btn", { type: "button", "aria-label": "退出登录", title: "退出登录" }, icon("logout"));
-    logout.addEventListener("click", doLogout);
-    rail.append(h(".rail-foot", logout));
-
-    const menu = h("button.icon-btn.menu-btn", { type: "button", "aria-label": "打开导航" }, icon("menu"));
-    menu.addEventListener("click", () => openDrawer(menu));
-    const title = h("h1.top-title");
-    const topLogout = h("button.icon-btn.menu-btn", { type: "button", "aria-label": "退出登录" }, icon("logout"));
-    topLogout.addEventListener("click", doLogout);
-    const bar = h("header.top-bar", menu, title, topLogout);
-    const content = h("main.content", { id: "content", tabindex: "-1" });
-    const main = h(".main", bar, content);
-    app.replaceChildren(h(".shell", rail, main));
-    addEventListener("scroll", () => bar.classList.toggle("is-scrolled", scrollY > 4), { passive: true });
-    return { navLinks, title, content };
-  }
-
-  function openDrawer(opener) {
-    const { name } = parseRoute();
-    const dialog = h("dialog.drawer", { "aria-label": "导航" }, h("p.drawer-title", "喵记管理后台"));
-    for (const [n, label, ic] of NAV) {
-      const a = h("a.drawer-item", { href: `#/${n}`, "aria-current": n === name ? "page" : null }, icon(ic), h("span", label), n === "reports" && pendingReports ? h("span.count", String(pendingReports)) : null);
-      a.addEventListener("click", () => closeDialog(dialog));
-      dialog.append(a);
-    }
-    openDialog(dialog, opener);
-  }
-
-  async function doLogout() {
-    try {
-      await api("/logout", {});
-    } catch (_) {
-      // 退出接口失败也回到登录页；会话 12 小时后自然失效
-    }
-    shell = null;
-    showLogin("已退出登录");
-  }
-
-  function setBadge(n) {
-    pendingReports = n;
-    const badge = document.querySelector(".nav-badge");
-    if (!badge) return;
-    badge.hidden = !n;
-    badge.textContent = n > 99 ? "99+" : String(n);
-  }
-
-  const VIEWS = {};
-  let lastName = "";
-  function render() {
-    if (!shell) return;
-    const route = parseRoute();
-    const label = NAV.find(([n]) => n === route.name)[1];
-    shell.title.textContent = label;
-    document.title = `${label} · 喵记管理后台`;
-    shell.navLinks.forEach((a, i) => (NAV[i][0] === route.name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-    VIEWS[route.name](route);
-    if (route.name !== lastName) {
-      scrollTo(0, 0);
-      lastName = route.name;
-    }
-  }
-
-  async function start() {
-    try {
-      await api("/me");
-    } catch (e) {
-      app.removeAttribute("aria-busy");
-      if (e.code === "admin_login") showLogin();
-      else app.replaceChildren(failed(e.message, start));
-      return;
-    }
-    app.removeAttribute("aria-busy");
-    shell = buildShell();
-    render();
-    refreshBadge();
-  }
-
-  async function refreshBadge() {
-    try {
-      const s = await api("/stats");
-      setBadge(s.pendingReports);
-    } catch (_) {
-      // 角标只是提醒，读取失败不打扰
-    }
-  }
-
-  addEventListener("hashchange", render);
-
-  // ---------- 概览 ----------
-  VIEWS.overview = () => {
-    // 内容写进本视图自己的容器：数据回来前已切到别的页面时，旧结果不会覆盖新页面
-    const c = h("div");
-    shell.content.replaceChildren(c);
-    c.replaceChildren(loading());
-    api("/stats")
-      .then((s) => {
-        setBadge(s.pendingReports);
-        const stat = (label, value, note, href, alert) =>
-          h(href ? "a.stat" : ".stat", { href: href || null, class: alert ? "stat is-alert" : "stat" }, h("span.stat-label", label), h("span.stat-value", value), note ? h("span.stat-note", note) : null);
-        const max = Math.max(1, ...s.signups.map((d) => d.users));
-        const bars = h(".bars", { role: "img", "aria-label": `近 14 天每日注册：${s.signups.map((d) => `${d.day} ${d.users} 人`).join("，")}` });
-        for (const d of s.signups) {
-          const fill = h(".bar-fill", { class: d.users ? "bar-fill" : "bar-fill is-zero" });
-          fill.style.height = `${Math.max(3, (d.users / max) * 100)}%`;
-          bars.append(h(".bar", h("span.bar-count", d.users ? String(d.users) : ""), fill, h("span.bar-label", d.day.slice(3))));
-        }
-        c.replaceChildren(
-          h(".page-head", h(".grow", h("h2.headline", "运行概况"), h("p.supporting", `数据更新于 ${fmtTime(Math.floor(Date.now() / 1000))}`)), h("button.btn.btn-tonal", { type: "button", onclick: () => VIEWS.overview() }, icon("refresh"), "刷新")),
-          h(
-            ".stats",
-            stat("注册用户", s.users, `近 7 天新增 ${s.newUsers7d}`, "#/users"),
-            stat("登录中的用户", s.online, "有未过期登录的账号"),
-            stat("封禁中", s.banned, null, "#/users?filter=banned"),
-            stat("待处理举报", s.pendingReports, s.pendingReports ? "点击去处理" : "暂无", "#/reports", s.pendingReports > 0),
-            stat("云端笔记", s.notes, `待办 ${s.todos}`, "#/items?kind=note"),
-            stat("分享", s.shares, `有效 ${s.activeShares}`, "#/shares"),
-            stat("附件与头像", fmtSize(s.storage)),
-          ),
-          h("h3.section-title", "近 14 天注册"),
-          h(".card", bars),
-        );
-      })
-      .catch((e) => e.code !== "admin_login" && c.replaceChildren(failed(e.message, () => VIEWS.overview())));
-  };
-
-  // ---------- 用户 ----------
-  let usersState = { q: "", filter: "all" };
-  VIEWS.users = (route) => {
-    const c = shell.content;
-    if (route.params.filter) usersState.filter = route.params.filter;
-    const split = c.querySelector(".split.users") || buildUsersSplit(c);
-    split.classList.toggle("has-detail", !!route.id);
-    split.markCurrent(route.id);
-    const pane = split.querySelector(".detail-pane");
-    if (route.id) renderUserDetail(pane, route.id, split);
-    else pane.replaceChildren(h(".detail-empty", h("p", "选择一位用户查看详情")));
-  };
-
-  function buildUsersSplit(c) {
-    const search = h("input", { type: "search", placeholder: "搜索邮箱、昵称或用户编号", "aria-label": "搜索用户", enterkeyhint: "search" });
-    search.value = usersState.q;
-    const listBox = h("div");
-    const filterBox = h("div");
-    const split = h(".split.users", h(".list-pane", h(".toolbar", h("form.search", { role: "search" }, icon("search"), search), filterBox), listBox), h(".detail-pane"));
-    let list = null;
-    const reload = () => {
-      filterBox.replaceChildren(chips([["all", "全部"], ["banned", "封禁中"]], usersState.filter, (v) => { usersState.filter = v; reload(); }, "用户筛选"));
-      list = pagedList({
-        container: listBox,
-        emptyText: usersState.q ? "没有符合条件的用户" : "还没有用户",
-        fetchPage: async (page) => {
-          const d = await api(`/users?${qs({ q: usersState.q, filter: usersState.filter === "banned" ? "banned" : "", page })}`);
-          return { rows: d.users, total: d.total };
-        },
-        renderRow: (u) =>
-          h(
-            "a.list-row",
-            { href: `#/users/${u.id}`, "data-uid": u.id, "aria-current": String(parseRoute().id) === String(u.id) ? "true" : null },
-            avatarOf(u),
-            h(".row-main", h("span.row-title", u.nickname || "未设置昵称"), h("span.row-sub", `${u.email} · #${u.id}`, h("span.sm-meta", u.ban ? ` · ${banText(u.ban)}` : ""))),
-            h(".row-meta", u.ban ? h("span.badge.badge-error", banText(u.ban)) : null, h("span.badge", `笔记 ${u.notes}`)),
-          ),
-      });
-    };
-    let timer = 0;
-    search.addEventListener("input", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        usersState.q = search.value.trim();
-        reload();
-      }, 300);
-    });
-    search.closest("form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      clearTimeout(timer);
-      usersState.q = search.value.trim();
-      reload();
-    });
-    split.markCurrent = (id) => split.querySelectorAll(".list-row").forEach((r) => (r.dataset.uid === String(id) ? r.setAttribute("aria-current", "true") : r.removeAttribute("aria-current")));
-    split.reloadList = () => list && list.reload();
-    c.replaceChildren(split);
-    reload();
-    return split;
-  }
-
-  async function renderUserDetail(pane, id, split) {
-    pane.replaceChildren(loading());
-    let u;
-    try {
-      u = (await api(`/user?id=${encodeURIComponent(id)}`)).user;
-    } catch (e) {
-      if (e.code !== "admin_login") pane.replaceChildren(failed(e.message, () => renderUserDetail(pane, id, split)));
-      return;
-    }
-    if (parseRoute().id !== String(id)) return;
-    const refresh = (nu) => {
-      u = nu;
-      draw();
-      split.reloadList();
-    };
-    function draw() {
-      const back = h("a.btn.btn-text.back-btn", { href: "#/users" }, icon("back"), "返回列表");
-      const head = h(
-        ".profile",
-        avatarOf(u, ".avatar-lg"),
-        h(".profile-text", h("h2.profile-name", u.nickname || "未设置昵称"), h("p.profile-sub", `${u.email} · 编号 #${u.id}`), h("p.profile-sub", `注册于 ${fmtTime(u.created)}`)),
-        u.ban ? h("span.badge.badge-error", banText(u.ban)) : h("span.badge.badge-primary", "正常"),
-      );
-      pane.replaceChildren(back, head, profileCard(), banCard(), dataCard(), deviceCard(), dangerCard());
-    }
-
-    function profileCard() {
-      const nick = textField({ label: "昵称", value: u.nickname, max: 20 });
-      const bio = textField({ label: "签名", value: u.bio, max: 60, multiline: true });
-      const save = h("button.btn.btn-filled", { type: "submit", disabled: true }, h("span", "保存资料"), h("span.spinner", { "aria-hidden": "true" }));
-      const dirty = () => (save.disabled = nick.input.value.trim() === u.nickname && bio.input.value.trim() === u.bio);
-      nick.input.addEventListener("input", dirty);
-      bio.input.addEventListener("input", dirty);
-      const form = h("form.detail-card", { novalidate: true }, h("h3", "资料"), h("p.supporting", "修改后用户的 App 会在下次刷新资料时看到。"), nick, bio, h(".actions", save));
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const n = nick.input.value.trim();
-        if (!n) return setInvalid(nick, "昵称不能为空"), nick.input.focus();
-        busyButton(save, true);
-        try {
-          const d = await api("/user/update", { id: u.id, nickname: n, bio: bio.input.value.trim() });
-          toast("资料已保存");
-          refresh(d.user);
-        } catch (ex) {
-          toast(ex.message);
-          busyButton(save, false);
-        }
-      });
-
-      const file = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
-      const change = h("button.btn.btn-tonal", { type: "button" }, h("span", "更换头像"), h("span.spinner", { "aria-hidden": "true" }));
-      const remove = h("button.btn.btn-text", { type: "button", disabled: !u.hasAvatar }, "移除头像");
-      change.addEventListener("click", () => file.click());
-      file.addEventListener("change", async () => {
-        const f = file.files[0];
-        if (!f) return;
-        if (f.size > 2 * 1024 * 1024) return toast("头像不能超过 2 MB");
-        busyButton(change, true);
-        try {
-          const b64 = await new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result).split(",")[1]);
-            r.onerror = () => reject(new Error("读取图片失败"));
-            r.readAsDataURL(f);
-          });
-          const d = await api("/user/avatar", { id: u.id, image: b64 });
-          toast("头像已更换");
-          refresh(d.user);
-        } catch (ex) {
-          toast(ex.message);
-          busyButton(change, false);
-        }
-      });
-      remove.addEventListener("click", (e) =>
-        confirmAction({
-          title: "移除头像？",
-          text: "移除后该用户显示默认头像，原图片不会保留。",
-          confirm: "移除",
-          danger: true,
-          opener: e.currentTarget,
-          run: async () => {
-            const d = await api("/user/avatar", { id: u.id, remove: true });
-            toast("头像已移除");
-            refresh(d.user);
-          },
-        }),
-      );
-      form.append(h(".actions", change, remove, file));
-      return form;
-    }
-
-    function banCard() {
-      const card = h("section.detail-card", h("h3", "账号状态"));
-      if (u.ban) {
-        const unban = h("button.btn.btn-tonal", { type: "button" }, "解除封禁");
-        unban.addEventListener("click", (e) =>
-          confirmAction({
-            title: "解除封禁？",
-            text: "解除后该用户可以立即登录并使用同步与分享。",
-            confirm: "解除封禁",
-            opener: e.currentTarget,
-            run: async () => {
-              const d = await api("/user/unban", { id: u.id });
-              toast("已解除封禁");
-              refresh(d.user);
-            },
-          }),
-        );
-        card.append(
-          h(".ban-banner", { role: "status" }, icon("lock"), h("div", h("p", h("strong", banText(u.ban))), h("p", `封禁于 ${fmtTime(u.ban.created)}${u.ban.reason ? `，原因：${u.ban.reason}` : ""}`))),
-          h(".actions", unban),
-        );
-        return card;
-      }
-      const days = segmented([[1, "1 天"], [7, "7 天"], [30, "30 天"], [0, "永久"]], 1, "封禁时长");
-      const reason = textField({ label: "封禁原因（选填，会告诉用户）", max: 100 });
-      const ban = h("button.btn.btn-danger-tonal", { type: "button" }, "封禁账号");
-      ban.addEventListener("click", (e) => {
-        const d = days.value;
-        confirmAction({
-          title: d === 0 ? "永久封禁该账号？" : `封禁该账号 ${d} 天？`,
-          text: "封禁期间该用户无法登录、同步，已有分享也会暂停访问。",
-          confirm: "封禁",
-          danger: true,
-          opener: e.currentTarget,
-          run: async () => {
-            const r = await api("/user/ban", { id: u.id, days: d, reason: reason.input.value.trim() });
-            toast("账号已封禁");
-            refresh(r.user);
-          },
-        });
-      });
-      card.append(h("p.supporting", "封禁期间无法登录、同步与访问分享，到期自动解除。"), days, reason, h(".actions", ban));
-      return card;
-    }
-
-    function dataCard() {
-      const it = u.items || {};
-      const fact = (label, value) => h("div", h("dt", label), h("dd", value));
-      const n = (k) => (it[k] ? it[k].live : 0);
-      const d = (k) => (it[k] ? it[k].deleted : 0);
-      return h(
-        "section.detail-card",
-        h("h3", "数据"),
-        h("dl.facts", fact("云端笔记", n("note")), fact("已删除笔记", d("note")), fact("文件夹", n("folder")), fact("待办", n("todo")), fact("分享", u.shares), fact("被举报", u.reports), fact("附件占用", fmtSize(u.storage))),
-        h(".actions", h("a.btn.btn-tonal", { href: `#/items?uid=${u.id}` }, icon("cloud"), "查看云数据"), h("a.btn.btn-text", { href: `#/shares?uid=${u.id}` }, icon("share"), "查看分享")),
-      );
-    }
-
-    function deviceCard() {
-      const card = h("section.detail-card", h("h3", "登录设备"));
-      if (!u.devices.length) {
-        card.append(h("p.supporting", "当前没有登录中的设备。"));
-        return card;
-      }
-      const list = h("ul.list", { role: "list" });
-      u.devices.forEach((dv, i) => {
-        if (i) list.append(h("li.list-divider", { role: "presentation" }));
-        list.append(h("li", h(".list-row.is-static", h(".row-main", h("span.row-title", dv.device), h("span.row-sub", `登录有效至 ${fmtTime(dv.expires)}`)))));
-      });
-      const out = h("button.btn.btn-tonal", { type: "button" }, "全部强制下线");
-      out.addEventListener("click", (e) =>
-        confirmAction({
-          title: "让所有设备下线？",
-          text: "该用户需要重新登录，未同步到云端的内容仍保留在设备上。",
-          confirm: "强制下线",
-          opener: e.currentTarget,
-          run: async () => {
-            const r = await api("/user/logout", { id: u.id });
-            toast(`已让 ${r.devices} 台设备下线`);
-            refresh(r.user);
-          },
-        }),
-      );
-      card.append(list, h(".actions", out));
-      return card;
-    }
-
-    function dangerCard() {
-      const del = h("button.btn.btn-danger", { type: "button" }, "删除账号");
-      del.addEventListener("click", (e) => {
-        const confirmField = textField({ label: "输入该用户的邮箱以确认" });
-        confirmAction({
-          title: "删除这个账号？",
-          text: `将永久删除 ${u.email} 的资料、云端数据和全部分享，无法恢复。`,
-          confirm: "永久删除",
-          danger: true,
-          extra: confirmField,
-          opener: e.currentTarget,
-          run: async () => {
-            if (confirmField.input.value.trim().toLowerCase() !== u.email.toLowerCase()) {
-              setInvalid(confirmField, "邮箱不一致");
-              throw new Error("请输入正确的邮箱");
-            }
-            await api("/user/delete", { id: u.id, confirm: confirmField.input.value.trim() });
-            toast("账号已删除");
-            split.reloadList();
-            go("#/users");
-          },
-        });
-      });
-      return h("section.detail-card", h("h3", "危险操作"), h("p.supporting", "删除账号会同时删除云端数据与分享，且无法撤销。"), h(".actions", del));
-    }
-
-    draw();
-  }
-
-  // ---------- 分享 ----------
-  let sharesState = { q: "", filter: "all" };
-  VIEWS.shares = (route) => {
-    const c = shell.content;
-    const uid = route.params.uid || "";
-    const search = h("input", { type: "search", placeholder: "搜索标题、分享编号或邮箱", "aria-label": "搜索分享", enterkeyhint: "search" });
-    search.value = sharesState.q;
-    const listBox = h("div");
-    const filterBox = h("div");
-    const head = uid ? h(".page-head", h(".grow", h("p.supporting", `只看用户 #${uid} 的分享`)), h("a.btn.btn-text", { href: "#/shares" }, "查看全部")) : null;
-    c.replaceChildren(head || "", h(".toolbar", h("form.search", { role: "search" }, icon("search"), search), filterBox), listBox);
-    let list;
-    const reload = () => {
-      filterBox.replaceChildren(chips([["all", "全部"], ["reported", "被举报"]], sharesState.filter, (v) => { sharesState.filter = v; reload(); }, "分享筛选"));
-      list = pagedList({
-        container: listBox,
-        emptyText: "没有符合条件的分享",
-        fetchPage: async (page) => {
-          const d = await api(`/shares?${qs({ q: sharesState.q, uid, filter: sharesState.filter === "reported" ? "reported" : "", page })}`);
-          return { rows: d.shares, total: d.total };
-        },
-        renderRow: (s) => {
-          const state = { ok: ["有效", "badge-primary"], expired: ["已过期", ""], gone: ["笔记已删除", ""] }[s.state];
-          const row = h(
-            "button.list-row",
-            { type: "button" },
-            h(".row-main", h("span.row-title", s.title), h("span.row-sub", `${s.nickname} · ${s.email} · ${fmtTime(s.updated)}`)),
-            h(".row-meta", h("span.badge", s.kind === "page" ? "分享页" : "直链"), s.locked ? h("span.badge", "有密码") : null, h(`span.badge${state[1] ? "." + state[1] : ""}`, state[0]), s.reports ? h("span.badge.badge-error", `举报 ${s.reports}`) : null, h("span.row-trail", `${s.views} 次浏览`)),
-          );
-          row.addEventListener("click", () => shareDialog(s.id, row, () => list.reload()));
-          return row;
-        },
-      });
-    };
-    let timer = 0;
-    search.addEventListener("input", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        sharesState.q = search.value.trim();
-        reload();
-      }, 300);
-    });
-    search.closest("form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      sharesState.q = search.value.trim();
-      reload();
-    });
-    reload();
-  };
-
-  async function shareDialog(id, opener, onChange) {
-    let s;
-    try {
-      s = (await api(`/share?id=${encodeURIComponent(id)}`)).share;
-    } catch (e) {
-      if (e.code !== "admin_login") toast(e.message);
-      if (e.status === 404 && onChange) onChange();
-      return;
-    }
-    const close = h("button.btn.btn-text", { type: "button" }, "关闭");
-    const revoke = h("button.btn.btn-danger-tonal", { type: "button" }, "撤销分享");
-    const dialog = h(
-      "dialog.dialog.dialog-wide",
-      { "aria-label": s.title },
-      h(
-        ".dialog-body",
-        h("h2.dialog-title", s.title),
-        h("p.dialog-text", `${s.nickname}（${s.email}，#${s.uid}）· ${s.kind === "page" ? "分享页" : "直链"} · ${s.views} 次浏览 · ${s.expires ? `有效期至 ${fmtTime(s.expires)}` : "永久有效"}${s.locked ? " · 有访问密码" : ""}`),
-        h("pre.preview", s.body || "（空）"),
-        h(".dialog-actions", h("a.btn.btn-text", { href: `#/users/${s.uid}` }, "查看用户"), h("a.btn.btn-text", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, icon("open"), "打开分享"), revoke, close),
-      ),
-    );
-    close.addEventListener("click", () => closeDialog(dialog));
-    dialog.querySelector('a[href^="#/users"]').addEventListener("click", () => closeDialog(dialog));
-    revoke.addEventListener("click", (e) =>
-      confirmAction({
-        title: "撤销这条分享？",
-        text: "撤销后链接立即失效，分享者的 App 中也会移除这条分享。",
-        confirm: "撤销",
-        danger: true,
-        opener: e.currentTarget,
-        run: async () => {
-          await api("/share/revoke", { ids: [s.id] });
-          toast("分享已撤销");
-          closeDialog(dialog);
-          if (onChange) onChange();
-        },
-      }),
-    );
-    openDialog(dialog, opener);
-  }
-
-  // ---------- 举报 ----------
-  VIEWS.reports = (route) => {
-    const c = shell.content;
-    const status = route.params.status === "handled" ? "handled" : "pending";
-    const tabs = h(".tabs", { role: "tablist", "aria-label": "举报状态" });
-    for (const [v, label] of [["pending", "待处理"], ["handled", "已处理"]]) {
-      const t = h("button.tab", { type: "button", role: "tab", "aria-selected": String(v === status), tabindex: v === status ? "0" : "-1" }, label);
-      t.addEventListener("click", () => go(v === "handled" ? "#/reports?status=handled" : "#/reports"));
-      tabs.append(t);
-    }
-    tabs.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") go(status === "handled" ? "#/reports" : "#/reports?status=handled");
-    });
-    const box = h("div", { role: "tabpanel" });
-    c.replaceChildren(tabs, box);
-    let page = 0;
-    let shown = 0;
-    const listEl = h("div");
-    const foot = h(".list-foot");
-    async function load(reset) {
-      if (reset) {
-        page = 0;
         shown = 0;
-        box.replaceChildren(loading());
+        container.replaceChildren(loadingBlock());
+      } else {
+        foot.replaceChildren(loadingIndicator("正在加载更多", 36));
       }
       try {
-        const d = await api(`/reports?${qs({ status: status === "handled" ? "handled" : "", page })}`);
+        const d = await fetchPage(page);
+        if (my !== token) return;
         if (reset) {
-          listEl.replaceChildren();
-          box.replaceChildren(d.total ? h("div", listEl, foot) : empty(status === "handled" ? "还没有处理过的举报" : "没有待处理的举报"));
+          list.replaceChildren();
+          container.replaceChildren(d.total ? h("div", list, foot) : emptyBlock(emptyText));
         }
-        d.reports.forEach((r) => listEl.append(reportCard(r)));
-        shown += d.reports.length;
-        foot.replaceChildren(h("span", `共 ${d.total} 条，已显示 ${shown} 条`));
+        d.rows.forEach((r) => list.append(renderRow(r)));
+        shown += d.rows.length;
+        foot.replaceChildren(h("span.list-count", `共 ${fmtNum(d.total)} 条`));
         if (shown < d.total) {
-          const more = h("button.btn.btn-text", { type: "button" }, "加载更多");
+          const more = h("button.btn.btn-tonal", { type: "button" }, `再加载 ${Math.min(30, d.total - shown)} 条`);
           more.addEventListener("click", () => {
             page += 1;
             load(false);
           });
           foot.append(more);
         }
-        if (status === "pending") setBadge(d.total);
+        if (onLoaded) onLoaded(d, reset);
       } catch (e) {
-        if (e.code !== "admin_login") box.replaceChildren(failed(e.message, () => load(true)));
-      }
-    }
-    function reportCard(r) {
-      const head = h(".report-head", h("span.badge.badge-error", r.reason), h("span.row-trail", fmtTime(r.created)), r.action ? h("span.badge", `${REPORT_ACTION[r.action]} · ${fmtTime(r.handled)}`) : null);
-      const card = h(
-        "article.report-card",
-        head,
-        h("h3.report-title", r.exists ? r.title || "无标题" : "分享已不存在"),
-        h("p.row-sub", r.exists ? `分享者 ${r.nickname}（${r.email}，#${r.uid}）· 编号 ${r.shareId}` : `编号 ${r.shareId}`),
-        r.detail ? h("p.report-detail", r.detail) : null,
-      );
-      const actions = h(".actions");
-      if (r.exists) {
-        const view = h("button.btn.btn-text", { type: "button" }, "查看内容");
-        view.addEventListener("click", () => shareDialog(r.shareId, view, () => load(true)));
-        actions.append(view);
-      }
-      if (!r.action) {
-        const handle = (action, title, text, danger, extra, getExtra) => (e) =>
-          confirmAction({
-            title,
-            text,
-            confirm: "确定",
-            danger,
-            extra,
-            opener: e.currentTarget,
-            run: async () => {
-              await api("/report/handle", Object.assign({ ids: [r.id], action }, getExtra ? getExtra() : {}));
-              toast("举报已处理");
-              load(true);
-            },
-          });
-        const dismiss = h("button.btn.btn-text", { type: "button" }, "忽略");
-        dismiss.addEventListener("click", handle("dismiss", "忽略这条举报？", "内容没有问题时选择忽略，同一分享的其他举报也会一并标记。", false));
-        actions.append(dismiss);
-        if (r.exists) {
-          const revoke = h("button.btn.btn-tonal", { type: "button" }, "撤销分享");
-          revoke.addEventListener("click", handle("revoke", "撤销这条分享？", "链接立即失效，账号不受影响。", true));
-          const days = segmented([[1, "1 天"], [7, "7 天"], [30, "30 天"], [0, "永久"]], 7, "封禁时长");
-          const ban = h("button.btn.btn-danger-tonal", { type: "button" }, "撤销并封禁");
-          ban.addEventListener("click", (e) =>
-            handle("revoke_ban", "撤销分享并封禁分享者？", "选择封禁时长：", true, days, () => ({ days: days.value, reason: `分享内容被举报：${r.reason}` }))(e),
-          );
-          actions.append(revoke, ban);
+        if (my !== token || e.code === "admin_login") return;
+        if (reset) container.replaceChildren(errorBlock(e.message, () => load(true)));
+        else {
+          const retry = h("button.btn.btn-text", { type: "button" }, "加载失败，重试");
+          retry.addEventListener("click", () => load(false));
+          foot.replaceChildren(retry);
         }
       }
-      if (actions.children.length) card.append(actions);
-      return card;
     }
     load(true);
+    return { reload: () => load(true), list };
+  }
+
+  function searchBox(placeholder, value, onSearch) {
+    const input = h("input", { type: "search", placeholder, "aria-label": placeholder, enterkeyhint: "search", autocomplete: "off" });
+    input.value = value;
+    let timer = 0;
+    let composing = false;
+    input.addEventListener("compositionstart", () => (composing = true));
+    input.addEventListener("compositionend", () => {
+      composing = false;
+      input.dispatchEvent(new Event("input"));
+    });
+    input.addEventListener("input", () => {
+      if (composing) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => onSearch(input.value.trim()), 320);
+    });
+    const form = h("form.search", { role: "search" }, icon("search"), input);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      clearTimeout(timer);
+      onSearch(input.value.trim());
+    });
+    form.input = input;
+    return form;
+  }
+
+  // ================= 登录 =================
+
+  let shell = null;
+
+  function showLogin(message) {
+    closeMenu(false);
+    document.querySelectorAll("dialog[open]").forEach((d) => {
+      d.close();
+      d.remove();
+    });
+    document.body.classList.remove("is-locked");
+    document.title = "登录 喵记后台";
+    const user = field({ label: "账号", autocomplete: "username", name: "username" });
+    const pw = field({ label: "密码", type: "password", autocomplete: "current-password", name: "password" });
+    const err = h("p.login-error", { role: "alert" });
+    err.hidden = !message;
+    err.textContent = message || "";
+    const submit = h("button.btn.btn-filled.btn-lg", { type: "submit" }, "登录");
+    const form = h("form.login-form", { novalidate: true }, h("h1.login-title", "喵记后台"), user, pw, err, submit);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setInvalid(user, "");
+      setInvalid(pw, "");
+      if (!user.input.value.trim()) return setInvalid(user, "请输入账号"), user.input.focus();
+      if (!pw.input.value) return setInvalid(pw, "请输入密码"), pw.input.focus();
+      busy(submit, true);
+      err.hidden = true;
+      try {
+        await api("/login", { username: user.input.value.trim(), password: pw.input.value });
+        pw.input.value = "";
+        start();
+      } catch (ex) {
+        busy(submit, false);
+        err.textContent = ex.message;
+        err.hidden = false;
+        if (ex.code === "bad_login") {
+          pw.input.select();
+          pw.input.focus();
+        }
+      }
+    });
+    const art = h(".login-art", { "aria-hidden": "true" }, h(".login-mark", h("img", { src: "/assets/img/icon-256.webp", alt: "", width: "96", height: "96" })));
+    app.replaceChildren(h("main.login", art, form));
+    app.removeAttribute("aria-busy");
+    user.input.focus();
+  }
+
+  // ================= 外壳与路由 =================
+
+  const NAV = [
+    ["overview", "#/", "概览", "overview"],
+    ["users", "#/users", "用户", "users"],
+    ["reports", "#/reports", "举报", "report"],
+    ["shares", "#/shares", "分享", "share"],
+    ["items", "#/items", "云数据", "cloud"],
+    ["logs", "#/logs", "记录", "log"],
+  ];
+  const TITLES = { overview: "概览", users: "用户", reports: "举报", shares: "分享", items: "云数据", logs: "操作记录" };
+  const VIEWS = {};
+
+  function parseRoute() {
+    const raw = location.hash.replace(/^#/, "") || "/";
+    const [path, query] = raw.split("?");
+    const parts = path.split("/").filter(Boolean);
+    const params = Object.fromEntries(new URLSearchParams(query || ""));
+    const name = TITLES[parts[0]] ? parts[0] : "overview";
+    return { name, id: parts[1] || "", params };
+  }
+  const go = (hash) => {
+    if (location.hash === hash) render();
+    else location.hash = hash;
   };
 
-  // ---------- 云数据 ----------
-  let itemsState = { q: "", kind: "all", deleted: "all" };
-  VIEWS.items = (route) => {
-    const c = shell.content;
-    const uid = route.params.uid || "";
-    if (route.params.kind) itemsState.kind = route.params.kind;
-    const search = h("input", { type: "search", placeholder: "搜索内容或数据编号", "aria-label": "搜索云数据", enterkeyhint: "search" });
-    search.value = itemsState.q;
-    const listBox = h("div");
-    const filters = h(".toolbar");
-    const head = uid ? h(".page-head", h(".grow", h("p.supporting", `只看用户 #${uid} 的云端数据`)), h("a.btn.btn-text", { href: `#/users/${uid}` }, "查看用户"), h("a.btn.btn-text", { href: "#/items" }, "查看全部")) : null;
-    c.replaceChildren(head || "", h(".toolbar", h("form.search", { role: "search" }, icon("search"), search)), filters, listBox);
-    let list;
-    const reload = () => {
-      filters.replaceChildren(
-        chips([["all", "全部类型"], ["note", "笔记"], ["folder", "文件夹"], ["todo", "待办"]], itemsState.kind, (v) => { itemsState.kind = v; reload(); }, "数据类型"),
-        chips([["all", "全部状态"], ["0", "正常"], ["1", "已删除"]], itemsState.deleted, (v) => { itemsState.deleted = v; reload(); }, "数据状态"),
-      );
-      list = pagedList({
+  function buildShell(user) {
+    const navLink = ([key, href, label, ic], cls) => {
+      const badge = key === "reports" ? h("span.nav-badge", { hidden: true }) : null;
+      return h(`a.${cls}`, { href, "data-key": key }, h("span.nav-ind", icon(ic), badge), h("span.nav-label", label));
+    };
+    const logoutBtn = (cls) => {
+      const b = h(`button.${cls}`, { type: "button", "aria-label": "退出登录" }, icon("logout"));
+      b.addEventListener("click", doLogout);
+      return b;
+    };
+    const rail = h(
+      "nav.rail",
+      { "aria-label": "后台导航" },
+      h("a.rail-brand", { href: "#/", "aria-label": "喵记后台首页" }, h("img", { src: "/assets/img/icon-256.webp", alt: "", width: "40", height: "40" })),
+      h(".rail-items", NAV.map((n) => navLink(n, "rail-item"))),
+      h(".rail-foot", logoutBtn("icon-btn")),
+    );
+    const bottom = h("nav.navbar", { "aria-label": "后台导航" }, NAV.filter((n) => n[0] !== "logs").map((n) => navLink(n, "navbar-item")));
+    const title = h("h1.topbar-title");
+    const logsLink = h("a.icon-btn.topbar-logs", { href: "#/logs", "aria-label": "操作记录" }, icon("log"));
+    const topbar = h("header.topbar", title, h("span.topbar-user", user), logsLink, logoutBtn("icon-btn.topbar-logout"));
+    const main = h("main.main", { tabindex: "-1" });
+    const frame = h(".frame", rail, h(".stage", topbar, main), bottom);
+    app.replaceChildren(frame);
+    app.removeAttribute("aria-busy");
+    return { frame, main, title, navs: [...frame.querySelectorAll("[data-key]")], badges: [...frame.querySelectorAll(".nav-badge")] };
+  }
+
+  async function doLogout() {
+    try {
+      await fetch(`${API}/logout`, { method: "POST", credentials: "same-origin", headers: { "X-Admin": "1" } });
+    } catch (_) {
+      // 网络失败时会话仍会按时过期，这里照常回到登录页
+    }
+    shell = null;
+    showLogin("");
+  }
+
+  let pendingReports = 0;
+  function setBadge(n) {
+    pendingReports = n;
+    if (!shell) return;
+    shell.badges.forEach((b) => {
+      b.hidden = !n;
+      b.textContent = n > 99 ? "99+" : String(n);
+    });
+    shell.navs
+      .filter((a) => a.dataset.key === "reports")
+      .forEach((a) => a.setAttribute("aria-label", n ? `举报，${n} 条待处理` : "举报"));
+  }
+  async function refreshBadge() {
+    try {
+      setBadge((await api("/reports")).total);
+    } catch (_) {
+      // 角标只是提示，失败不打断当前页面
+    }
+  }
+
+  let lastRoute = "";
+  function render() {
+    if (!shell) return;
+    closeMenu(false);
+    const route = parseRoute();
+    shell.navs.forEach((a) => {
+      const on = a.dataset.key === route.name;
+      a.classList.toggle("is-active", on);
+      if (on) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    shell.title.textContent = TITLES[route.name];
+    document.title = `${TITLES[route.name]} 喵记后台`;
+    shell.frame.dataset.view = route.name;
+    const sameView = lastRoute === route.name;
+    lastRoute = route.name;
+    VIEWS[route.name](route, sameView);
+    if (!sameView) shell.main.focus({ preventScroll: true });
+  }
+
+  async function start() {
+    app.setAttribute("aria-busy", "true");
+    if (!app.firstChild) app.append(h(".boot", loadingBlock("正在打开后台")));
+    try {
+      const me = await api("/me");
+      shell = buildShell(me.user);
+      lastRoute = "";
+      render();
+      refreshBadge();
+    } catch (e) {
+      if (e.status === 401) showLogin("");
+      else app.replaceChildren(h(".boot", errorBlock(e.message, () => start())));
+      app.removeAttribute("aria-busy");
+    }
+  }
+  addEventListener("hashchange", render);
+
+  // ================= 概览 =================
+
+  VIEWS.overview = () => {
+    const m = shell.main;
+    const box = h(".overview-box", loadingBlock("正在读取概览"));
+    m.replaceChildren(box);
+    // 结果回来时若已切到别的页面，box 已不在文档里，直接丢弃
+    Promise.all([api("/stats"), api("/logs?page=0")])
+      .then(([s, lg]) => {
+        if (!box.isConnected) return;
+        setBadge(s.pendingReports);
+        box.replaceChildren(overviewView(s, lg.logs.slice(0, 6)));
+      })
+      .catch((e) => {
+        if (box.isConnected && e.code !== "admin_login") box.replaceChildren(errorBlock(e.message, () => VIEWS.overview()));
+      });
+  };
+
+  function overviewView(s, logs) {
+    const pending = s.pendingReports;
+    const duty = h(
+      `section.duty${pending ? ".has-work" : ""}`,
+      { "aria-labelledby": "duty-t" },
+      h("h2.duty-label#duty-t", "待处理举报"),
+      h("p.duty-num", fmtNum(pending)),
+      pending
+        ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理")
+        : h("p.duty-clear", "举报都处理完了"),
+    );
+
+    // 两周注册柱形图：每根柱子有自己的读屏名称
+    const max = Math.max(1, ...s.signups.map((d) => d.users));
+    const total14 = s.signups.reduce((a, d) => a + d.users, 0);
+    const bars = h(
+      "ol.chart",
+      { "aria-label": "近 14 天每日注册" },
+      s.signups.map((d, i) =>
+        h(
+          `li.bar${i === s.signups.length - 1 ? ".is-today" : ""}`,
+          { style: `--v:${d.users / max}`, "aria-label": `${d.day} 注册 ${d.users} 人` },
+          h("span.bar-val", { "aria-hidden": "true" }, d.users ? String(d.users) : ""),
+          h("span.bar-col", { "aria-hidden": "true" }),
+          h("span.bar-day", { "aria-hidden": "true" }, (s.signups.length - 1 - i) % 2 === 0 ? d.day : ""),
+        ),
+      ),
+    );
+    const growth = h("section.growth", { "aria-labelledby": "growth-t" }, h(".growth-head", h("h2.section-title#growth-t", "近 14 天注册"), h("p.growth-sum", `${fmtNum(total14)} 人`)), bars);
+
+    const figure = (label, value, href) => {
+      const inner = [h("dt", label), h("dd", value)];
+      return href ? h("a.ledger-row", { href }, ...inner) : h(".ledger-row", ...inner);
+    };
+    const ledger = h(
+      "section.ledger",
+      { "aria-labelledby": "ledger-t" },
+      h("h2.section-title#ledger-t", "账号与内容"),
+      h(
+        "dl.ledger-list",
+        figure("用户", fmtNum(s.users), "#/users"),
+        figure("近 7 天新增", fmtNum(s.newUsers7d)),
+        figure("在线设备的用户", fmtNum(s.online)),
+        figure("封禁中", fmtNum(s.banned), "#/users?filter=banned"),
+        figure("笔记", fmtNum(s.notes), "#/items?kind=note"),
+        figure("待办", fmtNum(s.todos), "#/items?kind=todo"),
+        figure("有效分享", fmtNum(s.activeShares), "#/shares"),
+        figure("分享总数", fmtNum(s.shares), "#/shares"),
+        figure("附件与头像", fmtSize(s.storage)),
+      ),
+    );
+
+    const recent = h(
+      "section.recent",
+      { "aria-labelledby": "recent-t" },
+      h(".recent-head", h("h2.section-title#recent-t", "最近操作"), h("a.btn.btn-text", { href: "#/logs" }, "全部记录")),
+      logs.length
+        ? h("ol.timeline.is-short", logs.map((l) => logRow(l, true)))
+        : emptyBlock("还没有操作记录"),
+    );
+    return h(".overview", duty, growth, ledger, recent);
+  }
+
+  // ================= 用户 =================
+
+  const usersState = { q: "", filter: "all" };
+  let usersList = null;
+
+  VIEWS.users = (route, sameView) => {
+    const m = shell.main;
+    if (route.params.filter) usersState.filter = route.params.filter === "banned" ? "banned" : "all";
+    if (!sameView || !m.querySelector(".users")) {
+      const listBox = h(".users-list-box");
+      const search = searchBox("搜索邮箱、昵称或编号", usersState.q, (v) => {
+        usersState.q = v;
+        usersList.reload();
+      });
+      const filter = connectedGroup([["all", "全部"], ["banned", "封禁中"]], usersState.filter, "用户筛选", (v) => {
+        usersState.filter = v;
+        usersList.reload();
+      });
+      const pane = h("section.dossier-pane", { "aria-label": "用户详情" });
+      const listPane = h("section.users-list", { "aria-label": "用户列表" }, h(".pane-tools", search, filter), listBox);
+      m.replaceChildren(h(".users", listPane, pane));
+      usersList = pagedList({
         container: listBox,
-        emptyText: "没有符合条件的数据",
+        emptyText: usersState.q ? "没有找到匹配的用户" : usersState.filter === "banned" ? "没有封禁中的用户" : "还没有用户",
         fetchPage: async (page) => {
-          const d = await api(`/items?${qs({ uid, q: itemsState.q, kind: itemsState.kind === "all" ? "" : itemsState.kind, deleted: itemsState.deleted === "all" ? "" : itemsState.deleted, page })}`);
-          return { rows: d.items, total: d.total };
+          const d = await api(`/users?${qs({ q: usersState.q, filter: usersState.filter === "banned" ? "banned" : "", page })}`);
+          return { rows: d.users, total: d.total };
         },
-        renderRow: (it) => {
-          const row = h(
-            "button.list-row",
-            { type: "button" },
-            h(".row-main", h("span.row-title", it.title || "（无标题）"), h("span.row-sub", `${it.nickname} · #${it.uid} · 更新于 ${fmtMs(it.updated)}`)),
-            h(".row-meta", h("span.badge", KIND[it.kind]), it.deleted ? h("span.badge.badge-error", "已删除") : null, h("span.row-trail", fmtSize(it.size))),
-          );
-          row.addEventListener("click", () => itemDialog(it, row, () => list.reload()));
-          return row;
+        renderRow: userRow,
+      });
+    }
+    const wrap = m.querySelector(".users");
+    wrap.classList.toggle("has-detail", !!route.id);
+    wrap.querySelectorAll(".user-row").forEach((a) => {
+      if (a.dataset.id === route.id) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+    const pane = wrap.querySelector(".dossier-pane");
+    if (route.id) renderDossier(pane, route.id);
+    else pane.replaceChildren(h(".dossier-empty", h("p", "从左侧选择一位用户")));
+  };
+
+  function userRow(u) {
+    const id = String(u.id);
+    const a = h(
+      "a.user-row",
+      { href: `#/users/${id}`, "data-id": id },
+      avatar(u),
+      h(".ur-main", h("span.ur-name", u.nickname), h("span.ur-mail", u.email)),
+      h(".ur-side", u.ban ? h("span.tag.tag-error", u.ban.until === 0 ? "永久封禁" : "封禁中") : h("span.ur-count", `${u.notes} 篇`), h("span.ur-id", `#${id}`)),
+    );
+    if (parseRoute().id === id) a.setAttribute("aria-current", "true");
+    return h("li", a);
+  }
+
+  function patchUserRow(u) {
+    const old = shell && shell.main.querySelector(`.user-row[data-id="${u.id}"]`);
+    if (old) old.parentElement.replaceWith(userRow(u));
+  }
+
+  let dossierToken = 0;
+  async function renderDossier(pane, id) {
+    const my = ++dossierToken;
+    pane.replaceChildren(loadingBlock("正在读取用户"));
+    try {
+      const d = await api(`/user?id=${encodeURIComponent(id)}`);
+      if (my !== dossierToken) return;
+      drawDossier(pane, d.user);
+    } catch (e) {
+      if (my !== dossierToken || e.code === "admin_login") return;
+      pane.replaceChildren(e.status === 404 ? emptyBlock("这位用户不存在或已删除", h("a.btn.btn-tonal", { href: "#/users" }, "返回列表")) : errorBlock(e.message, () => renderDossier(pane, id)));
+    }
+  }
+
+  function drawDossier(pane, u) {
+    const refresh = (nu) => {
+      patchUserRow(nu);
+      drawDossier(pane, nu);
+    };
+    const back = h("a.icon-btn.dossier-back", { href: "#/users", "aria-label": "返回用户列表" }, icon("back"));
+
+    // 主操作：未封禁时是「封禁 7 天」分裂按钮，封禁中则直接解除
+    let primary;
+    if (u.ban) {
+      primary = h("button.btn.btn-filled", { type: "button" }, "解除封禁");
+      primary.addEventListener("click", (e) =>
+        confirmDialog({
+          title: `解除 ${u.nickname} 的封禁？`,
+          text: "解除后可以立即登录和同步，分享页恢复访问。",
+          confirm: "解除封禁",
+          opener: e.currentTarget,
+          run: async () => {
+            const r = await api("/user/unban", { id: u.id });
+            toast("已解除封禁");
+            refresh(r.user);
+          },
+        }),
+      );
+    } else {
+      primary = splitButton({
+        text: "封禁 7 天",
+        tone: "danger",
+        onMain: (btn) => banDialog(u, 7, btn, refresh),
+        menuLabel: "选择封禁时长",
+        items: BAN_OPTIONS.map(([days, text]) => [text, (t) => banDialog(u, days, t.closest(".split").querySelector(".split-main"), refresh), days === 0]),
+      });
+    }
+    const kick = h("button.btn.btn-tonal", { type: "button", disabled: u.devices.length === 0 }, icon("devices"), "强制下线");
+    kick.addEventListener("click", (e) =>
+      confirmDialog({
+        title: `让 ${u.nickname} 在所有设备上退出？`,
+        text: `当前登录 ${u.devices.length} 台设备，需要重新输入密码登录。`,
+        confirm: "全部下线",
+        opener: e.currentTarget,
+        run: async () => {
+          const r = await api("/user/logout", { id: u.id });
+          toast(`已让 ${r.devices} 台设备下线`);
+          refresh(r.user);
+        },
+      }),
+    );
+
+    const status = u.ban
+      ? h(".ban-strip", { role: "note" }, icon("block"), h("div", h("p.ban-title", banText(u.ban)), u.ban.reason ? h("p.ban-reason", `原因：${u.ban.reason}`) : null))
+      : null;
+
+    const hero = h(
+      "header.dossier-hero",
+      back,
+      avatarEditor(u, refresh),
+      h(".hero-text", h("h2.hero-name", u.nickname), h("p.hero-mail", u.email), h("p.hero-meta", h("span", `#${u.id}`), h("span", `${fmtDay(u.created)} 注册`))),
+      h(".hero-actions", primary, kick),
+    );
+
+    const it = u.items || {};
+    const live = (k) => (it[k] ? it[k].live : 0);
+    const dead = (k) => (it[k] ? it[k].deleted : 0);
+    const figure = (num, label, href) => h("a.fig", { href }, h("span.fig-num", fmtNum(num)), h("span.fig-label", label));
+    const deletedTotal = dead("note") + dead("folder") + dead("todo");
+    const figures = h(
+      "section.dossier-figs",
+      { "aria-label": "数据" },
+      figure(live("note"), "笔记", `#/items?uid=${u.id}&kind=note`),
+      figure(live("folder"), "文件夹", `#/items?uid=${u.id}&kind=folder`),
+      figure(live("todo"), "待办", `#/items?uid=${u.id}&kind=todo`),
+      figure(u.shares, "分享", `#/shares?uid=${u.id}`),
+      figure(u.reports, "被举报", `#/shares?uid=${u.id}&filter=reported`),
+      h(".fig.is-static", h("span.fig-num", fmtSize(u.storage)), h("span.fig-label", "附件")),
+      deletedTotal ? figure(deletedTotal, "已删除", `#/items?uid=${u.id}&deleted=1`) : null,
+    );
+
+    const devices = h(
+      "section.block",
+      { "aria-labelledby": "dev-t" },
+      h("h3.block-title#dev-t", "登录设备"),
+      u.devices.length
+        ? h("ul.device-list", u.devices.map((d) => h("li", icon("devices"), h("span.dev-name", d.device), h("span.dev-exp", `${fmtDay(d.expires)} 到期`))))
+        : h("p.block-empty", "没有在线设备"),
+    );
+
+    const pane2 = h(".dossier-cols", h(".dossier-col", profileBlock(u, refresh), devices), h(".dossier-col", sharesBlock(u), dangerBlock(u)));
+    pane.replaceChildren(h("article.dossier", hero, status, figures, pane2));
+  }
+
+  function avatarEditor(u, refresh) {
+    const btn = h("button.avatar-edit", { type: "button", "aria-label": `${u.nickname} 的头像，点击更换或移除`, "aria-haspopup": "menu", "aria-expanded": "false" }, avatar(u, "xl"), h("span.avatar-badge", icon("edit")));
+    const file = h("input.sr-only", { type: "file", accept: "image/jpeg,image/png,image/webp", tabindex: "-1", "aria-hidden": "true" });
+    file.addEventListener("change", () => {
+      const f = file.files[0];
+      file.value = "";
+      if (f) uploadAvatar(u, f, btn, refresh);
+    });
+    const items = [["上传新头像", () => file.click()]];
+    if (u.hasAvatar)
+      items.push([
+        "移除头像",
+        (t) =>
+          confirmDialog({
+            title: "移除这个头像？",
+            text: "用户的 App 会改为显示昵称首字。",
+            confirm: "移除",
+            danger: true,
+            opener: t,
+            run: async () => {
+              const r = await api("/user/avatar", { id: u.id, remove: true });
+              toast("头像已移除");
+              refresh(r.user);
+            },
+          }),
+        true,
+      ]);
+    btn.addEventListener("click", () => openMenu(btn, items, "头像"));
+    return h(".avatar-wrap", btn, file);
+  }
+
+  function uploadAvatar(u, f, opener, refresh) {
+    const status = h("p.upload-status", { "aria-live": "polite" });
+    const msg = h("p.dialog-error", { role: "alert" });
+    msg.hidden = true;
+    const prog = wavyProgress("头像上传进度");
+    const preview = h("img.upload-preview", { alt: "" });
+    const url = URL.createObjectURL(f);
+    preview.src = url;
+    const close = h("button.btn.btn-text", { type: "button" }, "关闭");
+    const retry = h("button.btn.btn-filled", { type: "button", hidden: true }, "重试");
+    const dialog = h("dialog.dialog", { "aria-labelledby": "up-t" }, h(".dialog-body", h("h2.dialog-title#up-t", `更换 ${u.nickname} 的头像`), h(".upload-row", preview, h(".upload-meta", h("p.upload-name", f.name), h("p.upload-size", fmtSize(f.size)))), prog.el, status, msg, h(".dialog-actions", close, retry)));
+    close.addEventListener("click", () => closeDialog(dialog));
+    const cleanup = () => URL.revokeObjectURL(url);
+    dialog.addEventListener("close", cleanup);
+    if (f.size > 2 * 1024 * 1024) {
+      prog.el.hidden = true;
+      msg.textContent = `图片有 ${fmtSize(f.size)}，头像不能超过 2 MB`;
+      msg.hidden = false;
+      openDialog(dialog, opener);
+      return;
+    }
+    async function send() {
+      retry.hidden = true;
+      msg.hidden = true;
+      prog.el.hidden = false;
+      prog.pause(false);
+      prog.set(0);
+      status.textContent = "正在上传";
+      dialog.dataset.busy = "1";
+      close.disabled = true;
+      try {
+        const b64 = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result).split(",")[1] || "");
+          fr.onerror = () => reject(new ApiErr(0, "read", "读取图片失败，请重新选择"));
+          fr.readAsDataURL(f);
+        });
+        const r = await apiUpload("/user/avatar", { id: u.id, image: b64 }, (v, done) => {
+          if (done) {
+            prog.set(null);
+            status.textContent = "上传完成，正在保存";
+          } else prog.set(v);
+        });
+        prog.set(1);
+        prog.pause(true);
+        status.textContent = "";
+        delete dialog.dataset.busy;
+        toast("头像已更换");
+        closeDialog(dialog);
+        refresh(r.user);
+      } catch (e) {
+        delete dialog.dataset.busy;
+        close.disabled = false;
+        prog.pause(true);
+        prog.el.hidden = true;
+        status.textContent = "";
+        if (e.code === "admin_login") return;
+        msg.textContent = e.message;
+        msg.hidden = false;
+        if (e.code !== "bad_image" && e.code !== "too_large") retry.hidden = false;
+      }
+    }
+    retry.addEventListener("click", send);
+    openDialog(dialog, opener);
+    send();
+  }
+
+  function profileBlock(u, refresh) {
+    const nick = field({ label: "昵称", value: u.nickname, max: 20 });
+    const bio = field({ label: "签名", value: u.bio, max: 60, multiline: true });
+    const save = h("button.btn.btn-filled", { type: "submit", disabled: true }, "保存资料");
+    const reset = h("button.btn.btn-text", { type: "button", hidden: true }, "还原");
+    const dirty = () => {
+      const changed = nick.input.value.trim() !== u.nickname || bio.input.value.trim() !== u.bio;
+      save.disabled = !changed;
+      reset.hidden = !changed;
+    };
+    nick.input.addEventListener("input", dirty);
+    bio.input.addEventListener("input", dirty);
+    reset.addEventListener("click", () => {
+      nick.input.value = u.nickname;
+      bio.input.value = u.bio;
+      nick.input.dispatchEvent(new Event("input"));
+      bio.input.dispatchEvent(new Event("input"));
+      nick.input.focus();
+    });
+    const form = h("form.block.profile", { "aria-labelledby": "pf-t", novalidate: true }, h("h3.block-title#pf-t", "资料"), nick, bio, h(".form-actions", reset, save));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const n = nick.input.value.trim();
+      if (!n) return setInvalid(nick, "昵称不能为空"), nick.input.focus();
+      if ([...n].length > 20) return setInvalid(nick, "昵称最多 20 个字符"), nick.input.focus();
+      busy(save, true);
+      try {
+        const r = await api("/user/update", { id: u.id, nickname: n, bio: bio.input.value.trim() });
+        toast("资料已保存");
+        refresh(r.user);
+      } catch (ex) {
+        busy(save, false);
+        if (ex.code === "admin_login") return;
+        if (ex.code === "bad_nickname") setInvalid(nick, ex.message);
+        else if (ex.code === "bad_bio") setInvalid(bio, ex.message);
+        else toast(ex.message);
+      }
+    });
+    return form;
+  }
+
+  function sharesBlock(u) {
+    const box = h(".mini-list");
+    const sec = h("section.block", { "aria-labelledby": "sh-t" }, h(".block-head", h("h3.block-title#sh-t", "分享"), u.shares ? h("a.btn.btn-text", { href: `#/shares?uid=${u.id}` }, "全部") : null), box);
+    if (!u.shares) {
+      box.append(h("p.block-empty", "没有分享"));
+      return sec;
+    }
+    box.append(loadingIndicator("正在读取分享", 36));
+    api(`/shares?uid=${u.id}`)
+      .then((d) => {
+        box.replaceChildren(
+          h(
+            "ul.mini-rows",
+            d.shares.slice(0, 5).map((s) => {
+              const b = h("button.mini-row", { type: "button" }, h("span.mini-title", s.title), shareStateTag(s), h("span.mini-sub", `${fmtNum(s.views)} 次浏览`));
+              b.addEventListener("click", () => shareSheet(s.id, b, () => go(location.hash)));
+              return h("li", b);
+            }),
+          ),
+        );
+      })
+      .catch((e) => {
+        if (e.code !== "admin_login") box.replaceChildren(h("p.block-empty", e.message));
+      });
+    return sec;
+  }
+
+  function dangerBlock(u) {
+    const del = h("button.btn.btn-danger-outline", { type: "button" }, icon("trash"), "删除账号");
+    del.addEventListener("click", (e) => {
+      const confirmField = field({ label: `输入 ${u.email} 以确认`, autocomplete: "off" });
+      confirmDialog({
+        title: `删除 ${u.nickname} 的账号？`,
+        text: "账号、云端笔记、附件和分享会被永久删除，无法恢复。",
+        confirm: "永久删除",
+        danger: true,
+        extra: h("div", confirmField),
+        opener: e.currentTarget,
+        run: async () => {
+          if (confirmField.input.value.trim().toLowerCase() !== u.email.toLowerCase()) {
+            setInvalid(confirmField, "邮箱不一致");
+            confirmField.input.focus();
+            return false;
+          }
+          await api("/user/delete", { id: u.id, confirm: confirmField.input.value.trim() });
+          toast("账号已删除");
+          if (usersList) usersList.reload();
+          go("#/users");
         },
       });
-    };
-    let timer = 0;
-    search.addEventListener("input", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        itemsState.q = search.value.trim();
-        reload();
-      }, 300);
     });
-    search.closest("form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      itemsState.q = search.value.trim();
-      reload();
+    return h("section.block.danger-block", { "aria-labelledby": "dz-t" }, h("h3.block-title#dz-t", "删除账号"), h("p.block-text", "连同云端数据和分享一起永久删除。"), del);
+  }
+
+  // ================= 举报 =================
+
+  VIEWS.reports = (route) => {
+    const m = shell.main;
+    const status = route.params.status === "handled" ? "handled" : "pending";
+    const listBox = h(".reports-box");
+    const filter = connectedGroup([["pending", "待处理"], ["handled", "已处理"]], status, "举报状态", (v) => go(v === "handled" ? "#/reports?status=handled" : "#/reports"));
+    const view = h(".reports", h(".page-tools", filter), listBox);
+    m.replaceChildren(view);
+    const selected = new Map();
+    const tb = floatingToolbar(view, () => {
+      selected.clear();
+      view.querySelectorAll(".rg-check").forEach((c) => (c.checked = false));
+      syncSel();
     });
-    reload();
+    function syncSel() {
+      view.querySelectorAll(".rgroup").forEach((g) => g.classList.toggle("is-selected", g.querySelector(".rg-check")?.checked));
+      tb.update(selected.size, () => {
+        const dismiss = h("button.btn.btn-text", { type: "button" }, "忽略");
+        dismiss.addEventListener("click", (e) => handleReports([...selected.values()], "dismiss", null, e.currentTarget));
+        const live = [...selected.values()].filter((g) => g.exists);
+        const nodes = [dismiss];
+        if (live.length) {
+          const revoke = h("button.btn.btn-tonal", { type: "button" }, "撤销分享");
+          revoke.addEventListener("click", (e) => handleReports(live, "revoke", null, e.currentTarget));
+          nodes.push(
+            revoke,
+            splitButton({
+              text: "撤销并封禁 7 天",
+              tone: "danger",
+              onMain: (b) => handleReports(live, "revoke_ban", 7, b),
+              menuLabel: "选择封禁时长",
+              items: BAN_OPTIONS.map(([days, text]) => [`撤销并${text}`, (t) => handleReports(live, "revoke_ban", days, t.closest(".split").querySelector(".split-main")), days === 0]),
+            }),
+          );
+        }
+        return nodes;
+      });
+    }
+
+    function handleReports(groups, action, days, opener) {
+      const n = groups.length;
+      const ids = groups.flatMap((g) => g.ids);
+      const what = n === 1 ? `「${groups[0].title}」` : `${n} 条分享`;
+      const cfg = {
+        dismiss: [`忽略${what}的举报？`, "内容没有问题时选择忽略，分享保持公开。", "忽略", false],
+        revoke: [`撤销${what}？`, "链接立即失效，分享者的账号不受影响。", "撤销分享", true],
+        revoke_ban: [`撤销${what}并封禁分享者？`, `分享者会被封禁${DURATION[days]}${days ? "" : "，直到手动解除"}，所有设备立即下线。`, days === 0 ? "撤销并永久封禁" : `撤销并封禁 ${days} 天`, true],
+      }[action];
+      confirmDialog({
+        title: cfg[0],
+        text: cfg[1],
+        confirm: cfg[2],
+        danger: cfg[3],
+        opener,
+        run: async () => {
+          const reasons = [...new Set(groups.flatMap((g) => g.reasons))].join("、");
+          const r = await api("/report/handle", Object.assign({ ids, action }, action === "revoke_ban" ? { days, reason: `分享内容被举报：${reasons}`.slice(0, 100) } : {}));
+          toast(`已处理 ${r.handled} 条举报`);
+          selected.clear();
+          syncSel();
+          load();
+          refreshBadge();
+        },
+      });
+    }
+
+    // 同一分享的举报合成一组，处理一次即可
+    function group(reports) {
+      const map = new Map();
+      for (const r of reports) {
+        if (!map.has(r.shareId)) map.set(r.shareId, { shareId: r.shareId, title: r.exists ? r.title || "无标题" : "分享已不存在", exists: r.exists, uid: r.uid, nickname: r.nickname, email: r.email, url: r.url, ids: [], reasons: [], items: [] });
+        const g = map.get(r.shareId);
+        g.ids.push(r.id);
+        g.items.push(r);
+        if (!g.reasons.includes(r.reason)) g.reasons.push(r.reason);
+      }
+      return [...map.values()];
+    }
+
+    function groupCard(g) {
+      const pending = status === "pending";
+      const check = pending ? h("input.rg-check", { type: "checkbox", "aria-label": `选择「${g.title}」` }) : null;
+      if (check)
+        check.addEventListener("change", () => {
+          if (check.checked) selected.set(g.shareId, g);
+          else selected.delete(g.shareId);
+          syncSel();
+        });
+      const owner = g.exists ? h("a.rg-owner", { href: `#/users/${g.uid}` }, `${g.nickname}`, h("span.rg-mail", g.email)) : null;
+      const actions = h(".rg-actions");
+      if (g.exists) {
+        const view = h("button.btn.btn-text", { type: "button" }, "查看内容");
+        view.addEventListener("click", () => shareSheet(g.shareId, view, load));
+        actions.append(view);
+      }
+      const head = h(
+        ".rg-head",
+        check ? h("label.rg-pick", check, h("span.rg-box", { "aria-hidden": "true" }, icon("check"))) : null,
+        h(".rg-title-wrap", h("h3.rg-title", g.title), owner),
+        h("span.rg-count", { "aria-label": `${g.ids.length} 条举报` }, String(g.ids.length)),
+      );
+      const list = h(
+        "ul.rg-reports",
+        g.items.map((r) =>
+          h(
+            "li",
+            h("span.tag.tag-error", r.reason),
+            r.detail ? h("p.rg-detail", r.detail) : null,
+            h("time.rg-time", { datetime: new Date(r.created * 1000).toISOString() }, fmtAgo(r.created)),
+            r.action ? h("span.rg-done", `${REPORT_ACTION[r.action]}，${fmtTime(r.handled)}`) : null,
+          ),
+        ),
+      );
+      if (pending) {
+        const dismiss = h("button.btn.btn-text", { type: "button" }, "忽略");
+        dismiss.addEventListener("click", (e) => handleReports([g], "dismiss", null, e.currentTarget));
+        actions.append(dismiss);
+        if (g.exists) {
+          const revoke = h("button.btn.btn-tonal", { type: "button" }, "撤销分享");
+          revoke.addEventListener("click", (e) => handleReports([g], "revoke", null, e.currentTarget));
+          actions.append(
+            revoke,
+            splitButton({
+              text: "撤销并封禁 7 天",
+              tone: "danger",
+              onMain: (b) => handleReports([g], "revoke_ban", 7, b),
+              menuLabel: "选择封禁时长",
+              items: BAN_OPTIONS.map(([days, text]) => [`撤销并${text}`, (t) => handleReports([g], "revoke_ban", days, t.closest(".split").querySelector(".split-main")), days === 0]),
+            }),
+          );
+        }
+      }
+      return h("li.rgroup", { "data-share": g.shareId }, head, list, actions);
+    }
+
+    let token = 0;
+    let all = [];
+    let page = 0;
+    let total = 0;
+    async function load(more) {
+      const my = ++token;
+      if (!more) {
+        page = 0;
+        all = [];
+        selected.clear();
+        syncSel();
+        listBox.replaceChildren(loadingBlock("正在读取举报"));
+      }
+      try {
+        const d = await api(`/reports?${qs({ status: status === "handled" ? "handled" : "", page })}`);
+        if (my !== token) return;
+        total = d.total;
+        all = all.concat(d.reports);
+        if (status === "pending") setBadge(d.total);
+        if (!total) {
+          listBox.replaceChildren(emptyBlock(status === "pending" ? "没有待处理的举报" : "还没有处理过的举报"));
+          return;
+        }
+        const foot = h(".list-foot", h("span.list-count", `共 ${fmtNum(total)} 条举报`));
+        if (all.length < total) {
+          const btn = h("button.btn.btn-tonal", { type: "button" }, "加载更多");
+          btn.addEventListener("click", () => {
+            page += 1;
+            load(true);
+          });
+          foot.append(btn);
+        }
+        listBox.replaceChildren(h("ul.rgroups", group(all).map(groupCard)), foot);
+      } catch (e) {
+        if (my !== token || e.code === "admin_login") return;
+        listBox.replaceChildren(errorBlock(e.message, () => load(false)));
+      }
+    }
+    load(false);
   };
 
-  async function itemDialog(it, opener, onChange) {
+  // ================= 分享 =================
+
+  function shareStateTag(s) {
+    if (s.state === "gone") return h("span.tag.tag-error", "已失效");
+    if (s.state === "expired") return h("span.tag", "已过期");
+    return null;
+  }
+
+  VIEWS.shares = (route) => {
+    const m = shell.main;
+    const p = route.params;
+    const uid = p.uid || "";
+    const st = { q: "", filter: p.filter === "reported" ? "reported" : "all" };
+    const listBox = h(".shares-box");
+    const selected = new Map();
+    const search = searchBox("搜索标题、链接编号或邮箱", "", (v) => {
+      st.q = v;
+      list.reload();
+    });
+    const filter = connectedGroup([["all", "全部"], ["reported", "被举报"]], st.filter, "分享筛选", (v) => {
+      st.filter = v;
+      list.reload();
+    });
+    const scope = uid ? h(".scope", h("span", `只看用户 #${uid}`), h("a.btn.btn-text", { href: `#/users/${uid}` }, "查看用户"), h("a.btn.btn-text", { href: "#/shares" }, "看全部")) : null;
+    const view = h(".shares", scope, h(".page-tools", search, filter), listBox);
+    m.replaceChildren(view);
+    const tb = floatingToolbar(view, () => {
+      selected.clear();
+      view.querySelectorAll(".sr-check").forEach((c) => (c.checked = false));
+      sync();
+    });
+    function sync() {
+      view.querySelectorAll(".share-row").forEach((r) => r.classList.toggle("is-selected", r.querySelector(".sr-check").checked));
+      tb.update(selected.size, () => {
+        const revoke = h("button.btn.btn-danger", { type: "button" }, icon("trash"), "撤销");
+        revoke.addEventListener("click", (e) =>
+          confirmDialog({
+            title: `撤销 ${selected.size} 条分享？`,
+            text: "链接立即失效，分享者的 App 中也会移除这些分享。",
+            confirm: "撤销",
+            danger: true,
+            opener: e.currentTarget,
+            run: async () => {
+              const r = await api("/share/revoke", { ids: [...selected.keys()] });
+              toast(`已撤销 ${r.revoked} 条分享`);
+              selected.clear();
+              sync();
+              list.reload();
+            },
+          }),
+        );
+        return [revoke];
+      });
+    }
+    const list = pagedList({
+      container: listBox,
+      emptyText: "没有符合条件的分享",
+      fetchPage: async (page) => {
+        selected.clear();
+        if (page === 0) sync();
+        const d = await api(`/shares?${qs({ q: st.q, uid, filter: st.filter === "reported" ? "reported" : "", page })}`);
+        return { rows: d.shares, total: d.total };
+      },
+      renderRow: (s) => {
+        const check = h("input.sr-check", { type: "checkbox", "aria-label": `选择「${s.title}」` });
+        check.addEventListener("change", () => {
+          if (check.checked) selected.set(s.id, s);
+          else selected.delete(s.id);
+          sync();
+        });
+        const open = h(
+          "button.sr-open",
+          { type: "button" },
+          h("span.sr-title", s.locked ? icon("lock", "i i-sm") : null, s.title),
+          h("span.sr-owner", s.nickname),
+          h("span.sr-kind", s.kind === "page" ? "分享页" : "直链"),
+        );
+        open.addEventListener("click", () => shareSheet(s.id, open, list.reload));
+        return h(
+          "li.share-row",
+          h("label.sr-pick", check, h("span.rg-box", { "aria-hidden": "true" }, icon("check"))),
+          open,
+          h(".sr-meta", shareStateTag(s), s.reports ? h("span.tag.tag-error", `${s.reports} 条举报`) : null, h("span.sr-views", `${fmtNum(s.views)} 次浏览`), h("span.sr-time", fmtAgo(s.updated))),
+        );
+      },
+    });
+  };
+
+  // 侧边详情面板：桌面从右侧滑入，窄屏铺满
+  function sheet(title, body, actions, opener) {
+    const close = h("button.icon-btn", { type: "button", "aria-label": "关闭" }, icon("close"));
+    const dialog = h("dialog.sheet", { "aria-labelledby": "sheet-t" }, h(".sheet-head", close, h("h2.sheet-title#sheet-t", title)), h(".sheet-body", body), actions ? h(".sheet-actions", actions) : null);
+    close.addEventListener("click", () => closeDialog(dialog));
+    openDialog(dialog, opener);
+    close.focus();
+    return dialog;
+  }
+
+  async function shareSheet(id, opener, onChange) {
+    let s;
+    opener.classList.add("is-loading");
+    try {
+      s = (await api(`/share?id=${encodeURIComponent(id)}`)).share;
+    } catch (e) {
+      opener.classList.remove("is-loading");
+      if (e.code === "admin_login") return;
+      toast(e.message);
+      if (e.status === 404 && onChange) onChange();
+      return;
+    }
+    opener.classList.remove("is-loading");
+    const facts = h(
+      "dl.facts",
+      h("div", h("dt", "分享者"), h("dd", h("a", { href: `#/users/${s.uid}` }, s.nickname), h("span.fact-sub", s.email))),
+      h("div", h("dt", "形式"), h("dd", s.kind === "page" ? "分享页" : "纯文本直链")),
+      h("div", h("dt", "浏览"), h("dd", `${fmtNum(s.views)} 次`)),
+      h("div", h("dt", "有效期"), h("dd", s.expires ? `至 ${fmtTime(s.expires)}` : "永久")),
+      h("div", h("dt", "访问密码"), h("dd", s.locked ? "有" : "无")),
+      h("div", h("dt", "更新"), h("dd", fmtTime(s.updated))),
+      s.reports ? h("div", h("dt", "举报"), h("dd", `${s.reports} 条`)) : null,
+    );
+    const openLink = h("a.btn.btn-text", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, icon("open"), "打开分享");
+    const revoke = h("button.btn.btn-danger", { type: "button" }, "撤销分享");
+    const dlg = sheet(s.title, [facts, h("pre.preview", s.body || "（正文为空）")], [openLink, revoke], opener);
+    dlg.querySelector(`a[href^="#/users"]`).addEventListener("click", () => closeDialog(dlg));
+    revoke.addEventListener("click", (e) =>
+      confirmDialog({
+        title: "撤销这条分享？",
+        text: "链接立即失效，分享者的 App 中也会移除这条分享。",
+        confirm: "撤销",
+        danger: true,
+        opener: e.currentTarget,
+        run: async () => {
+          await api("/share/revoke", { ids: [s.id] });
+          toast("分享已撤销");
+          closeDialog(dlg);
+          if (onChange) onChange();
+          refreshBadge();
+        },
+      }),
+    );
+  }
+
+  // ================= 云数据 =================
+
+  VIEWS.items = (route) => {
+    const m = shell.main;
+    const p = route.params;
+    const uid = p.uid || "";
+    const st = { q: "", kind: ["note", "folder", "todo"].includes(p.kind) ? p.kind : "all", deleted: p.deleted === "1" ? "1" : p.deleted === "0" ? "0" : "all" };
+    const listBox = h(".items-box");
+    const search = searchBox("搜索内容或数据编号", "", (v) => {
+      st.q = v;
+      list.reload();
+    });
+    const kinds = connectedGroup([["all", "全部类型"], ["note", "笔记"], ["folder", "文件夹"], ["todo", "待办"]], st.kind, "数据类型", (v) => {
+      st.kind = v;
+      list.reload();
+    });
+    const states = connectedGroup([["all", "全部状态"], ["0", "正常"], ["1", "已删除"]], st.deleted, "数据状态", (v) => {
+      st.deleted = v;
+      list.reload();
+    });
+    const scope = uid ? h(".scope", h("span", `只看用户 #${uid}`), h("a.btn.btn-text", { href: `#/users/${uid}` }, "查看用户"), h("a.btn.btn-text", { href: "#/items" }, "看全部")) : null;
+    m.replaceChildren(h(".items", scope, h(".page-tools", search, kinds, states), listBox));
+    const list = pagedList({
+      container: listBox,
+      emptyText: "没有符合条件的数据",
+      fetchPage: async (page) => {
+        const d = await api(`/items?${qs({ uid, q: st.q, kind: st.kind === "all" ? "" : st.kind, deleted: st.deleted === "all" ? "" : st.deleted, page })}`);
+        return { rows: d.items, total: d.total };
+      },
+      renderRow: (it) => {
+        const b = h(
+          `button.item-row${it.deleted ? ".is-deleted" : ""}`,
+          { type: "button" },
+          h(`span.item-kind.k-${it.kind}`, { "aria-label": KIND[it.kind] }, icon(it.kind)),
+          h(".ir-main", h("span.ir-title", it.title || "无标题"), h("span.ir-owner", `${it.nickname} #${it.uid}`)),
+          h(".ir-side", it.deleted ? h("span.tag.tag-error", "已删除") : null, h("span.ir-size", fmtSize(it.size)), h("span.ir-time", fmtAgo(Math.floor(it.updated / 1000)))),
+        );
+        b.addEventListener("click", () => itemSheet(it, b, list.reload));
+        return h("li", b);
+      },
+    });
+  };
+
+  async function itemSheet(it, opener, onChange) {
     let item;
+    opener.classList.add("is-loading");
     try {
       item = (await api(`/item?${qs({ uid: it.uid, kind: it.kind, id: it.id })}`)).item;
     } catch (e) {
+      opener.classList.remove("is-loading");
       if (e.code !== "admin_login") toast(e.message);
       return;
     }
+    opener.classList.remove("is-loading");
     const d = item.data || {};
-    const body =
-      item.kind === "note"
-        ? h("div", h("p.dialog-text", `标题：${d.title || "（无标题）"}`), h("pre.preview", d.body || "（空）"))
-        : null;
-    const raw = h("details", h("summary.muted", "原始数据（JSON）"), h("pre.preview.mono", JSON.stringify(d, null, 2)));
-    const close = h("button.btn.btn-text", { type: "button" }, "关闭");
-    const toggle = h(`button.btn.${item.deleted ? "btn-tonal" : "btn-danger-tonal"}`, { type: "button" }, item.deleted ? "恢复" : "删除");
-    const dialog = h(
-      "dialog.dialog.dialog-wide",
-      { "aria-label": `${KIND[item.kind]}详情` },
-      h(
-        ".dialog-body",
-        h("h2.dialog-title", `${KIND[item.kind]} · ${it.title || "（无标题）"}`),
-        h("p.dialog-text", `${it.nickname}（#${item.uid}）· 编号 ${item.id} · 更新于 ${fmtMs(item.updated)}${item.deleted ? " · 已删除" : ""}`),
-        body,
-        raw,
-        h(".dialog-actions", toggle, close),
-      ),
+    const facts = h(
+      "dl.facts",
+      h("div", h("dt", "所属用户"), h("dd", h("a", { href: `#/users/${item.uid}` }, it.nickname), h("span.fact-sub", `#${item.uid}`))),
+      h("div", h("dt", "类型"), h("dd", KIND[item.kind])),
+      h("div", h("dt", "编号"), h("dd.mono", item.id)),
+      h("div", h("dt", "更新"), h("dd", fmtMs(item.updated))),
+      h("div", h("dt", "状态"), h("dd", item.deleted ? "已删除" : "正常")),
     );
-    close.addEventListener("click", () => closeDialog(dialog));
+    const content = item.kind === "note" ? h("pre.preview", d.body || "（正文为空）") : null;
+    const raw = h("details.raw", h("summary", "原始数据"), h("pre.preview.mono", JSON.stringify(d, null, 2)));
+    const toggle = h(`button.btn.${item.deleted ? "btn-filled" : "btn-danger"}`, { type: "button" }, icon(item.deleted ? "restore" : "trash"), item.deleted ? "恢复" : "从云端删除");
+    const title = item.kind === "note" ? d.title || it.title || "无标题" : it.title || "无标题";
+    const dlg = sheet(title, [facts, content, raw], [toggle], opener);
+    dlg.querySelector(`a[href^="#/users"]`).addEventListener("click", () => closeDialog(dlg));
     toggle.addEventListener("click", (e) =>
-      confirmAction({
+      confirmDialog({
         title: item.deleted ? "恢复这条数据？" : "从云端删除这条数据？",
-        text: item.deleted ? "该用户的设备下次同步时会重新出现这条内容。" : "该用户的设备下次同步时也会删除这条内容。之后仍可在「已删除」里恢复。",
+        text: item.deleted ? "用户的设备下次同步时会重新出现这条内容。" : "用户的设备下次同步时也会删除它，之后仍可在「已删除」里恢复。",
         confirm: item.deleted ? "恢复" : "删除",
         danger: !item.deleted,
         opener: e.currentTarget,
         run: async () => {
           await api("/item/state", { uid: item.uid, kind: item.kind, id: item.id, deleted: !item.deleted });
           toast(item.deleted ? "已恢复" : "已删除");
-          closeDialog(dialog);
+          closeDialog(dlg);
           onChange();
         },
       }),
     );
-    openDialog(dialog, opener);
   }
 
-  // ---------- 操作记录 ----------
+  // ================= 操作记录 =================
+
+  const LOG_TONE = { 封禁: "danger", 删除账号: "danger", "举报：撤销并封禁": "danger", 登录失败: "warn", 撤销分享: "danger", "举报：撤销分享": "danger", 删除云端数据: "danger" };
+  function logRow(l, short) {
+    return h(
+      `li.log.t-${LOG_TONE[l.action] || "plain"}`,
+      h("time.log-time", { datetime: new Date(l.created * 1000).toISOString() }, short ? fmtAgo(l.created) : fmtClock(l.created)),
+      h(".log-body", h("p.log-action", l.action, l.target ? h("span.log-target", l.target) : null), l.detail ? h("p.log-detail", l.detail) : null),
+      short ? null : h("span.log-ip", l.ip),
+    );
+  }
+
   VIEWS.logs = () => {
-    const c = shell.content;
-    const box = h("div");
-    c.replaceChildren(h(".page-head", h(".grow", h("p.supporting", "管理后台的登录和每一次修改都记录在这里。"))), box);
+    const m = shell.main;
+    const box = h(".logs-box");
+    m.replaceChildren(h(".logs", box));
+    let lastDay = "";
     pagedList({
       container: box,
+      listClass: "timeline",
+      listTag: "ol",
       emptyText: "还没有操作记录",
       fetchPage: async (page) => {
+        if (page === 0) lastDay = "";
         const d = await api(`/logs?page=${page}`);
         return { rows: d.logs, total: d.total };
       },
-      renderRow: (l) =>
-        h(".list-row.is-static", h(".row-main", h("span.row-title", `${l.action}${l.target ? ` · ${l.target}` : ""}`), h("span.row-sub", [fmtTime(l.created), l.detail, l.ip].filter(Boolean).join(" · ")))),
+      renderRow: (l) => {
+        const day = fmtDay(l.created);
+        const frag = document.createDocumentFragment();
+        if (day !== lastDay) {
+          lastDay = day;
+          frag.append(h("li.log-day", { role: "presentation" }, h("h2", day === fmtDay(Date.now() / 1000) ? "今天" : day)));
+        }
+        frag.append(logRow(l, false));
+        return frag;
+      },
     });
   };
+
+  // 宽窄屏切换时，详情页的返回按钮和列表的显示随之变化，由样式处理；这里只关闭浮层
+  compact.addEventListener("change", () => closeMenu(false));
 
   start();
 })();
