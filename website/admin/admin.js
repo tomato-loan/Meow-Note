@@ -906,9 +906,8 @@
     );
     // 顶栏：标题下面一行写当前页面的实时摘要，第二行放本页的搜索与筛选；内容滚动后顶栏换成容器色并收紧标题
     const title = h("h1.topbar-title");
-    const sub = h("p.topbar-sub", { "aria-live": "polite" });
     const tools = h(".topbar-tools");
-    const topbar = h("header.topbar", h(".topbar-head", title, sub), tools);
+    const topbar = h("header.topbar", h(".topbar-head", title), tools);
     const main = h("main.main", { tabindex: "-1" });
     const stage = h(".stage", topbar, main);
     const frame = h(".frame", rail, stage);
@@ -925,13 +924,11 @@
     );
     app.replaceChildren(frame);
     app.removeAttribute("aria-busy");
-    return { frame, stage, main, title, sub, tools, topbar, user, navs: [...frame.querySelectorAll("[data-key]")], badges: [...frame.querySelectorAll(".nav-badge")] };
+    return { frame, stage, main, title, tools, topbar, user, navs: [...frame.querySelectorAll("[data-key]")], badges: [...frame.querySelectorAll(".nav-badge")] };
   }
 
   // 页面摘要与工具：每页按自己的数据写一句话，不写就留空
-  function setSub(text) {
-    if (shell) shell.sub.textContent = text || "";
-  }
+  function setSub() {}
   function setTools(...nodes) {
     if (!shell) return;
     shell.tools.replaceChildren(...nodes.flat().filter(Boolean));
@@ -1074,7 +1071,7 @@
         h("p.duty-note", s.banned ? `另有 ${fmtNum(s.banned)} 位用户在封禁中` : "没有封禁中的用户"),
         h(
           ".duty-acts",
-          pending ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理") : h("a.btn.btn-tonal.duty-go", { href: "#/reports?status=handled" }, "看处理记录"),
+          pending ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理") : null,
           s.banned ? h("a.btn.btn-text.duty-link", { href: "#/users?filter=banned" }, "封禁名单") : null,
         ),
       ),
@@ -1082,7 +1079,7 @@
 
     // 四个读数：大数字负责比较，下面一行写和它相关的第二个数字
     const tile = (label, value, note, href, tone) =>
-      h(`a.tile${tone ? `.t-${tone}` : ""}`, { href }, h("span.tile-label", label), h("span.tile-num", value), h("span.tile-note", note));
+      h(`a.tile${tone ? `.t-${tone}` : ""}`, { href }, h("span.tile-label", label), h("span.tile-num", value));
     const tiles = h(
       "section.tiles",
       { "aria-label": "主要数字" },
@@ -1639,7 +1636,7 @@
       setSub(rq.total ? `${fmtNum(rq.total)} 条举报，涉及 ${fmtNum(rq.groups.length)}${rq.all.length < rq.total ? "+" : ""} 条分享` : rq.status === "pending" ? "队列已清空" : "还没有处理记录");
       rq.view.classList.toggle("is-empty", !rq.total);
       if (!rq.total) {
-        box.replaceChildren(emptyBlock(rq.status === "pending" ? "没有待处理的举报" : "还没有处理过的举报", rq.status === "pending" ? h("a.btn.btn-tonal", { href: reportsHash("", "handled") }, "看处理记录") : null));
+        box.replaceChildren(emptyBlock(rq.status === "pending" ? "没有待处理的举报" : "还没有处理过的举报"));
         placeDetail("", false);
         return;
       }
@@ -2070,7 +2067,7 @@
 
   // 迷你界面示意：与 App 外观页的预览卡同一构图（标题、搜索条、两张卡片、悬浮按钮），颜色取对应主题
   function mockup(vars) {
-    const el = h(".mock", { "aria-hidden": "true" }, h(".mock-title"), h(".mock-search"), h(".mock-card.c1"), h(".mock-card.c2"), h(".mock-chip"), h(".mock-fab"));
+    const el = h(".mock", { "aria-hidden": "true" }, h(".mk-rail", h(".mk-logo"), h(".mk-nav.on"), h(".mk-nav"), h(".mk-nav"), h(".mk-nav")), h(".mk-title"), h(".mk-duty", h(".mk-cookie")), h(".mk-tile.t1"), h(".mk-tile.t2"), h(".mk-wide"));
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
     return el;
   }
