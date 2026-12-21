@@ -989,7 +989,6 @@ body:has(.ftoolbar.is-in:not(.is-dive)) .snackbar { bottom: calc(88px + env(safe
 
   .login-form { padding: 28px 22px 24px; border-radius: var(--r-xl); }
   .login-mark { width: 80px; height: 80px; }
-  .login-mark img { width: 50px; height: 50px; border-radius: 15px; }
   .login-title { font-size: 1.875rem; }
 
   .overview { grid-template-columns: minmax(0, 1fr); grid-template-areas: "duty" "tiles" "growth" "recent"; gap: 12px; }
