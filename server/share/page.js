@@ -193,8 +193,18 @@
   }
 
   // ---------- 正文增强：代码块复制、图片可点开 ----------
-  const copyIcon =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>';
+  // 图标取自 Google Material Symbols Rounded（Apache 2.0），路径原样引用
+  const ms = (name, d, cls) => `<svg class="ms ms-${name}${cls ? ` ${cls}` : ""}" viewBox="0 -960 960 960" aria-hidden="true"><path d="${d}"/></svg>`;
+  const copyIcon = ms("content-copy", "M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-520q0-17 11.5-28.5T160-720q17 0 28.5 11.5T200-680v520h400q17 0 28.5 11.5T640-120q0 17-11.5 28.5T600-80H200Zm160-240v-480 480Z", "ic-idle") + ms("check", "m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z", "ic-done");
+
+  // 复制成功后按钮里的图标换成对勾，停一会儿再换回来
+  function flashDone(btn) {
+    btn.classList.remove("is-done");
+    void btn.offsetWidth;
+    btn.classList.add("is-done");
+    clearTimeout(btn.doneTimer);
+    btn.doneTimer = setTimeout(() => btn.classList.remove("is-done"), 1600);
+  }
 
   function enhance() {
     $$("pre", body).forEach((pre) => {
@@ -211,6 +221,7 @@
       btn.innerHTML = copyIcon;
       btn.addEventListener("click", async () => {
         const ok = await copyText(pre.innerText.replace(/\n$/, ""));
+        if (ok) flashDone(btn);
         showSnack(ok ? "代码已复制" : "复制失败，请长按选择后复制");
       });
       wrap.append(btn);
@@ -253,15 +264,41 @@
     $("#outline-pane").hidden = !enough;
     $("#outline-open").hidden = !enough;
     $("#reader").closest(".layout").classList.toggle("has-outline", enough);
+    if (outlineInd) outlineInd.classList.add("is-still");
     watchHeadings();
+    if (enough) markCurrent(currentId && document.getElementById(currentId) ? currentId : headings[0].id);
+    requestAnimationFrame(() => outlineInd && outlineInd.classList.remove("is-still"));
   }
 
+  // 侧栏目录的指示条：滑到当前章节并随标题行高伸缩，换章时有连续的位移
+  const outlineInd = $(".outline-ind");
+  let currentId = "";
+  function placeIndicator() {
+    if (!outlineInd) return;
+    const link = $(`#outline-pane .outline-link[aria-current="true"]`);
+    if (!link) {
+      outlineInd.style.opacity = "0";
+      return;
+    }
+    outlineInd.style.opacity = "1";
+    outlineInd.style.transform = `translateY(${link.offsetTop}px)`;
+    outlineInd.style.height = `${link.offsetHeight}px`;
+    // 当前项在目录可视范围外时把它滚进来，只滚目录自己
+    const pane = $("#outline-pane");
+    if (pane.scrollHeight > pane.clientHeight) {
+      const top = link.offsetTop;
+      if (top < pane.scrollTop || top + link.offsetHeight > pane.scrollTop + pane.clientHeight - 24) pane.scrollTop = Math.max(0, top - pane.clientHeight / 3);
+    }
+  }
   function markCurrent(id) {
+    currentId = id;
     $$(".outline-link").forEach((a) => {
       if (a.hash === `#${id}`) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
     });
+    placeIndicator();
   }
+  addEventListener("resize", () => currentId && placeIndicator(), { passive: true });
 
   function watchHeadings() {
     if (spy) spy.disconnect();
@@ -291,9 +328,16 @@
     if (sheet.open) closeLayer(sheet);
     // 自己算落点：标题停在应用栏下方 16px，不依赖各浏览器对 scroll-margin 与吸顶栏的不同处理
     const top = target.getBoundingClientRect().top + scrollY - appBar.offsetHeight - 16;
+    jumpUntil = Date.now() + 1200;
     scrollTo({ top: Math.max(0, top), behavior: reducedMotion.matches ? "auto" : "smooth" });
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
+    if (!reducedMotion.matches) {
+      target.classList.remove("is-target");
+      void target.offsetWidth;
+      target.classList.add("is-target");
+      target.addEventListener("animationend", () => target.classList.remove("is-target"), { once: true });
+    }
     history.replaceState(null, "", link.hash);
     markCurrent(target.id);
   });
@@ -304,6 +348,9 @@
   const coverTitle = $("#note-title");
   const ringActive = $(".ring-active", progress);
   const ringTrack = $(".ring-track", progress);
+  const bar = $("#reading-bar");
+  let lastY = scrollY;
+  let jumpUntil = 0;
   let ticking = false;
   let lastP = -1;
   let phase = 0;
@@ -359,6 +406,18 @@
       }
       drawRing(p);
     }
+    // 往下读时阅读工具栏下潜让出正文，往回滑、到顶或读到底时再浮上来
+    const delta = y - lastY;
+    if (Date.now() < jumpUntil) {
+      // 目录跳转、回到顶部这类程序滚动不算“往下读”，工具栏保持可用
+      bar.classList.remove("is-dive");
+      lastY = y;
+    } else if (Math.abs(delta) > 6 || y < 40) {
+      const atEnd = y >= max - 24;
+      const dive = delta > 0 && y > 160 && !atEnd && !bar.contains(document.activeElement);
+      bar.classList.toggle("is-dive", dive);
+      lastY = y;
+    }
     appBar.classList.toggle("is-scrolled", y > 4);
     appBar.classList.toggle("show-title", coverTitle.getBoundingClientRect().bottom < appBar.offsetHeight);
     toTop.classList.toggle("is-shown", y > innerHeight * 0.5);
@@ -375,7 +434,10 @@
   );
   addEventListener("resize", onScroll, { passive: true });
 
+  bar.addEventListener("focusin", () => bar.classList.remove("is-dive"));
+
   toTop.addEventListener("click", () => {
+    jumpUntil = Date.now() + 1200;
     scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
     $("#app-bar a").focus({ preventScroll: true });
   });
@@ -385,6 +447,7 @@
     btn.addEventListener("click", async () => {
       const url = location.origin + location.pathname;
       const ok = await copyText(url);
+      if (ok) flashDone(btn);
       showSnack(ok ? "链接已复制" : "复制失败，请从地址栏复制");
     }),
   );

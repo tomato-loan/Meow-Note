@@ -5,13 +5,16 @@
   <p class="masthead-title" id="app-bar-title" aria-hidden="true">{{title}}</p>
 </header>
 <div class="banner" id="banner" role="alert" hidden>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>
+  <svg class="ms ms-error" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm0-160q17 0 28.5-11.5T520-480v-160q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640v160q0 17 11.5 28.5T480-440Zm0 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>
   <p id="banner-text"></p>
 </div>
 <div class="layout">
   <nav class="outline" id="outline-pane" aria-labelledby="outline-pane-title" hidden>
     <h2 class="outline-title" id="outline-pane-title">目录</h2>
-    <ol class="outline-list" data-outline></ol>
+    <div class="outline-track">
+      <span class="outline-ind" aria-hidden="true"></span>
+      <ol class="outline-list" data-outline></ol>
+    </div>
   </nav>
   <main class="reader" id="reader" data-id="{{id}}" data-version="{{version}}">
     <article class="note" aria-labelledby="note-title">
@@ -21,36 +24,42 @@
           {{avatar}}
           <p class="byline-name">{{nickname}}</p>
         </div>
-        <dl class="facts" aria-label="笔记信息">
+      </header>
+      <aside class="about" aria-label="笔记信息">
+        <dl class="facts">
           <div class="fact"><dt>创建</dt><dd><time id="meta-created" data-ms="{{created_ms}}">{{created}}</time></dd></div>
           <div class="fact"><dt>更新</dt><dd><time id="meta-updated" data-ms="{{updated_ms}}" data-relative>{{updated}}</time></dd></div>
           <div class="fact"><dt>字数</dt><dd><span id="meta-words">{{words}}</span></dd></div>
           {{expires_item}}
         </dl>
-      </header>
+        <div class="about-actions">
+          <button class="btn btn-tonal" type="button" data-action="copy-link"><svg class="ms ms-link ic-idle" viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h120q17 0 28.5 11.5T440-640q0 17-11.5 28.5T400-600H280q-50 0-85 35t-35 85q0 50 35 85t85 35h120q17 0 28.5 11.5T440-320q0 17-11.5 28.5T400-280H280Zm80-160q-17 0-28.5-11.5T320-480q0-17 11.5-28.5T360-520h240q17 0 28.5 11.5T640-480q0 17-11.5 28.5T600-440H360Zm200 160q-17 0-28.5-11.5T520-320q0-17 11.5-28.5T560-360h120q50 0 85-35t35-85q0-50-35-85t-85-35H560q-17 0-28.5-11.5T520-640q0-17 11.5-28.5T560-680h120q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H560Z"/></svg><svg class="ms ms-check ic-done" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg><span class="btn-label">复制链接</span></button>
+          <button class="btn btn-text" type="button" data-action="report" aria-haspopup="dialog"><svg class="ms ms-flag" viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-400v240q0 17-11.5 28.5T240-120q-17 0-28.5-11.5T200-160v-600q0-17 11.5-28.5T240-800h287q14 0 25 9t14 23l10 48h184q17 0 28.5 11.5T800-680v320q0 17-11.5 28.5T760-320H553q-14 0-25-9t-14-23l-10-48H280Zm306 0h134v-240H543q-14 0-25-9t-14-23l-10-48H280v240h257q14 0 25 9t14 23l10 48Zm-86-160Z"/></svg><span class="btn-label">举报</span></button>
+        </div>
+      </aside>
       <div class="md" id="note-body">{{body}}</div>
     </article>
   </main>
 </div>
 
-<div class="reading-bar" role="toolbar" aria-label="阅读工具">
+<div class="reading-bar" id="reading-bar" role="toolbar" aria-label="阅读工具">
   <button class="bar-btn" type="button" id="outline-open" aria-label="目录" aria-haspopup="dialog" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h2M9 6.5h11M4 12h2M9 12h11M4 17.5h2M9 17.5h11"/></svg>
+    <svg class="ms ms-toc" viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-280q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360h480q17 0 28.5 11.5T680-320q0 17-11.5 28.5T640-280H160Zm0-160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h480q17 0 28.5 11.5T680-480q0 17-11.5 28.5T640-440H160Zm0-160q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680h480q17 0 28.5 11.5T680-640q0 17-11.5 28.5T640-600H160Zm640 320q-17 0-28.5-11.5T760-320q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280Zm0-160q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440Zm0-160q-17 0-28.5-11.5T760-640q0-17 11.5-28.5T800-680q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600Z"/></svg>
     <span class="bar-label">目录</span>
   </button>
   <button class="bar-btn" type="button" data-action="copy-link" aria-label="复制链接">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>
+    <svg class="ms ms-link ic-idle" viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h120q17 0 28.5 11.5T440-640q0 17-11.5 28.5T400-600H280q-50 0-85 35t-35 85q0 50 35 85t85 35h120q17 0 28.5 11.5T440-320q0 17-11.5 28.5T400-280H280Zm80-160q-17 0-28.5-11.5T320-480q0-17 11.5-28.5T360-520h240q17 0 28.5 11.5T640-480q0 17-11.5 28.5T600-440H360Zm200 160q-17 0-28.5-11.5T520-320q0-17 11.5-28.5T560-360h120q50 0 85-35t35-85q0-50-35-85t-85-35H560q-17 0-28.5-11.5T520-640q0-17 11.5-28.5T560-680h120q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H560Z"/></svg><svg class="ms ms-check ic-done" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg>
     <span class="bar-label">复制链接</span>
   </button>
   <button class="bar-btn" type="button" data-action="report" aria-label="举报" aria-haspopup="dialog">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5M6 5h11.5l-2.2 4 2.2 4H6"/></svg>
+    <svg class="ms ms-flag" viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-400v240q0 17-11.5 28.5T240-120q-17 0-28.5-11.5T200-160v-600q0-17 11.5-28.5T240-800h287q14 0 25 9t14 23l10 48h184q17 0 28.5 11.5T800-680v320q0 17-11.5 28.5T760-320H553q-14 0-25-9t-14-23l-10-48H280Zm306 0h134v-240H543q-14 0-25-9t-14-23l-10-48H280v240h257q14 0 25 9t14 23l10 48Zm-86-160Z"/></svg>
     <span class="bar-label">举报</span>
   </button>
   <button class="bar-fab" type="button" id="to-top" aria-label="回到顶部">
     <span class="ring" id="progress" role="progressbar" aria-label="阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <svg viewBox="0 0 56 56" aria-hidden="true"><path class="ring-track" d=""/><path class="ring-active" d=""/></svg>
     </span>
-    <svg class="bar-fab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg>
+    <svg class="ms ms-arrow-upward" viewBox="0 -960 960 960" aria-hidden="true"><path d="M440-647 244-451q-12 12-28 11.5T188-452q-11-12-11.5-28t11.5-28l264-264q6-6 13-8.5t15-2.5q8 0 15 2.5t13 8.5l264 264q11 11 11 27.5T772-452q-12 12-28.5 12T715-452L520-647v447q0 17-11.5 28.5T480-160q-17 0-28.5-11.5T440-200v-447Z"/></svg>
   </button>
 </div>
 
@@ -62,21 +71,22 @@
 
 <dialog class="dialog" id="report-dialog" aria-labelledby="report-title" aria-describedby="report-desc">
   <form class="dialog-form" id="report-form" novalidate>
+    <div class="dialog-badge" aria-hidden="true"><svg class="ms ms-flag" viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-400v240q0 17-11.5 28.5T240-120q-17 0-28.5-11.5T200-160v-600q0-17 11.5-28.5T240-800h287q14 0 25 9t14 23l10 48h184q17 0 28.5 11.5T800-680v320q0 17-11.5 28.5T760-320H553q-14 0-25-9t-14-23l-10-48H280Zm306 0h134v-240H543q-14 0-25-9t-14-23l-10-48H280v240h257q14 0 25 9t14 23l10 48Zm-86-160Z"/></svg></div>
     <h2 class="dialog-title" id="report-title">举报这篇笔记</h2>
     <p class="dialog-desc" id="report-desc">我们会查看被举报的内容，你的身份不会告诉分享者。</p>
     <fieldset class="reasons radio-list" aria-describedby="report-reason-error">
       <legend class="visually-hidden">举报原因</legend>
-      <label class="radio-item"><input type="radio" name="reason" value="违法违规"><span>违法违规</span></label>
-      <label class="radio-item"><input type="radio" name="reason" value="色情低俗"><span>色情低俗</span></label>
-      <label class="radio-item"><input type="radio" name="reason" value="广告引流"><span>广告引流</span></label>
-      <label class="radio-item"><input type="radio" name="reason" value="侵犯权益"><span>侵犯权益</span></label>
-      <label class="radio-item"><input type="radio" name="reason" value="其他"><span>其他</span></label>
+      <label class="radio-item"><input type="radio" name="reason" value="违法违规"><span class="radio-check" aria-hidden="true"><svg class="ms ms-check" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg></span><span>违法违规</span></label>
+      <label class="radio-item"><input type="radio" name="reason" value="色情低俗"><span class="radio-check" aria-hidden="true"><svg class="ms ms-check" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg></span><span>色情低俗</span></label>
+      <label class="radio-item"><input type="radio" name="reason" value="广告引流"><span class="radio-check" aria-hidden="true"><svg class="ms ms-check" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg></span><span>广告引流</span></label>
+      <label class="radio-item"><input type="radio" name="reason" value="侵犯权益"><span class="radio-check" aria-hidden="true"><svg class="ms ms-check" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg></span><span>侵犯权益</span></label>
+      <label class="radio-item"><input type="radio" name="reason" value="其他"><span class="radio-check" aria-hidden="true"><svg class="ms ms-check" viewBox="0 -960 960 960" aria-hidden="true"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg></span><span>其他</span></label>
     </fieldset>
     <p class="field-error" id="report-reason-error" hidden>请选择一个原因</p>
     <div class="field">
       <label for="report-detail">补充说明（选填）</label>
       <div class="field-box"><textarea id="report-detail" name="detail" rows="3" maxlength="500" aria-describedby="report-detail-help"></textarea></div>
-      <p class="field-help" id="report-detail-help"><span id="report-error" class="field-error-inline"></span><span class="field-count"><span id="report-count">0</span>/500</span></p>
+      <p class="field-help" id="report-detail-help"><span id="report-error" class="field-error-inline" role="alert"></span><span class="field-count"><span id="report-count">0</span>/500</span></p>
     </div>
     <div class="dialog-actions">
       <button class="btn btn-text" type="button" id="report-cancel">取消</button>
@@ -86,8 +96,6 @@
 </dialog>
 
 <dialog class="viewer" id="viewer" aria-label="查看图片">
-  <button class="icon-btn viewer-close" type="button" id="viewer-close" aria-label="关闭">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-  </button>
+  <button class="icon-btn viewer-close" type="button" id="viewer-close" aria-label="关闭"><svg class="ms ms-close" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></svg></button>
   <img id="viewer-img" alt="">
 </dialog>
