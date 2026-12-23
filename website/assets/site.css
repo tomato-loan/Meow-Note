@@ -42,7 +42,7 @@
 .dl-head .cookie{flex:none;width:var(--dl-app-ico);height:var(--dl-app-ico)}
 .dl-titles{flex:1 1 auto;min-width:0}
 .dl-dialog h2{font:var(--md-sys-typescale-title-large);margin:0}
-.dl-meta{margin:0;font:var(--md-sys-typescale-body-small);color:var(--md-sys-color-on-surface-variant)}
+
 .dl-head .icon-btn{margin-inline-end:calc(var(--space-3) * -1)}
 .dl-head--back .icon-btn{margin-inline:calc(var(--space-3) * -1) 0}
 .dl-ios{margin:0 0 var(--space-4);padding:var(--space-3) var(--space-4);border-radius:var(--md-sys-shape-corner-medium);background:var(--md-sys-color-secondary-container);color:var(--md-sys-color-on-secondary-container);font:var(--md-sys-typescale-body-medium)}

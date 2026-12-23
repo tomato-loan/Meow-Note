@@ -1059,25 +1059,26 @@
     const d = new Date();
     setSub(`${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WEEK[d.getDay()]}，今天新注册 ${fmtNum(today)} 人`);
 
-    // 值班区：待处理数字放在九瓣饼干形里，有待办时用第三色提醒，清空后退回安静的表面色
+    // 值班区：待处理数字放在九瓣饼干形里，有待办时用第三色提醒，清空后退回安静的表面色。
+    // 只留一句结论和下一步：有举报时“去处理”，没有举报但有人被封禁时给一个进封禁名单的入口
+    const action = pending
+      ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理")
+      : s.banned
+        ? h("a.btn.btn-tonal.duty-link", { href: "#/users?filter=banned" }, "封禁名单")
+        : null;
     const duty = h(
-      `section.duty${pending ? ".has-work" : ""}`,
+      `section.duty${pending ? ".has-work" : ""}${action ? "" : ".is-calm"}`,
       { "aria-labelledby": "duty-t" },
       h(".duty-shape", { "aria-hidden": "true" }, h("span.duty-num", { "data-len": String(Math.min(4, (pending > 999 ? "999+" : String(pending)).length)) }, pending > 999 ? "999+" : String(pending))),
       h(
         ".duty-text",
         h("p.duty-eyebrow", "值班"),
         h("h2.duty-label#duty-t", pending ? [h("span.sr-only", `${pending} `), "条举报待处理"] : "举报都处理完了"),
-        h("p.duty-note", s.banned ? `另有 ${fmtNum(s.banned)} 位用户在封禁中` : "没有封禁中的用户"),
-        h(
-          ".duty-acts",
-          pending ? h("a.btn.btn-filled.btn-lg.duty-go", { href: "#/reports" }, "去处理") : null,
-          s.banned ? h("a.btn.btn-text.duty-link", { href: "#/users?filter=banned" }, "封禁名单") : null,
-        ),
+        action ? h(".duty-acts", action) : null,
       ),
     );
 
-    // 四个读数：大数字负责比较，下面一行写和它相关的第二个数字
+    // 四个读数：名字在上、大数字压在底边，四块拼成一组，只有外侧四个角是大圆角
     const tile = (label, value, note, href, tone) =>
       h(`a.tile${tone ? `.t-${tone}` : ""}`, { href }, h("span.tile-label", label), h("span.tile-num", value));
     const tiles = h(
@@ -1100,7 +1101,7 @@
           `li.bar${i === s.signups.length - 1 ? ".is-today" : ""}${x.users ? "" : ".is-zero"}`,
           { style: `--v:${x.users / max}`, tabindex: "0", "aria-label": `${x.day} 注册 ${x.users} 人` },
           h("span.bar-col", { "aria-hidden": "true" }, h("span.bar-val", String(x.users))),
-          h("span.bar-day", { "aria-hidden": "true" }, i === s.signups.length - 1 ? "今天" : (s.signups.length - 1 - i) % 2 === 0 ? x.day : ""),
+          h(`span.bar-day${(s.signups.length - 1 - i) % 4 === 0 ? ".k4" : ""}`, { "aria-hidden": "true" }, i === s.signups.length - 1 ? "今天" : (s.signups.length - 1 - i) % 2 === 0 ? x.day : ""),
         ),
       ),
     );
@@ -2065,9 +2066,21 @@
     ["dark", "深色"],
   ];
 
-  // 迷你界面示意：与 App 外观页的预览卡同一构图（标题、搜索条、两张卡片、悬浮按钮），颜色取对应主题
+  // 主题预览：一张缩小的“概览页”，构图与真实页面一一对应——左侧导航栏、标题、值班区（九瓣饼干 + 两行字）、
+  // 四个读数拼成的一组卡片、注册柱形图；颜色全部取该主题的角色色，看到的就是切过去之后的样子
+  const MK_BARS = [0.45, 0.2, 0.7, 0.35, 1, 0.55, 0.8];
   function mockup(vars) {
-    const el = h(".mock", { "aria-hidden": "true" }, h(".mk-rail", h(".mk-logo"), h(".mk-nav.on"), h(".mk-nav"), h(".mk-nav"), h(".mk-nav")), h(".mk-title"), h(".mk-duty", h(".mk-cookie")), h(".mk-tile.t1"), h(".mk-tile.t2"), h(".mk-wide"));
+    const el = h(
+      ".mock",
+      { "aria-hidden": "true" },
+      h(".mk-rail", h(".mk-logo"), h(".mk-nav.on"), h(".mk-nav"), h(".mk-nav"), h(".mk-nav")),
+      h(".mk-body",
+        h(".mk-title"),
+        h(".mk-duty", h(".mk-cookie"), h(".mk-lines", h(".mk-line"), h(".mk-line.short"))),
+        h(".mk-tiles", h(".mk-t.t-primary"), h(".mk-t"), h(".mk-t"), h(".mk-t")),
+        h(".mk-chart", MK_BARS.map((v, i) => h(`.mk-bar${i === MK_BARS.length - 1 ? ".today" : ""}`, { style: `--v:${v}` }))),
+      ),
+    );
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
     return el;
   }
@@ -2089,7 +2102,7 @@
     const T = window.MjTheme;
 
     const modeCards = MODE_OPTIONS.map(([value, label]) => {
-      const b = h("button.mode-card", { type: "button", role: "radio", "data-value": value, "aria-label": label }, h(".mode-frame"), h("span.mode-check", { "aria-hidden": "true" }, icon("check")), h("span.mode-label", { "aria-hidden": "true" }, label));
+      const b = h("button.mode-card", { type: "button", role: "radio", "data-value": value, "aria-label": label }, h(".mode-frame"), h("span.mode-label", { "aria-hidden": "true" }, label));
       b.addEventListener("click", () => changeTheme({ mode: value }));
       return b;
     });
@@ -2099,7 +2112,7 @@
       const b = h(
         "button.swatch",
         { type: "button", role: "radio", "data-value": a.id, "aria-label": a.name },
-        h("span.swatch-shape", { "aria-hidden": "true" }, h("span.swatch-disc", h("span.sw-p"), h("span.sw-s"), h("span.sw-t")), h("span.swatch-check", icon("check"))),
+        h("span.swatch-shape", { "aria-hidden": "true" }, h("span.swatch-disc", h("span.sw-p"), h("span.sw-s"), h("span.sw-t"))),
         h("span.swatch-name", { "aria-hidden": "true" }, a.name),
       );
       b.addEventListener("click", () => changeTheme({ accent: a.id }));
