@@ -245,8 +245,11 @@ fun ProfileScreen() {
                         Modifier.align(Alignment.BottomEnd)
                             .padding(
                                 end = Space.l,
-                                bottom = Space.m,
+                                // 让开下沿波浪的波谷，按钮整颗落在图上
+                                bottom = Space.m + com.tomato.miaoji.ui.screens.feed.Hero.Wave * 2,
                             )
+                            // 头图收起时跟着淡出，不压在状态栏图标上
+                            .graphicsLayer { alpha = (1f - geo.cover(pos()) * 1.6f).coerceIn(0f, 1f) }
                             .testTag("profile_cover_button"),
                 ) {
                     Row(Modifier.padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {

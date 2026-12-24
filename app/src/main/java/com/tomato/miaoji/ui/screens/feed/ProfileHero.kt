@@ -27,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,14 +54,14 @@ import androidx.graphics.shapes.toPath
 import com.tomato.miaoji.ui.LocalReduceMotion
 import com.tomato.miaoji.ui.kit.LocalBackdrop
 import com.tomato.miaoji.ui.theme.Dim
-import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
 
 /*
- * 个人主页与个人中心共用的头部「凹口头图」：
- * 头图满宽铺到状态栏下，下沿两角大圆角；头像不套描边环，而是嵌在头图下沿挖出的圆形凹口里，一半在图上一半在页上。
+ * 个人主页与个人中心共用的头部「波浪头图」：
+ * 头图满宽铺到状态栏下，下沿是一条波浪线；头像不套描边环，而是嵌在头图下沿挖出的圆形凹口里，一半在图上一半在页上。
  * 往上滑时是一条连起来的动作：
- * 1. 头像从九瓣曲奇变圆、转动、缩小并斜着飞进顶栏；它离开的凹口跟着合拢，头图下沿的两个大圆角同时拉平。
+ * 1. 头像从九瓣曲奇变圆、转动、缩小并斜着飞进顶栏；它离开的凹口跟着合拢；
+ *    下沿波浪一边横向流动一边压低波幅，在顶栏亮出之前抻成一条直线，与顶栏下沿接上。
  * 2. 大号昵称不淡出，而是整块沿滚动上移、缩小、向右滑到顶栏小头像旁边，原样变成顶栏标题。
  * 3. 头图慢半拍上移、放大、模糊压暗；昵称到位时顶栏亮出一条模糊的头图，头图像是被收进了顶栏。
  * 全程由同一个滚动量驱动，往回滑完全可逆；起止点取自实际布局位置，宽屏居中排版也能对准。
@@ -79,7 +77,9 @@ object Hero {
     val Mini = 32.dp
     // 凹口比头像外框再宽出的一圈
     val NotchGap = 4.dp
-    val Corner = Radius.xxl
+    // 下沿波浪：静止时的波幅（波峰到中线）与目标波长，波长按实际宽度取整数个波
+    val Wave = 9.dp
+    val WaveLength = 92.dp
     // 顶栏里小头像的中心：返回键 48dp + 左右留白（实际位置量到之前的估计值）
     val MiniCenterX = Space.xs + Dim.touch + Space.s + Mini / 2
 }
@@ -95,7 +95,8 @@ class HeroGeometry(density: Density, statusTop: Float, startPad: Dp) {
     private val fade = px(40.dp)
     val miniScale = Hero.Mini / Hero.Avatar
     val notchPx = avatarPx / 2f + px(Hero.NotchGap)
-    val cornerPx = px(Hero.Corner)
+    val wavePx = px(Hero.Wave)
+    val waveLenPx = px(Hero.WaveLength)
 
     // 头像静止时（滚动为 0）在根坐标里的中心
     var avatarX by mutableFloatStateOf(px(startPad) + avatarPx / 2f)
@@ -132,6 +133,12 @@ class HeroGeometry(density: Density, statusTop: Float, startPad: Dp) {
 
     // 头图本身的进度：模糊、压暗、下沿圆角拉平
     fun cover(scroll: Float) = (scroll / (coverPx - barBottom).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+    // 波浪进度：在头图进度走到 WaveFlat 时已拉成直线（早于顶栏底色亮出），缓入缓出
+    fun wave(scroll: Float): Float {
+        val t = (cover(scroll) / WaveFlat).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
 
     // 凹口半径：随头像离开先快后慢地合拢，头像飞到一半多时已经闭合
     fun notch(scroll: Float): Float {
@@ -180,9 +187,12 @@ fun HeroCover(
             }
             .graphicsLayer {
                 val s = scroll().coerceAtLeast(0f)
+                val w = geo.wave(s)
                 shape =
                     NotchShape(
-                        corner = geo.cornerPx * (1f - geo.cover(s)),
+                        amp = geo.wavePx * (1f - w),
+                        length = geo.waveLenPx,
+                        phase = if (reduce) 0f else w * WaveTravel,
                         cx = geo.avatarX + geo.dx * geo.avatar(s) - geo.coverX,
                         cy = geo.avatarY - geo.coverY,
                         r = geo.notch(s),
@@ -316,21 +326,40 @@ class MorphShape(private val morph: Morph, private val progress: Float, private 
     }
 }
 
-/** 头图轮廓：下沿两角圆角，(cx, cy) 处减去半径 r 的圆形凹口 */
-class NotchShape(private val corner: Float, private val cx: Float, private val cy: Float, private val r: Float) : Shape {
+/**
+ * 头图轮廓：上、左、右三边是直边，下沿是一条正弦波浪线（整数个波，两端落在同一相位），
+ * 波幅 amp 为 0 时就是直线；(cx, cy) 处再减去半径 r 的圆形凹口。
+ * 波浪整体落在头图高度之内：中线在 height - amp，波谷正好贴住下沿。
+ */
+class NotchShape(
+    private val amp: Float,
+    private val length: Float,
+    private val phase: Float,
+    private val cx: Float,
+    private val cy: Float,
+    private val r: Float,
+) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val c = corner.coerceIn(0f, size.minDimension / 2f)
+        val w = size.width
+        val h = size.height
+        val a = amp.coerceIn(0f, h / 4f)
         val base =
             Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        Rect(0f, 0f, size.width, size.height),
-                        topLeft = CornerRadius.Zero,
-                        topRight = CornerRadius.Zero,
-                        bottomRight = CornerRadius(c, c),
-                        bottomLeft = CornerRadius(c, c),
-                    )
-                )
+                moveTo(0f, 0f)
+                lineTo(w, 0f)
+                if (a < 0.5f) {
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                } else {
+                    val waves = maxOf(2, kotlin.math.round(w / length.coerceAtLeast(1f)).toInt())
+                    val k = (2.0 * Math.PI * waves / w).toFloat()
+                    val steps = maxOf(waves * 24, 48)
+                    for (i in steps downTo 0) {
+                        val x = w * i / steps
+                        lineTo(x, h - a + a * kotlin.math.sin(k * x + phase))
+                    }
+                }
+                close()
             }
         if (r < 0.5f) return Outline.Generic(base)
         val hole = Path().apply { addOval(Rect(cx - r, cy - r, cx + r, cy + r)) }
@@ -344,6 +373,9 @@ private const val DimMax = 0.32f
 private const val TopScrim = 0.6f
 private const val Turn = 40f
 private const val NotchClose = 0.7f
+// 波浪在头图进度到这里时拉平；拉平过程中向右流动的相位（弧度）
+private const val WaveFlat = 0.82f
+private const val WaveTravel = 3.1416f
 // 列表头部滚出后滚动量按无穷远给出，此时不再更新量到的起点
 private const val Unknown = 1e5f
 private val CoverBlur = 18.dp

@@ -663,6 +663,7 @@ fun FollowButton(
     initial: Boolean,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    large: Boolean = false,
     onChanged: (Boolean, Int) -> Unit = { _, _ -> },
 ) {
     val app = MiaojiApp.instance
@@ -678,7 +679,8 @@ fun FollowButton(
     // M3 Expressive 切换按钮：按住时整颗胶囊的圆角收紧成方圆、松手按弹簧回弹；
     // 关注后换成选中形状与次级色，图标在 + 人像与对勾之间转着换形，宽度随文字弹性伸缩
     val scheme = MaterialTheme.colorScheme
-    val height = if (compact) 36.dp else 40.dp
+    // large：个人主页的整行主操作，用 M3E 中号按钮尺寸（高度、内边距、图标与字号都取中号规格）
+    val height = if (large) androidx.compose.material3.ButtonDefaults.MediumContainerHeight else if (compact) 36.dp else 40.dp
     androidx.compose.material3.ToggleButton(
         checked = on,
         onCheckedChange = { next ->
@@ -706,15 +708,15 @@ fun FollowButton(
                 checkedContainerColor = scheme.secondaryContainer,
                 checkedContentColor = scheme.onSecondaryContainer,
             ),
-        contentPadding = PaddingValues(horizontal = if (compact) Space.m else Space.l),
+        contentPadding = if (large) androidx.compose.material3.ButtonDefaults.contentPaddingFor(height) else PaddingValues(horizontal = if (compact) Space.m else Space.l),
         interactionSource = com.tomato.miaoji.ui.kit.rememberHeldSource(),
     ) {
         com.tomato.miaoji.ui.kit.MorphIcon(
             if (on) Icons.Rounded.Check else Icons.Rounded.PersonAdd,
             null,
-            size = 18.dp,
+            size = if (large) androidx.compose.material3.ButtonDefaults.iconSizeFor(height) else 18.dp,
         )
-        Spacer(Modifier.width(Space.xs))
+        Spacer(Modifier.width(if (large) androidx.compose.material3.ButtonDefaults.iconSpacingFor(height) else Space.xs))
         AnimatedContent(
             on,
             transitionSpec = {
@@ -722,7 +724,7 @@ fun FollowButton(
                     (slideOutVertically(Motion.fastSpatial()) { -it / 2 } + fadeOut(Motion.fastEffects()))
             },
             label = "ftx",
-        ) { f -> Text(if (f) "已关注" else "关注", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        ) { f -> Text(if (f) "已关注" else "关注", style = if (large) androidx.compose.material3.ButtonDefaults.textStyleFor(height) else MaterialTheme.typography.labelLarge, maxLines = 1) }
     }
 }
 

@@ -231,32 +231,17 @@ private fun ProfileHeader(
 ) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
-    // 头图满宽（越过列表左右留白），头像嵌在头图下沿的凹口里，右侧是关注或编辑资料
+    // 头图满宽（越过列表左右留白），头像嵌在波浪下沿的凹口里；关注或编辑资料是昵称签名下方的一整条主操作
     Column(Modifier.fillMaxWidth().bleed(Space.l)) {
         HeroCover(uid, p?.coverVer ?: 0, geo, pos, Modifier.testTag("user_cover"))
         HeroSheet {
-            Row(
-                Modifier.fillMaxWidth().padding(start = Space.l + Space.m, end = Space.l).pullUp(Hero.Lift),
-                verticalAlignment = Alignment.Bottom,
-            ) {
+            Box(Modifier.padding(start = Space.l + Space.m, end = Space.l).pullUp(Hero.Lift)) {
                 HeroAvatar(geo, pos) { inner ->
                     FeedAvatar(p?.brief ?: com.tomato.miaoji.data.FeedAuthor(uid, "喵", 0), inner, onClick = if (isMe) ({ nav.go(Route.Profile) }) else null)
                 }
-                Spacer(Modifier.weight(1f))
-                // 按钮整颗落在头图下方的页面上，不压头图圆角下沿
-                if (p != null)
-                    Box(Modifier.offset(y = ButtonDrop)) {
-                        if (isMe)
-                            FilledTonalButton(onClick = tapped { nav.go(Route.Profile) }, modifier = Modifier.testTag("user_edit_profile")) {
-                                Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(Space.xs))
-                                Text("编辑资料")
-                            }
-                        else FollowButton(uid, p.following) { on, n -> onFollow(on to n) }
-                    }
             }
             // 大号昵称与签名在头像下方；往上滑时昵称整块飞进顶栏变成标题，“关注了你”与签名随之淡出
-            Column(Modifier.padding(start = Space.l + Space.m, end = Space.l, top = Space.m + ButtonDrop)) {
+            Column(Modifier.padding(start = Space.l + Space.m, end = Space.l, top = Space.m)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HeroName(
                         p?.nickname ?: " ",
@@ -282,6 +267,12 @@ private fun ProfileHeader(
                         modifier = Modifier.padding(top = Space.xxs).graphicsLayer { alpha = 1f - geo.name(pos()) },
                     )
             }
+            // 主操作：M3E 中号按钮占满整行，按下圆角收紧；关注切换时颜色、图标、文字一起换
+            if (p != null)
+                Box(Modifier.fillMaxWidth().padding(start = Space.l, end = Space.l, top = Space.l)) {
+                    if (isMe) EditProfileButton(Modifier.fillMaxWidth().testTag("user_edit_profile")) { nav.go(Route.Profile) }
+                    else FollowButton(uid, p.following, Modifier.fillMaxWidth().testTag("user_follow"), large = true) { on, n -> onFollow(on to n) }
+                }
             if (p != null)
                 StatStrip(
                     listOf(
@@ -296,8 +287,22 @@ private fun ProfileHeader(
     }
 }
 
-// 关注/编辑资料按钮下移到头图下沿之下的距离
-private val ButtonDrop = 12.dp
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EditProfileButton(modifier: Modifier, onClick: () -> Unit) {
+    val h = androidx.compose.material3.ButtonDefaults.MediumContainerHeight
+    androidx.compose.material3.FilledTonalButton(
+        onClick = tapped(action = onClick),
+        shapes = androidx.compose.material3.ButtonDefaults.shapesFor(h),
+        modifier = modifier.heightIn(min = h),
+        contentPadding = androidx.compose.material3.ButtonDefaults.contentPaddingFor(h),
+        interactionSource = com.tomato.miaoji.ui.kit.rememberHeldSource(),
+    ) {
+        Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(androidx.compose.material3.ButtonDefaults.iconSizeFor(h)))
+        Spacer(Modifier.width(androidx.compose.material3.ButtonDefaults.iconSpacingFor(h)))
+        Text("编辑资料", style = androidx.compose.material3.ButtonDefaults.textStyleFor(h))
+    }
+}
 
 /** 一组统计数字：一整条圆角底板，数字在上、名称在下，中间用短竖线分隔；可点的格子按下时圆角收紧、轻压。 */
 class StatItem(val value: String?, val label: String, val tag: String? = null, val onClick: (() -> Unit)? = null)
@@ -344,7 +349,8 @@ private fun StatCell(item: StatItem, modifier: Modifier) {
         val v = item.value
         if (v == null) Text("–", style = MaterialTheme.typography.titleLarge, color = scheme.outline)
         else com.tomato.miaoji.ui.kit.RollingText(v, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = scheme.onSurface)
-        Text(item.label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+        // 大字号下名称可折成两行，按均衡断行不留孤字，不截字
+        Text(item.label, style = MaterialTheme.typography.labelMedium.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), color = scheme.onSurfaceVariant, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
