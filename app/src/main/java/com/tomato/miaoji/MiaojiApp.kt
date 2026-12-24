@@ -32,6 +32,7 @@ class MiaojiApp : Application() {
     lateinit var account: Account
     lateinit var sync: Sync
     lateinit var shares: NoteShares
+    lateinit var feed: com.tomato.miaoji.data.Feed
     lateinit var updater: Updater
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -56,13 +57,22 @@ class MiaojiApp : Application() {
         account = Account(prefs, api, cacheDir)
         sync = Sync(this, store, prefs, api, media, ::log)
         shares = NoteShares(this, store, prefs, api, sync, ::log)
+        feed = com.tomato.miaoji.data.Feed(this, store, prefs, api, sync, media, ::log)
         Reminders.channel(this)
+        // 每次启动（含被系统或用户划掉后被闹钟拉起）都把所有未来的提醒重新登记一遍，
+        // 同步下来的待办、换机恢复的数据也会因此得到提醒；提醒没有开关，始终生效
+        whenLoaded {
+            Reminders.restoreAll(this, store)
+            // 系统清后台时可能连同闹钟一起清掉：把这段时间错过的待办提醒补上
+            Reminders.catchUp(this, store)
+        }
         QuickCapture.channels(this)
         if (prefs.settings.value.quickCapture) QuickCapture.show(this)
         com.tomato.miaoji.quick.FloatBall.install(this)
         store.onChange = {
             sync.schedule()
             shares.schedulePush()
+            feed.schedulePush()
             NoteWidget.refresh(this)
         }
         account.onSignedIn = {
@@ -79,8 +89,14 @@ class MiaojiApp : Application() {
         // 退出登录后清掉本机的分享缓存；登录后拉取我的分享，补推离线期间的改动
         scope.launch {
             account.user.collect { u ->
-                if (u == null) shares.clear()
-                else runCatching { shares.refresh() }.onFailure { log("分享列表刷新失败") }
+                if (u == null) {
+                    shares.clear()
+                    feed.clear()
+                } else {
+                    runCatching { shares.refresh() }.onFailure { log("分享列表刷新失败") }
+                    runCatching { feed.refreshMine() }.onFailure { log("喵见发布列表刷新失败") }
+                    runCatching { feed.refreshUnread() }
+                }
             }
         }
     }

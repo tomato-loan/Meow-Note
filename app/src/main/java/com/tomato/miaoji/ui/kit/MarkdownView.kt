@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Inventory
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -35,7 +36,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -366,7 +367,7 @@ private fun MdBlock(
 private fun Modifier.androidAspect(r: Float) = this.aspectRatio(r)
 
 private fun Modifier.onPlacedY(cb: (Float) -> Unit): Modifier =
-    this.onGloballyPositioned { cb(it.positionInParent().y) }
+    this.onGloballyPositioned { cb(it.positionInRoot().y) }
 
 @Composable
 private fun CalloutBlock(
@@ -558,14 +559,12 @@ private fun CodeBlock(b: Md.Code, act: MdActions) {
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.animation.AnimatedContent(copied, label = "copy") { ok ->
-                    Icon(
-                        if (ok) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                        if (ok) "已复制" else "复制代码",
-                        tint = if (ok) scheme.primary else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                MorphIcon(
+                    if (copied) Icons.Rounded.Inventory else Icons.Rounded.ContentCopy,
+                    if (copied) "已复制" else "复制代码",
+                    tint = if (copied) scheme.primary else scheme.onSurfaceVariant,
+                    size = 18.dp,
+                )
             }
         }
         Row(

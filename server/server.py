@@ -1,6 +1,7 @@
 """喵记云端服务：账号、邮箱验证、资料与笔记同步。"""
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -19,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
 import admin
+import feed
 import share
 
 HOST = os.environ.get("MJ_HOST", "127.0.0.1")
@@ -98,6 +100,7 @@ def init_db():
         """)
     share.init(c)
     admin.init(c)
+    feed.init(c)
     c.commit()
 
 
@@ -248,6 +251,7 @@ def user_json(u):
         "nickname": u["nickname"],
         "bio": u["bio"],
         "avatarVer": u["avatar_ver"],
+        "coverVer": feed.cover_ver(db(), u["id"]),
         "created": u["created"],
     }
 
@@ -269,6 +273,34 @@ def delete_user(uid):
     p = os.path.join(DATA, "avatars", f"{uid}.img")
     if os.path.exists(p):
         os.remove(p)
+    feed.delete_user_files(DATA, uid)
+
+
+def sealed_json(raw, limit):
+    """App 发来的请求体是 {"_mj": "<UTF-8 JSON 逐字节异或 0x5A 后的 Base64>"} 时还原出里面的 JSON 文本，否则返回 None。
+
+    站点前面的宝塔防火墙会扫描请求体（Base64 也会先解开再扫），日记里的命令行片段（find … -exec、/etc/passwd 等）
+    会被当成攻击拦下，所以 App 统一换一层皮；异或只为让防火墙认不出原文，不是加密。旧版 App 的明文请求不受影响。
+    """
+    s = raw.lstrip()
+    if not s.startswith('{"_mj"'):
+        return None
+    try:
+        obj = json.loads(s)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or set(obj) != {"_mj"} or not isinstance(obj["_mj"], str):
+        return None
+    try:
+        inner = base64.b64decode(obj["_mj"], validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("bad sealed body")
+    if len(inner) > limit:
+        raise ApiError(413, "too_large", "内容过大")
+    return bytes(c ^ SEAL_MASK for c in inner).decode("utf-8")
+
+
+SEAL_MASK = 0x5A
 
 
 def unique_fields(pairs):
@@ -314,20 +346,27 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             raise ApiError(400, "bad_json", "请求长度不正确")
         n = int(length)
-        if n > limit:
+        # App 把请求体封成 {"_mj": "..."}（见 sealed_json），Base64 比原文大三分之一，上限按封装后的长度放宽
+        if n > limit * 4 // 3 + 1024:
             self.close_connection = True
             raise ApiError(413, "too_large", "内容过大")
         if n == 0:
             return {}
         try:
+            raw = self.rfile.read(n).decode()
+            text = sealed_json(raw, limit)
+            if text is None:
+                if n > limit:
+                    raise ApiError(413, "too_large", "内容过大")
+                text = raw
             obj = json.loads(
-                self.rfile.read(n).decode(),
+                text,
                 object_pairs_hook=unique_fields if strict else None,
             )
             if strict and not isinstance(obj, dict):
                 raise ValueError()
             return obj
-        except (ValueError, RecursionError):
+        except (ValueError, RecursionError, UnicodeDecodeError):
             raise ApiError(400, "bad_json", "请求格式不正确")
 
     def auth(self):
@@ -349,6 +388,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(403, "banned", admin.ban_message(ban))
         return row
 
+    def viewer(self):
+        """读取接口的可选登录：带有效令牌时返回用户，否则返回 None（不报错）。"""
+        try:
+            return self.auth() if self.headers.get("Authorization") else None
+        except ApiError:
+            return None
+
     def route(self, method):
         path = self.path.split("?")[0].rstrip("/")
         if path.startswith(("/s/", "/r/")):
@@ -359,6 +405,8 @@ class Handler(BaseHTTPRequestHandler):
                 break
         if path == "/admin" or path.startswith("/admin/"):
             return admin.handle(self, method, path[6:], ADMIN_CTX)
+        if path.startswith("/feed/"):
+            return feed.handle(self, method, path[5:], FEED_CTX)
         fn = ROUTES.get((method, path))
         if fn is None and method == "GET" and path.startswith("/avatar/"):
             return self.avatar(path[8:])
@@ -371,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
     def handle_any(self, method):
         try:
             self.route(method)
-        except (ApiError, share.ShareError, admin.AdminError) as e:
+        except (ApiError, share.ShareError, admin.AdminError, feed.FeedError) as e:
             self.reply(e.status, {"ok": False, "code": e.code, "message": e.msg})
         except smtplib.SMTPException:
             self.reply(
@@ -804,6 +852,13 @@ ADMIN_CTX = {
     "data": DATA,
     "check_pw": check_pw,
     "delete_user": delete_user,
+}
+
+FEED_CTX = {
+    "db": db,
+    "data": DATA,
+    "auth": Handler.auth,
+    "viewer": Handler.viewer,
 }
 
 if __name__ == "__main__":

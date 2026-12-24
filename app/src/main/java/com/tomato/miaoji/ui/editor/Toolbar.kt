@@ -254,7 +254,7 @@ private val ToolSize = 44.dp
 @Composable
 private fun KeyboardKey(open: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val turn by animateFloatAsState(if (open) 0f else 180f, Motion.defaultSpatial(), label = "kbk")
     Box(
         Modifier.size(ToolSize)
@@ -282,7 +282,7 @@ private fun KeyboardKey(open: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PanelToggle(open: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val bg by
         androidx.compose.animation.animateColorAsState(
             if (open) scheme.primary else scheme.secondaryContainer,
@@ -335,7 +335,7 @@ private fun PanelToggle(open: Boolean, onClick: () -> Unit) {
 @Composable
 fun ToolButton(t: Tool, selected: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         Modifier.size(44.dp)
             .pressScale(source, 0.86f)
@@ -415,7 +415,7 @@ fun FormatPanel(visible: Boolean, onTool: (Tool) -> Unit) {
 @Composable
 private fun PanelCell(t: Tool, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Column(
         modifier
             .pressScale(source, 0.9f)

@@ -257,6 +257,49 @@ object Markdown {
         }
     }
 
+    /**
+     * 去掉正文里与 tags 同名的标签（不分大小写），用于喵见详情：话题已在文末单独列出，正文不再重复。
+     * 只剩标签的行整行去掉；代码块、行内代码和标题行里的 # 不动。
+     */
+    fun dropTags(src: String, tags: Collection<String>): String {
+        if (tags.isEmpty() || '#' !in src) return src
+        val want = tags.map { it.lowercase() }.toSet()
+        val cuts = ArrayList<IntRange>()
+        forEachTagLine(src) { start, line ->
+            tag.findAll(line).forEach { m -> if (m.groupValues[1].lowercase() in want) cuts += (start + m.range.first)..(start + m.range.last) }
+        }
+        if (cuts.isEmpty()) return src
+        val out = StringBuilder(src.length)
+        var start = 0
+        var ci = 0
+        var first = true
+        while (start <= src.length) {
+            val end = src.indexOf('\n', start).let { if (it < 0) src.length else it }
+            val line = StringBuilder()
+            var touched = false
+            var i = start
+            while (i < end) {
+                while (ci < cuts.size && cuts[ci].last < i) ci++
+                if (ci < cuts.size && i in cuts[ci]) {
+                    touched = true
+                    i = cuts[ci].last + 1
+                    continue
+                }
+                line.append(src[i])
+                i++
+            }
+            val kept = if (touched) line.toString().replace(Regex("[ \t]{2,}"), " ").trimEnd() else line.toString()
+            if (!(touched && kept.isBlank())) {
+                if (!first) out.append('\n')
+                out.append(kept)
+                first = false
+            }
+            if (end >= src.length) break
+            start = end + 1
+        }
+        return out.toString()
+    }
+
     fun wikiLinks(src: String): List<String> =
         wiki.findAll(src).map { it.groupValues[1].trim() }.toList()
 

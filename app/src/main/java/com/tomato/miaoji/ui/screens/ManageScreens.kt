@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +68,7 @@ import com.tomato.miaoji.ui.kit.ConfirmDialog
 import com.tomato.miaoji.ui.kit.EmptyState
 import com.tomato.miaoji.ui.kit.Fmt
 import com.tomato.miaoji.ui.kit.Group
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.ListRow
 import com.tomato.miaoji.ui.kit.LocalImage
 import com.tomato.miaoji.ui.kit.PageScaffold
@@ -146,8 +146,14 @@ fun AttachmentsScreen() {
             horizontalArrangement = Arrangement.spacedBy(Space.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Pill("全部", all.size, !orphansOnly) { orphansOnly = false }
-            Pill("未引用", orphans.size, orphansOnly, Icons.Rounded.LinkOff) { orphansOnly = true }
+            com.tomato.miaoji.ui.kit.ConnectedChoice(
+                listOf("全部", "未引用"),
+                if (orphansOnly) 1 else 0,
+                onSelect = { orphansOnly = it == 1 },
+                icons = listOf(null, Icons.Rounded.LinkOff),
+                counts = listOf(all.size, orphans.size),
+                fill = false,
+            )
             Spacer(Modifier.weight(1f))
             Text(
                 Fmt.bytes(all.sumOf { it.length() }),

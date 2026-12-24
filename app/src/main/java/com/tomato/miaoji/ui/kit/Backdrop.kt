@@ -21,6 +21,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.setValue
 import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.Legibility
 import com.tomato.miaoji.data.Settings
@@ -33,6 +39,71 @@ import kotlinx.coroutines.withContext
 
 // 当前页面是否铺着背景图；为真时页面底色透明，让背景透出
 val LocalBackdrop = compositionLocalOf { false }
+
+// 全局背景图合成后的位图与它在屏幕上的摆放方式：顶栏、状态栏底等“玻璃”层据此重绘自己背后那块背景
+class WallCanvas {
+    var image by androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    var align: Alignment = Alignment.Center
+    var size by androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
+}
+
+val LocalWallCanvas = androidx.compose.runtime.staticCompositionLocalOf<WallCanvas?> { null }
+
+/**
+ * 背景图上的玻璃层：把背景图在这块区域背后的那一部分原位重绘，再模糊、叠一层半透明底色。
+ * 内容从下面滚过时被挡住，背景图本身却像透过来一样连贯，不会出现一整条纯色带。
+ * progress 为 0 时完全透明，1 时完全显出；没有背景图时退化为普通底色。
+ */
+@Composable
+fun BarGlass(progress: () -> Float, modifier: Modifier = Modifier, solid: Color = MaterialTheme.colorScheme.surfaceContainer) {
+    val canvas = LocalWallCanvas.current
+    val img = canvas?.image
+    if (!LocalBackdrop.current || canvas == null || img == null) {
+        Box(modifier.graphicsLayer { alpha = progress().coerceIn(0f, 1f) }.background(solid))
+        return
+    }
+    val origin = remember { floatArrayOf(0f, 0f) }
+    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { GlassBlur.toPx() }
+    val tint = MaterialTheme.colorScheme.surface.copy(alpha = GlassTint)
+    Box(
+        modifier
+            .onGloballyPositioned { c ->
+                val o = c.positionInRoot()
+                origin[0] = o.x
+                origin[1] = o.y
+            }
+            .graphicsLayer {
+                alpha = progress().coerceIn(0f, 1f)
+                clip = true
+            }
+    ) {
+        Box(
+            Modifier.matchParentSize()
+                .graphicsLayer {
+                    if (android.os.Build.VERSION.SDK_INT >= 31)
+                        renderEffect = androidx.compose.ui.graphics.BlurEffect(blurPx, blurPx, androidx.compose.ui.graphics.TileMode.Clamp)
+                }
+                .drawBehind {
+                    val area = canvas.size
+                    if (area.width <= 0 || area.height <= 0) return@drawBehind
+                    val k = maxOf(area.width / img.width.toFloat(), area.height / img.height.toFloat())
+                    val dw = (img.width * k).toInt()
+                    val dh = (img.height * k).toInt()
+                    val at = canvas.align.align(androidx.compose.ui.unit.IntSize(dw, dh), area, layoutDirection)
+                    drawImage(
+                        img,
+                        dstOffset = androidx.compose.ui.unit.IntOffset((at.x - origin[0]).toInt(), (at.y - origin[1]).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(dw, dh),
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+        )
+        Box(Modifier.matchParentSize().background(tint))
+    }
+}
+
+private val GlassBlur = 24.dp
+private const val GlassTint = 0.5f
 
 // 页面底色：有背景图时透明，否则为 surface
 @Composable
@@ -48,14 +119,16 @@ val WallGuards = listOf("关闭", "标准", "增强")
 @Composable
 fun WallpaperLayer(s: Settings) {
     val surface = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxSize().background(surface)) {
-        if (s.wallpaper != 0L) WallView(s, Modifier.fillMaxSize())
+    val canvas = LocalWallCanvas.current
+    Box(Modifier.fillMaxSize().background(surface).onSizeChanged { canvas?.size = it }) {
+        if (s.wallpaper != 0L) WallView(s, Modifier.fillMaxSize(), canvas)
+        else androidx.compose.runtime.SideEffect { canvas?.image = null }
     }
 }
 
 // 背景图本体：设置页的预览与全局背景共用，所见即所得
 @Composable
-fun WallView(s: Settings, modifier: Modifier = Modifier) {
+fun WallView(s: Settings, modifier: Modifier = Modifier, canvas: WallCanvas? = null) {
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth.coerceIn(1, 4096)
         val h = constraints.maxHeight.coerceIn(1, 4096)
@@ -68,13 +141,13 @@ fun WallView(s: Settings, modifier: Modifier = Modifier) {
                         .getOrNull()
             }
         Crossfade(art, animationSpec = Motion.standard(), label = "wall") { a ->
-            if (a != null) WallImage(a, s, Modifier.fillMaxSize())
+            if (a != null) WallImage(a, s, Modifier.fillMaxSize(), canvas)
         }
     }
 }
 
 @Composable
-private fun WallImage(art: WallArt, s: Settings, modifier: Modifier) {
+private fun WallImage(art: WallArt, s: Settings, modifier: Modifier, canvas: WallCanvas?) {
     val scheme = MaterialTheme.colorScheme
     val dark = LocalDark.current
     val tone =
@@ -119,6 +192,11 @@ private fun WallImage(art: WallArt, s: Settings, modifier: Modifier) {
             0 -> Alignment.TopCenter
             2 -> Alignment.BottomCenter
             else -> Alignment.Center
+        }
+    if (canvas != null)
+        androidx.compose.runtime.SideEffect {
+            canvas.image = baked
+            canvas.align = align
         }
     baked?.let {
         Image(

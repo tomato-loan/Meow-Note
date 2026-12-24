@@ -63,6 +63,19 @@ sealed interface Route : java.io.Serializable {
 
     // auto：从悬浮球、快捷方式进入时直接打开相机
     data class Scan(val auto: Boolean = false) : Route
+
+    // 喵见
+    data class FeedPost(val id: String, val comment: Boolean = false, val origin: String = "") : Route
+
+    data class FeedUser(val uid: Long) : Route
+
+    data class FeedTopic(val name: String) : Route
+
+    data class FeedPeople(val uid: Long, val followers: Boolean) : Route
+
+    data object FeedNotices : Route
+
+    data class FeedSearch(val query: String = "") : Route
 }
 
 enum class AuthMode {

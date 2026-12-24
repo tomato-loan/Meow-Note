@@ -35,18 +35,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,10 +75,17 @@ import com.tomato.miaoji.data.Note
 import com.tomato.miaoji.data.ShareIntake
 import com.tomato.miaoji.data.SharePayload
 import com.tomato.miaoji.ui.kit.Busy
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.Buzz
+import com.tomato.miaoji.ui.kit.FilledTonalButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.rememberBuzz
 import com.tomato.miaoji.ui.kit.tapped
+import com.tomato.miaoji.ui.theme.Choreo
 import com.tomato.miaoji.ui.theme.Dim
+import com.tomato.miaoji.ui.theme.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import com.tomato.miaoji.ui.theme.MiaojiTheme
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
@@ -337,12 +342,24 @@ private fun SharePanel(
     val rise = remember { Animatable(if (reduce) 0f else 1f) }
     var height by remember { mutableStateOf(0f) }
     var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!reduce) rise.animateTo(0f, Motion.defaultSpatial()) }
+    // 与应用内所有底部弹窗、分享页同一套：400ms 强调减速升起、遮罩 200ms 线性淡入；收起 200ms 强调加速落下
+    val scrimIn = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduce) {
+            // 冷启动时窗口头几帧常被挤掉：等面板真正画出两帧再起步，升起全程都看得见
+            repeat(2) { androidx.compose.runtime.withFrameNanos {} }
+            launch { scrimIn.animateTo(1f, tween(Choreo.SCRIM_MS, easing = LinearEasing)) }
+            rise.animateTo(0f, tween(Choreo.SHEET_IN_MS, easing = Easing.emphasizedDecelerate))
+        }
+    }
     fun close(then: () -> Unit) {
         if (closing) return
         closing = true
         scope.launch {
-            if (!reduce) rise.animateTo(1f, Motion.fastSpatial())
+            if (!reduce) {
+                launch { scrimIn.animateTo(0f, tween(Choreo.SCRIM_MS, easing = LinearEasing)) }
+                rise.animateTo(1f, tween(Choreo.SHEET_OUT_MS, easing = Easing.emphasizedAccelerate))
+            }
             then()
         }
     }
@@ -354,7 +371,7 @@ private fun SharePanel(
     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         Box(
             Modifier.fillMaxSize()
-                .graphicsLayer { alpha = (1f - rise.value).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = minOf(scrimIn.value, 1f - rise.value).coerceIn(0f, 1f) }
                 .background(scheme.scrim.copy(alpha = ShareScrim))
                 .clickable(interactionSource = null, indication = null) { close(onDone) }
                 .testTag("share_scrim")
@@ -448,7 +465,7 @@ private fun StatusLine(status: ShareStatus, onUndo: (String) -> Unit) {
                     0 -> Busy(size = Dim.iconS)
                     1 ->
                         Icon(
-                            Icons.Rounded.Check,
+                            Icons.AutoMirrored.Rounded.NoteAdd,
                             null,
                             tint = scheme.onPrimary,
                             modifier = Modifier.size(Dim.iconS),

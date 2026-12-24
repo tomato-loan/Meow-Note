@@ -34,15 +34,16 @@ object Space {
     val dockClear = 128.dp
 }
 
-// M3 Expressive 圆角刻度（large 20 / extraLarge 32）
+// M3 Expressive 圆角刻度：整体上提一档（medium 16 / large 24 / extraLarge 32 / extraLargeIncreased 36），
+// 卡片、分组、按钮组和弹窗都更圆润，按下时再从这里收紧，回弹的形变幅度也随之变大
 object Radius {
-    val xs = 4.dp
-    val s = 8.dp
-    val m = 12.dp
-    val l = 16.dp
-    val lx = 20.dp
-    val xl = 28.dp
-    val xxl = 32.dp
+    val xs = 6.dp
+    val s = 10.dp
+    val m = 16.dp
+    val l = 20.dp
+    val lx = 24.dp
+    val xl = 32.dp
+    val xxl = 36.dp
     val huge = 48.dp
 }
 
@@ -93,7 +94,10 @@ val MiaoShapes =
         small = RoundedCornerShape(Radius.s),
         medium = RoundedCornerShape(Radius.m),
         large = RoundedCornerShape(Radius.lx),
-        extraLarge = RoundedCornerShape(Radius.xxl),
+        extraLarge = RoundedCornerShape(Radius.xl),
+        largeIncreased = RoundedCornerShape(28.dp),
+        extraLargeIncreased = RoundedCornerShape(Radius.xxl),
+        extraExtraLarge = RoundedCornerShape(Radius.huge),
     )
 
 // M3 缓动曲线（用于淡入淡出等无需弹性的场合）
@@ -104,6 +108,19 @@ object Easing {
     val standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val standardDecelerate = CubicBezierEasing(0f, 0f, 0f, 1f)
     val standardAccelerate = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+
+    // 后台 Web 与分享页的 --spring（cubic-bezier(.34, 1.4, .55, 1)）：越过终点约 8% 再落回，两端同一个“弹一下”
+    val webSpring = CubicBezierEasing(0.34f, 1.4f, 0.55f, 1f)
+
+    // CSS transition 的默认 ease（分享页 dialog::backdrop 的 200ms 淡入淡出用的就是它）
+    val cssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+
+    // 分享页收起：transform 仍按 400ms 强调减速过渡，200ms 时窗口关闭。取这条曲线的前一半并归一，
+    // 200ms 内走完同样的形状（起步快、末段由窗口关闭带走）
+    val sheetDrop =
+        androidx.compose.animation.core.Easing { t ->
+            emphasizedDecelerate.transform(t * 0.5f) / emphasizedDecelerate.transform(0.5f)
+        }
 }
 
 object Duration {
@@ -120,9 +137,39 @@ object Duration {
     const val extraLong2 = 800
 }
 
-// 动效令牌：弹簧直接取自 MaterialTheme 同一套 MotionScheme（根主题为 expressive），列表等高频动画用 standard 免得满屏回弹
+// 喵记自己的 M3 Expressive 运动方案：在官方 expressive 弹簧的基础上调得更有弹性、收得更干脆。
+// 空间弹簧（位置、尺寸、形状）带明显的越过再落回；效果弹簧（透明度、颜色）保持临界阻尼不晃。
+// 根主题把它交给 MaterialExpressiveTheme，所有 M3 组件（按钮形变、开关、按钮组、浮动工具栏、加载指示器）
+// 和 Motion.* 令牌都读同一套，换一处就是全 App 一起换手感。
+@androidx.compose.runtime.Immutable
+object MiaoMotionScheme : MotionScheme {
+    // 快：按压、勾选、徽标、图标换形。阻尼 0.58 → 约 10% 越过
+    const val FAST_DAMPING = 0.58f
+    const val FAST_STIFFNESS = 900f
+    // 默认：卡片展开、弹窗、换页、浮层
+    const val DEFAULT_DAMPING = 0.72f
+    const val DEFAULT_STIFFNESS = 420f
+    // 慢：整屏转场、大面积形变
+    const val SLOW_DAMPING = 0.78f
+    const val SLOW_STIFFNESS = 220f
+
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+        spring(DEFAULT_DAMPING, DEFAULT_STIFFNESS)
+
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = spring(FAST_DAMPING, FAST_STIFFNESS)
+
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = spring(SLOW_DAMPING, SLOW_STIFFNESS)
+
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = spring(1f, 1600f)
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = spring(1f, 3800f)
+
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = spring(1f, 800f)
+}
+
+// 动效令牌：弹簧直接取自 MaterialTheme 同一套 MotionScheme（根主题为喵记 expressive），列表等高频动画用 standard 免得满屏回弹
 object Motion {
-    val expressiveScheme = MotionScheme.expressive()
+    val expressiveScheme: MotionScheme = MiaoMotionScheme
     val standardScheme = MotionScheme.standard()
 
     fun <T> enter(ms: Int = Duration.medium4): FiniteAnimationSpec<T> =
@@ -169,11 +216,56 @@ object Motion {
                 visibilityThreshold = IntSize(1, 1),
             )
 
-    private const val SpatialDamping = 0.9f
-    private const val SpatialStiffness = 700f
+    // 列表增删重排、换页位移：比默认空间弹簧更快收住，只留一点越过，长列表不会满屏晃
+    // 列表项增删：新项用效果弹簧淡入，被删的项 150ms 线性淡出，同时其余项按空间弹簧补位
+    val itemFadeIn: FiniteAnimationSpec<Float>
+        get() = spring(1f, 1600f)
+
+    val itemFadeOut: FiniteAnimationSpec<Float>
+        get() = tween(Duration.short3, easing = androidx.compose.animation.core.LinearEasing)
+
+    private const val SpatialDamping = 0.8f
+    private const val SpatialStiffness = 520f
 
     // 列表入场错峰，单项延迟上限避免长列表等待
     fun stagger(index: Int, step: Int = 28, cap: Int = 8) = index.coerceIn(0, cap) * step
+}
+
+// 与后台 Web（website/admin/admin.css）同一套编排：同名的距离、时长、缩放，两端换页、弹窗、浮入、按压读起来是同一个产品
+object Choreo {
+    const val PAGE_IN_MS = 420 // page-in / title-in：新页从下方浮上、标题从左滑入
+    const val TOOLS_IN_MS = 320 // 顶栏工具晚 60ms 淡入
+    const val TOOLS_DELAY_MS = 60
+    const val RISE_MS = 460 // rise：分组错峰浮入
+    const val STAGGER_MS = 40
+    const val STAGGER_CAP = 7
+    const val LEAVE_MS = 110 // is-leaving：旧页快速淡出
+    const val POP_OUT_MS = 160 // pop-out / slide-out：浮层收起
+    const val THEME_MS = 480 // 主题色在两套配色之间过渡
+    const val PICK_MS = 460 // cg-pick：选中项先下沉再长成整圆，对勾弹出
+    const val TICK_DELAY_MS = 60L
+    // 底部弹窗：与分享页（server/share/page.css .sheet + page.js closeLayer）一致：400ms 强调减速自底升起、
+    // 遮罩 200ms ease 淡入；收起沿同一条曲线回落，200ms 时关窗
+    const val SHEET_IN_MS = 400
+    const val SHEET_OUT_MS = 200
+    const val SCRIM_MS = 200
+    const val SWATCH_MS = 520 // 色板外形由圆变六瓣曲奇并转 45°（.swatch-shape）
+    // 色板中央的小勾：外形转到一半时淡入放大，取消时更快淡出
+    const val CHECK_IN_MS = 240
+    const val CHECK_DELAY_MS = 120
+    const val CHECK_OUT_MS = 140
+    const val MODE_CHECK_MS = 420 // 模式卡片右上角对勾从 0 弹出（.mode-check）
+    val pageRise = 28.dp
+    val titleShift = 16.dp
+    val rise = 20.dp
+    val push = 32.dp // push-in / push-back：前进从右侧推入，返回从左侧回来
+    val popRise = 8.dp
+    const val POP_SCALE = 0.88f
+    const val POP_OUT_SCALE = 0.96f
+    const val PICK_DIP = 0.94f
+    const val BADGE_FROM = 0f
+
+    fun stagger(index: Int) = index.coerceIn(0, STAGGER_CAP) * STAGGER_MS
 }
 
 // 第三方品牌色：只用于对应平台的入口图标与浅色底

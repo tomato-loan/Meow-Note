@@ -50,14 +50,11 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.tomato.miaoji.ui.kit.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,8 +87,11 @@ import com.tomato.miaoji.ui.AuthMode
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.kit.Busy
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.Buzz
 import com.tomato.miaoji.ui.kit.CookieImage
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Dim
@@ -564,7 +564,7 @@ fun AuthScreen(start: AuthMode) {
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                         trailingIcon = {
                             IconButton(onClick = tapped { showPw = !showPw }) {
-                                Icon(
+                                com.tomato.miaoji.ui.kit.MorphIcon(
                                     if (showPw) Icons.Rounded.VisibilityOff
                                     else Icons.Rounded.Visibility,
                                     if (showPw) "隐藏密码" else "显示密码",
@@ -706,9 +706,7 @@ private fun ModeSwitch(register: Boolean, onLogin: () -> Unit, onRegister: () ->
                             Motion.defaultEffects(),
                             label = "segf",
                         )
-                    val source = remember {
-                        androidx.compose.foundation.interaction.MutableInteractionSource()
-                    }
+                    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
                     Box(
                         Modifier.width(half)
                             .height(48.dp)

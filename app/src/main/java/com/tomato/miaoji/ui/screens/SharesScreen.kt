@@ -42,6 +42,10 @@ import com.tomato.miaoji.data.NoteShareTtl
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.kit.*
+import com.tomato.miaoji.ui.kit.OutlinedTextField
+import com.tomato.miaoji.ui.kit.Button
+import com.tomato.miaoji.ui.kit.OutlinedButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -161,14 +165,6 @@ fun SharesScreen() {
                                 selection = if (selected) selection - s.id else selection + s.id
                             },
                         )
-                        androidx.compose.animation.AnimatedVisibility(
-                            selected,
-                            Modifier.align(Alignment.TopEnd).padding(Space.s),
-                            enter = scaleIn(Motion.bouncy()) + fadeIn(),
-                            exit = scaleOut(Motion.fastSpatial()) + fadeOut(),
-                        ) {
-                            SelectBadge()
-                        }
                     }
                 }
             }
@@ -207,24 +203,20 @@ fun SharesScreen() {
                         ) {
                             ttlMenu = true
                         }
-                        DropdownMenu(
+                        com.tomato.miaoji.ui.kit.Menu(
                             ttlMenu,
-                            onDismissRequest = { ttlMenu = false },
-                            shape = RoundedCornerShape(Radius.l),
-                        ) {
-                            NoteShareTtl.entries.forEach { t ->
-                                DropdownMenuItem(
-                                    text = { Text(t.label) },
-                                    onClick =
-                                        tapped {
-                                            ttlMenu = false
-                                            val ids = selection
-                                            selection = emptySet()
-                                            call("已修改有效期") { app.shares.update(ids, ttl = t) }
-                                        },
-                                )
-                            }
-                        }
+                            onDismiss = { ttlMenu = false },
+                            above = true,
+                            entries =
+                                NoteShareTtl.entries.map { t ->
+                                    com.tomato.miaoji.ui.kit.MenuEntry(t.label, Icons.Rounded.Timer) {
+                                        ttlMenu = false
+                                        val ids = selection
+                                        selection = emptySet()
+                                        call("已修改有效期") { app.shares.update(ids, ttl = t) }
+                                    }
+                                },
+                        )
                     }
                     BarAction(
                         Icons.Rounded.LinkOff,

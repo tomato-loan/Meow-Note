@@ -217,12 +217,17 @@ fun MiaojiTheme(settings: Settings, content: @Composable () -> Unit) {
     }
 }
 
-// 切换主题时平滑过渡主要色彩角色
+// 切换主题时平滑过渡主要色彩角色：与后台 Web 同为 480ms 标准缓动，两端换色节奏一致
 @Composable
 private fun ColorScheme.animated(): ColorScheme {
     @Composable
     fun Color.a(): Color {
-        val c by animateColorAsState(this, Motion.defaultEffects(), label = "scheme")
+        val c by
+            animateColorAsState(
+                this,
+                androidx.compose.animation.core.tween(Choreo.THEME_MS, easing = Easing.standard),
+                label = "scheme",
+            )
         return c
     }
     return copy(

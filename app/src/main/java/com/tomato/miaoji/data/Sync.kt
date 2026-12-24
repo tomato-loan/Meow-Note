@@ -175,6 +175,7 @@ class Sync(
                     val f = media.file(name)
                     if (f.exists()) return@forEach
                     runCatching { f.writeBytes(api.bytes("/file/$name")) }
+                        .onSuccess { media.arrived() }
                         .onFailure { log("图片下载失败：$name") }
                 }
         }

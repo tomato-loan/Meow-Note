@@ -1,5 +1,6 @@
 package com.tomato.miaoji.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,6 +41,8 @@ import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.Session
 import com.tomato.miaoji.ui.kit.*
 import com.tomato.miaoji.ui.kit.Buzz
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.exitFirst
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.tapped
@@ -207,17 +210,18 @@ fun SearchScreen(initial: String = "") {
                     Icon(Icons.Rounded.Close, "清除")
                 }
         }
-        LazyRow(
-            Modifier.exitFirst(),
-            contentPadding = PaddingValues(horizontal = Space.l),
-            horizontalArrangement = Arrangement.spacedBy(Space.s),
-        ) {
-            items(scopes.size, key = { scopes[it] }, contentType = { "scope" }) { i ->
-                Box(Modifier.rise(i, step = 36)) {
-                    com.tomato.miaoji.ui.kit.Pill(scopes[i], null, scope == i) { scope = i }
-                }
-            }
-        }
+        com.tomato.miaoji.ui.kit.ConnectedChoice(
+            scopes,
+            scope,
+            onSelect = { scope = it },
+            modifier =
+                Modifier.exitFirst()
+                    .fillMaxWidth()
+                    .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = Space.l),
+            fill = false,
+            tagPrefix = "search_scope",
+        )
         Box(Modifier.fillMaxSize().exitFirst(), contentAlignment = Alignment.TopCenter) {
             val full = StaggeredGridItemSpan.FullLine
             CompositionLocalProvider(LocalRiseMemory provides hitRise) {
@@ -297,10 +301,7 @@ fun SearchScreen(initial: String = "") {
                                                 (t.substringBefore('/').hashCode() and
                                                     Int.MAX_VALUE) % 7
                                         val fg = scheme.onSurface
-                                        val source = remember {
-                                            androidx.compose.foundation.interaction
-                                                .MutableInteractionSource()
-                                        }
+                                        val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
                                         Row(
                                             Modifier.rise(tagBase + 1 + i, step = 24, cap = 40)
                                                 .pressScale(source, 0.92f)
@@ -378,7 +379,7 @@ fun SearchScreen(initial: String = "") {
                                 item(key = "r$r", span = full) {
                                     Row(
                                         Modifier.fillMaxWidth()
-                                            .animateItem()
+                                            .animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut)
                                             .rise(base + 1 + i, step = 24, cap = 40)
                                             .clip(RoundedCornerShape(Radius.m))
                                             .clickable { q = r }
@@ -456,7 +457,7 @@ fun SearchScreen(initial: String = "") {
                             item(key = "t" + t.id, span = full, contentType = "todo") {
                                 Row(
                                     Modifier.fillMaxWidth()
-                                        .animateItem()
+                                        .animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut)
                                         .clip(RoundedCornerShape(Radius.lx))
                                         .background(scheme.surfaceContainerLow)
                                         .heightIn(min = 60.dp)

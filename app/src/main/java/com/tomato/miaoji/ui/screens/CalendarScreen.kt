@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +77,7 @@ import com.tomato.miaoji.ui.kit.ActionPill
 import com.tomato.miaoji.ui.kit.BadgeShape
 import com.tomato.miaoji.ui.kit.Buzz
 import com.tomato.miaoji.ui.kit.EmptyState
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.PageScaffold
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.rememberBuzz
@@ -417,7 +417,7 @@ private fun DayCell(
             isToday -> scheme.primary
             else -> scheme.onSurface
         }
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         modifier
             .fillMaxSize()
@@ -592,7 +592,7 @@ private fun DayRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Row(
         modifier
             .padding(vertical = Space.xxs)

@@ -23,6 +23,9 @@ import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.DiaryStyle
 import com.tomato.miaoji.data.HomeCard
 import com.tomato.miaoji.ui.kit.*
+import com.tomato.miaoji.ui.kit.Button
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.theme.*
 
 @Composable
@@ -62,7 +65,7 @@ fun HomeCardsSheet(onDismiss: () -> Unit) {
                 card ->
                 val visible = card.name !in settings.hiddenCards
                 Row(
-                    Modifier.fillMaxWidth().animateItem(),
+                    Modifier.fillMaxWidth().animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
@@ -192,7 +195,7 @@ private fun DiaryStyleChoice(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val bg by
         androidx.compose.animation.animateColorAsState(
             if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,

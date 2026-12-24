@@ -32,10 +32,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -64,9 +62,11 @@ import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.ApiException
 import com.tomato.miaoji.data.VoiceRecorder
 import com.tomato.miaoji.ui.kit.Busy
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.Buzz
 import com.tomato.miaoji.ui.kit.CookieShape
 import com.tomato.miaoji.ui.kit.MiaoSheet
+import com.tomato.miaoji.ui.kit.OutlinedButton
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.rememberSheetState
 import com.tomato.miaoji.ui.kit.tapped
@@ -265,8 +265,6 @@ fun VoiceSheet(onDismiss: () -> Unit, onInsert: (String) -> Unit) {
                                 enabled = step == VoiceStep.Done && text.isNotBlank(),
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             ) {
-                                Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(Space.s))
                                 Text("插入笔记")
                             }
                         }
@@ -302,7 +300,7 @@ private fun Wave(bars: List<Float>, live: Boolean) {
 private fun RecordButton(step: VoiceStep, level: Float, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val recording = step == VoiceStep.Recording
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val depth by
         animateFloatAsState(
             if (recording) 0.05f + level * 0.07f else 0f,

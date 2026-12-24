@@ -16,6 +16,13 @@ import kotlinx.coroutines.withContext
 
 class Media(private val ctx: Context) {
     val dir: File = File(ctx.filesDir, "img").apply { mkdirs() }
+
+    // 图片文件有新到的（同步下载完成等）时加一，列表里还没取到图的卡片据此重试
+    val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    fun arrived() {
+        arrivals.value++
+    }
     private val cache =
         object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
             override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount

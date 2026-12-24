@@ -18,6 +18,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -31,7 +32,9 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
@@ -61,6 +64,10 @@ import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.Navigator
 import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.kit.*
+import com.tomato.miaoji.ui.kit.OutlinedTextField
+import com.tomato.miaoji.ui.kit.Button
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.OutlinedButton
 import com.tomato.miaoji.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -95,6 +102,11 @@ private fun shareText(links: List<NoteShare>) =
 // 分享面板：选分享页或直链、有效期和访问密码，生成后可复制或打开链接；表单与结果之间、各选项之间都用 MotionScheme 弹簧过渡
 @Composable
 fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
+    var toFeed by remember { mutableStateOf(false) }
+    if (toFeed) {
+        com.tomato.miaoji.ui.screens.feed.FeedPublishSheet(notes, onDismiss)
+        return
+    }
     val app = MiaojiApp.instance
     val nav = LocalNav.current
     val ctx = LocalContext.current
@@ -183,9 +195,11 @@ fun NoteShareSheet(notes: List<Note>, onDismiss: () -> Unit) {
                 )
             else
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    FeedShareTile(notes) { toFeed = true }
+                    ShareLabel("分享链接")
                     Row(
                         Modifier.fillMaxWidth()
-                            .padding(start = Space.page, end = Space.page, top = Space.l)
+                            .padding(start = Space.page, end = Space.page)
                             .selectableGroup()
                             .testTag("share_kind_toggle"),
                         horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -317,7 +331,7 @@ private fun ShareKindOption(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val radius by
         animateDpAsState(
@@ -459,7 +473,7 @@ private fun ShareResult(links: List<NoteShare>, onCopy: () -> Unit, onOpen: (Str
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.Check,
+                Icons.Rounded.Link,
                 null,
                 tint = scheme.onPrimaryContainer,
                 modifier = Modifier.size(ShareSheetTokens.optionIcon),
@@ -541,4 +555,40 @@ internal fun ShareActionLabel(text: String) {
         autoSize =
             TextAutoSize.StepBased(maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
     )
+}
+
+// 分享面板顶部的喵见入口：发到社区让喵友看到、点赞和评论
+@Composable
+private fun FeedShareTile(notes: List<Note>, onClick: () -> Unit) {
+    val published by MiaojiApp.instance.feed.published.collectAsState()
+    val already = notes.size == 1 && notes[0].id in published
+    val scheme = MaterialTheme.colorScheme
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth()
+            .padding(start = Space.page, end = Space.page, top = Space.l)
+            .pressScale(source, 0.97f)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(com.tomato.miaoji.ui.theme.Radius.xl))
+            .background(scheme.primaryContainer)
+            .clickable(source, null, onClick = com.tomato.miaoji.ui.kit.tapped(action = onClick))
+            .padding(Space.l)
+            .testTag("share_to_feed"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(48.dp).clip(com.tomato.miaoji.ui.kit.BlobShape).background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Forum, null, tint = scheme.onPrimary)
+        }
+        Column(Modifier.weight(1f).padding(start = Space.l)) {
+            Text(if (already) "已分享到喵见" else "分享到喵见", style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer)
+            Text(
+                if (already) "点按更新话题或撤下" else "让喵友看到、点赞和评论",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+        }
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = scheme.onPrimaryContainer)
+    }
 }

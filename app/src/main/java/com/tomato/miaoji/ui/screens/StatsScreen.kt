@@ -181,7 +181,7 @@ private class Tile(
 private fun StatTile(t: Tile, modifier: Modifier) {
     val n = remember { Animatable(0f) }
     LaunchedEffect(t.value) { n.animateTo(t.value.toFloat(), Motion.slowSpatial()) }
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Column(
         modifier
             .tilt(6f)
@@ -243,8 +243,8 @@ private fun Goal(today: Int, goal: Int, modifier: Modifier) {
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                "$today",
+            com.tomato.miaoji.ui.kit.RollingNumber(
+                today.toLong(),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Black,
                 color = scheme.onSurface,

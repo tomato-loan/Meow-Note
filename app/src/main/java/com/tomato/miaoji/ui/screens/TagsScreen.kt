@@ -38,6 +38,11 @@ import com.tomato.miaoji.ui.LocalWindowClass
 import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.Session
 import com.tomato.miaoji.ui.kit.*
+import com.tomato.miaoji.ui.kit.OutlinedTextField
+import com.tomato.miaoji.ui.kit.Button
+import com.tomato.miaoji.ui.kit.FilledTonalButton
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -219,7 +224,7 @@ fun TagsScreen() {
                     entry,
                     entry.name in pins,
                     dark,
-                    Modifier.animateItem(placementSpec = Motion.offsetSpatial),
+                    Modifier.animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut),
                     onOpen = {
                         focus.clearFocus()
                         nav.go(Route.Search("#${entry.name}"))
@@ -354,19 +359,17 @@ private fun TagFilters(
                     Text(it.label)
                 }
             }
-            DropdownMenu(open, { open = false }, shape = RoundedCornerShape(Radius.l)) {
-                TagSort.entries.forEach { order ->
-                    DropdownMenuItem(
-                        text = { Text("按${order.label}") },
-                        trailingIcon = { if (sort == order) Icon(Icons.Rounded.Check, null) },
-                        onClick =
-                            tapped {
-                                open = false
-                                onSort(order)
-                            },
-                    )
-                }
-            }
+            com.tomato.miaoji.ui.kit.Menu(
+                open,
+                onDismiss = { open = false },
+                entries =
+                    TagSort.entries.map { order ->
+                        com.tomato.miaoji.ui.kit.MenuEntry("按${order.label}", Icons.Rounded.Sort, selected = sort == order) {
+                            open = false
+                            onSort(order)
+                        }
+                    },
+            )
         }
     }
 }
@@ -439,7 +442,7 @@ private fun TagRow(
             }
         }
         IconButton(onClick = tapped { onPin() }) {
-            Icon(
+            com.tomato.miaoji.ui.kit.MorphIcon(
                 if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                 if (pinned) "取消置顶 $name" else "置顶 $name",
                 tint = if (pinned) scheme.primary else scheme.onSurfaceVariant,

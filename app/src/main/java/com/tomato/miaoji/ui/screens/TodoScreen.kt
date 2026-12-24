@@ -2,6 +2,8 @@
 
 package com.tomato.miaoji.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.Animatable
 import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -55,15 +57,12 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -105,13 +104,16 @@ import com.tomato.miaoji.data.Reminders
 import com.tomato.miaoji.data.Step
 import com.tomato.miaoji.data.Todo
 import com.tomato.miaoji.ui.LocalNav
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.Buzz
 import com.tomato.miaoji.ui.kit.DateTimeDialog
 import com.tomato.miaoji.ui.kit.EmptyState
 import com.tomato.miaoji.ui.kit.Fmt
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.MiaoSheet
 import com.tomato.miaoji.ui.kit.ProgressRing
 import com.tomato.miaoji.ui.kit.Tag
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.rememberBuzz
 import com.tomato.miaoji.ui.kit.rememberSheetState
@@ -134,7 +136,8 @@ private fun sections(
     val groups = open.groupBy { t ->
         when {
             t.dueAt == 0L -> "未设时间"
-            t.dueAt < now -> "已逾期"
+            Reminders.overdue(t.dueAt, now) -> "已逾期"
+            t.dueAt < now -> "今天"
             Fmt.sameDay(t.dueAt, now) -> "今天"
             Fmt.sameDay(t.dueAt, now + 86_400_000) -> "明天"
             else -> "以后"
@@ -210,7 +213,7 @@ fun TodoPage(
                         item(key = "sec-$title", contentType = "section") {
                             Row(
                                 Modifier.fillMaxWidth()
-                                    .animateItem()
+                                    .animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut)
                                     .padding(top = Space.s, start = Space.xs),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -242,7 +245,7 @@ fun TodoPage(
                         item(key = t.id, contentType = "todo") {
                             SwipeTodo(
                                 t,
-                                Modifier.animateItem(placementSpec = Motion.offsetSpatial)
+                                Modifier.animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut)
                                     .rise(i, t.id),
                                 onToggle = { toggle(t) },
                                 onDelete = { remove(t) },
@@ -263,10 +266,10 @@ fun TodoPage(
                                 Motion.defaultSpatial(),
                                 label = "chev",
                             )
-                        val source = remember { MutableInteractionSource() }
+                        val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
                         Row(
                             Modifier.fillMaxWidth()
-                                .animateItem()
+                                .animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut)
                                 .padding(top = Space.l)
                                 .pressScale(source, 0.98f)
                                 .clip(RoundedCornerShape(Radius.lx))
@@ -305,7 +308,7 @@ fun TodoPage(
                         items(done, key = { it.id }, contentType = { "todo" }) { t ->
                             SwipeTodo(
                                 t,
-                                Modifier.animateItem(placementSpec = Motion.offsetSpatial),
+                                Modifier.animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut),
                                 onToggle = { toggle(t) },
                                 onDelete = { remove(t) },
                                 onEdit = { editing = t },
@@ -324,7 +327,7 @@ fun TodoPage(
                                             backup.forEach { app.store.saveTodo(it) }
                                         }
                                     },
-                                modifier = Modifier.animateItem(),
+                                modifier = Modifier.animateItem(fadeInSpec = Motion.itemFadeIn, placementSpec = Motion.offsetSpatial, fadeOutSpec = Motion.itemFadeOut),
                             ) {
                                 Text("清除已完成")
                             }
@@ -344,12 +347,12 @@ private val todoRise = com.tomato.miaoji.ui.kit.RiseMemory()
 private fun TodoHero(open: List<Todo>, done: List<Todo>) {
     val scheme = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
-    val today = open.count { it.dueAt > 0 && Fmt.sameDay(it.dueAt, now) && it.dueAt >= now }
-    val overdue = open.count { it.dueAt in 1 until now }
+    val today = open.count { it.dueAt > 0 && Fmt.sameDay(it.dueAt, now) && !Reminders.overdue(it.dueAt, now) }
+    val overdue = open.count { Reminders.overdue(it.dueAt, now) }
     val important = open.count { it.important }
     val total = open.size + done.size
     val ratio = if (total == 0) 0f else done.size / total.toFloat()
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Column(
         Modifier.fillMaxWidth()
             .padding(bottom = Space.s)
@@ -368,18 +371,12 @@ private fun TodoHero(open: List<Todo>, done: List<Todo>) {
                     color = scheme.onPrimaryContainer.copy(alpha = 0.78f),
                 )
                 Row(verticalAlignment = Alignment.Bottom) {
-                    AnimatedContent(
-                        open.size,
-                        transitionSpec = { counter(targetState > initialState) },
-                        label = "open",
-                    ) { n ->
-                        Text(
-                            "$n",
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Black,
-                            color = scheme.onPrimaryContainer,
-                        )
-                    }
+                    com.tomato.miaoji.ui.kit.RollingNumber(
+                        open.size.toLong(),
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Black,
+                        color = scheme.onPrimaryContainer,
+                    )
                     Text(
                         "项",
                         style = MaterialTheme.typography.titleMedium,
@@ -433,18 +430,12 @@ private fun HeroChip(
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
-        AnimatedContent(
-            n,
-            transitionSpec = { counter(targetState > initialState) },
-            label = "chip",
-        ) { v ->
-            Text(
-                "$v",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = color,
-            )
-        }
+        com.tomato.miaoji.ui.kit.RollingNumber(
+            n.toLong(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+            color = color,
+        )
     }
 }
 
@@ -532,7 +523,11 @@ private fun SwipeTodo(
                     if (dir == SwipeToDismissBoxValue.EndToStart)
                         Icon(Icons.Rounded.Delete, "删除", tint = scheme.onErrorContainer)
                     else if (dir == SwipeToDismissBoxValue.StartToEnd)
-                        Icon(Icons.Rounded.Check, "完成", tint = scheme.onPrimaryContainer)
+                        Text(
+                            "完成",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.onPrimaryContainer,
+                        )
                 }
         },
     ) {
@@ -569,7 +564,7 @@ private fun StepToggle(done: Int, total: Int, open: Boolean, onClick: () -> Unit
     val scheme = MaterialTheme.colorScheme
     val all = done == total
     val rot by animateFloatAsState(if (open) 180f else 0f, Motion.fastSpatial(), label = "stepChev")
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val tint = if (all) scheme.primary else scheme.onSurfaceVariant
     // 外层保证 48dp 可点高度，里面是和时间标签同款的浅底胶囊；图标按字号缩放，大字下不显得缩水
     val icon =
@@ -638,8 +633,8 @@ private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: (
             t.copy(steps = t.steps.toMutableList().also { it[i] = st.copy(done = !st.done) })
         )
     }
-    val overdue = !t.done && t.dueAt in 1 until System.currentTimeMillis()
-    val source = remember { MutableInteractionSource() }
+    val overdue = !t.done && Reminders.overdue(t.dueAt)
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Row(
         Modifier.fillMaxWidth()
             .pressScale(source, 0.98f)
@@ -774,16 +769,70 @@ private fun TodoRow(t: Todo, onToggle: () -> Unit, onEdit: () -> Unit, onStar: (
     }
 }
 
+// 勾选圆：底色从圆心弹开填满，对勾随后一笔画出来；勾上的那一下外圈荡开一道淡环。
+// 取消勾选时对勾先收回、底色再缩走。减少动态时直接切到终态。
 @Composable
 fun CheckCircle(checked: Boolean, description: String? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val tap = tapped(action = onClick)
-    val fill by animateFloatAsState(if (checked) 1f else 0f, Motion.bouncy(), label = "check")
-    val source = remember { MutableInteractionSource() }
+    val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
+    val fill = remember { Animatable(if (checked) 1f else 0f) }
+    val tick = remember { Animatable(if (checked) 1f else 0f) }
+    val ring = remember { Animatable(0f) }
+    var settled by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked == settled) return@LaunchedEffect
+        settled = checked
+        if (reduce) {
+            fill.snapTo(if (checked) 1f else 0f)
+            tick.snapTo(if (checked) 1f else 0f)
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.coroutineScope {
+            if (checked) {
+                launch { fill.animateTo(1f, Motion.bouncy()) }
+                launch {
+                    kotlinx.coroutines.delay(CheckTickDelay)
+                    tick.animateTo(
+                        1f,
+                        androidx.compose.animation.core.tween(
+                            CheckDrawMs,
+                            easing = com.tomato.miaoji.ui.theme.Easing.emphasizedDecelerate,
+                        ),
+                    )
+                }
+                launch {
+                    ring.snapTo(0f)
+                    ring.animateTo(
+                        1f,
+                        androidx.compose.animation.core.tween(
+                            CheckRingMs,
+                            easing = com.tomato.miaoji.ui.theme.Easing.standardDecelerate,
+                        ),
+                    )
+                    ring.snapTo(0f)
+                }
+            } else {
+                launch { tick.animateTo(0f, Motion.fastEffects()) }
+                launch { fill.animateTo(0f, Motion.fastSpatial()) }
+            }
+        }
+    }
+    val outline by
+        animateColorAsState(
+            if (checked) scheme.primary else scheme.outline,
+            Motion.defaultEffects(),
+            label = "checkOutline",
+        )
+    val primary = scheme.primary
+    val onPrimary = scheme.onPrimary
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    val part = remember { androidx.compose.ui.graphics.Path() }
+    val measure = remember { androidx.compose.ui.graphics.PathMeasure() }
     Box(
         Modifier.size(48.dp)
             .pressScale(source, 0.85f)
-            .clip(CircleShape)
             .toggleable(
                 value = checked,
                 interactionSource = source,
@@ -794,34 +843,61 @@ fun CheckCircle(checked: Boolean, description: String? = null, onClick: () -> Un
             .then(
                 if (description != null) Modifier.semantics { contentDescription = description }
                 else Modifier
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(24.dp)
-                .clip(CircleShape)
-                .border(2.dp, if (checked) scheme.primary else scheme.outline, CircleShape)
-        )
-        Box(
-            Modifier.size(24.dp)
-                .graphicsLayer {
-                    scaleX = fill
-                    scaleY = fill
-                    alpha = fill.coerceIn(0f, 1f)
-                }
-                .clip(CircleShape)
-                .background(scheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                null,
-                tint = scheme.onPrimary,
-                modifier = Modifier.size(16.dp),
             )
-        }
-    }
+            .drawBehind {
+                val c = center
+                val r = CheckSize.toPx() / 2f
+                val stroke = CheckStroke.toPx()
+                // 外圈荡开的淡环
+                val g = ring.value
+                if (g > 0f)
+                    drawCircle(
+                        primary.copy(alpha = (1f - g) * CheckRingAlpha),
+                        radius = r + (CheckRingReach.toPx() * g),
+                        center = c,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * (1f - g) + 1f),
+                    )
+                // 轮廓圈：填满后被底色盖住
+                drawCircle(
+                    outline,
+                    radius = r - stroke / 2f,
+                    center = c,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+                )
+                val f = fill.value
+                if (f > 0f) drawCircle(primary, radius = r * f.coerceAtMost(1.1f), center = c)
+                val t = tick.value
+                if (t > 0f) {
+                    path.reset()
+                    path.moveTo(c.x - r * 0.42f, c.y + r * 0.02f)
+                    path.lineTo(c.x - r * 0.1f, c.y + r * 0.34f)
+                    path.lineTo(c.x + r * 0.46f, c.y - r * 0.3f)
+                    measure.setPath(path, false)
+                    part.reset()
+                    measure.getSegment(0f, measure.length * t, part, true)
+                    drawPath(
+                        part,
+                        onPrimary,
+                        style =
+                            androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = CheckStroke.toPx() * 1.1f,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                            ),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {}
 }
+
+private val CheckSize = 24.dp
+private val CheckStroke = 2.dp
+private val CheckRingReach = 10.dp
+private const val CheckRingAlpha = 0.5f
+private const val CheckTickDelay = 70L
+private const val CheckDrawMs = 220
+private const val CheckRingMs = 420
 
 // 快捷时间：今天 18:00（已过则顺延到明天）、明天 09:00、下周一 09:00
 private fun quickTimes(now: Long = System.currentTimeMillis()): List<Pair<String, Long>> {
@@ -877,14 +953,17 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
             focusStep = false
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // 打开时不自动聚焦输入框、不弹键盘：先看清快捷时间等选项，点输入框才开始打字
 
+    val inlineSheet = com.tomato.miaoji.ui.kit.LocalInlineSheet.current
     fun askNotify() {
         if (
             activity != null &&
                 !Reminders.canNotify(activity) &&
-                android.os.Build.VERSION.SDK_INT >= 33
+                android.os.Build.VERSION.SDK_INT >= 33 &&
+                !app.prefs.notifyAsked
         ) {
+            app.prefs.notifyAsked = true
             activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
         }
     }
@@ -901,8 +980,10 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
             )
         app.store.saveTodo(t)
         buzz(Buzz.Confirm)
-        if (due > System.currentTimeMillis() && !t.done) Reminders.set(app, "todo", t.id, due)
-        else Reminders.cancel(app, "todo", t.id)
+        if (due > System.currentTimeMillis() && !t.done) {
+            Reminders.set(app, "todo", t.id, due)
+            guardReminder(activity, nav, inline = inlineSheet) { sheet.close() }
+        } else Reminders.cancel(app, "todo", t.id)
         if (initial == null) {
             text = ""
             due = 0
@@ -942,11 +1023,7 @@ fun TodoSheet(initial: Todo?, onDismiss: () -> Unit) {
                     label = "added",
                 ) { n ->
                     if (n > 0)
-                        Tag(
-                            "已添加 $n 项",
-                            Icons.Rounded.Check,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                        Tag("已添加 $n 项", tint = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.width(com.tomato.miaoji.ui.kit.LocalSheetCloseInset.current))
                 if (initial != null) {

@@ -11,6 +11,8 @@ data class Settings(
     val accent: Int = 0,
     val dynamicColor: Boolean = false,
     val grid: Boolean = true,
+    // 喵见列表：默认宫格
+    val feedGrid: Boolean = true,
     val sort: SortMode = SortMode.Updated,
     val fontScale: Float = 1f,
     val appLock: Boolean = false,
@@ -75,6 +77,7 @@ class Prefs(ctx: Context) {
             accent = sp.getInt("accent", 0),
             dynamicColor = sp.getBoolean("dynamic", false),
             grid = sp.getBoolean("grid", true),
+            feedGrid = sp.getBoolean("feed_grid", true),
             sort = SortMode.entries.getOrElse(sp.getInt("sort", 0)) { SortMode.Updated },
             fontScale = sp.getFloat("font", 1f),
             appLock = sp.getBoolean("lock", false),
@@ -131,6 +134,7 @@ class Prefs(ctx: Context) {
             .putInt("accent", n.accent)
             .putBoolean("dynamic", n.dynamicColor)
             .putBoolean("grid", n.grid)
+            .putBoolean("feed_grid", n.feedGrid)
             .putInt("sort", n.sort.ordinal)
             .putFloat("font", n.fontScale)
             .putBoolean("lock", n.appLock)
@@ -347,6 +351,24 @@ class Prefs(ctx: Context) {
     var floatHinted: Boolean
         get() = sp.getBoolean("floatHinted", false)
         set(v) = sp.edit().putBoolean("floatHinted", v).apply()
+
+    // 已打开过厂商的后台/自启动管理页（vivo、OPPO、小米等划掉后台会连同闹钟一起清掉，要在那里放行）
+    var vendorBgVisited: Boolean
+        get() = sp.getBoolean("vendorBgVisited", false)
+        set(v) = sp.edit().putBoolean("vendorBgVisited", v).apply()
+
+    // 设提醒时已经弹过一次系统通知授权：再缺权限就直接带去设置里的提醒一栏
+    var notifyAsked: Boolean
+        get() = sp.getBoolean("notifyAsked", false)
+        set(v) = sp.edit().putBoolean("notifyAsked", v).apply()
+
+    // 已发出通知的提醒（kind:id@时间），进程被清掉后错过的提醒下次启动时补发，不重复发
+    var remindedKeys: Set<String>
+        get() = sp.getStringSet("remindedKeys", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("remindedKeys", v).apply()
+
+    val remindedSeeded: Boolean
+        get() = sp.contains("remindedKeys")
 
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)

@@ -27,10 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,9 +50,11 @@ import com.tomato.miaoji.data.Note
 import com.tomato.miaoji.data.Revision
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.Route
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.ConfirmDialog
 import com.tomato.miaoji.ui.kit.EmptyState
 import com.tomato.miaoji.ui.kit.Fmt
+import com.tomato.miaoji.ui.kit.OutlinedButton
 import com.tomato.miaoji.ui.kit.PageScaffold
 import com.tomato.miaoji.ui.kit.Tag
 import com.tomato.miaoji.ui.kit.rise

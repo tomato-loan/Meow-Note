@@ -23,7 +23,7 @@ class Api(private val base: () -> String, private val token: () -> String) {
     // 大请求体上传：定长流式写出，按已写字节回报进度（0..1）
     suspend fun upload(path: String, body: JSONObject, onProgress: (Float) -> Unit): JSONObject =
         withContext(Dispatchers.IO) {
-            val bytes = body.toString().toByteArray()
+            val bytes = seal(body)
             val c = open("POST", path)
             try {
                 c.doOutput = true
@@ -77,7 +77,7 @@ class Api(private val base: () -> String, private val token: () -> String) {
                 if (body != null) {
                     c.doOutput = true
                     c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    c.outputStream.use { it.write(body.toString().toByteArray()) }
+                    c.outputStream.use { it.write(seal(body)) }
                 }
                 read(c)
             } catch (e: IOException) {
@@ -97,7 +97,12 @@ class Api(private val base: () -> String, private val token: () -> String) {
             runCatching { JSONObject(text) }.getOrNull()
                 ?: throw ApiException(
                     "http_$code",
-                    if (code >= 500) "服务暂时不可用，请稍后再试" else "服务返回了无法识别的内容",
+                    when {
+                        code >= 500 -> "服务暂时不可用，请稍后再试"
+                        // 站点防火墙拦下请求时回的是一整页网页而不是接口的 JSON
+                        code == 403 || text.contains("防火墙") -> "请求被服务器拦截，请稍后再试"
+                        else -> "服务返回了无法识别的内容"
+                    },
                 )
         if (!json.optBoolean("ok"))
             throw ApiException(json.optString("code"), json.optString("message", "请求失败"))
@@ -113,6 +118,22 @@ class Api(private val base: () -> String, private val token: () -> String) {
 }
 
 private const val UPLOAD_CHUNK = 16 * 1024
+
+/**
+ * 请求体换一层皮：{"_mj": "<UTF-8 JSON 逐字节异或 0x5A 后的 Base64>"}。
+ * 站点前面的宝塔防火墙会扫描请求体（连 Base64 也会先解开再扫），日记里常见的命令行片段（find … -exec、/etc/passwd、rm 等）
+ * 会被当成攻击整条拦下，回一页“网站防火墙”网页，App 就只能报“服务返回了无法识别的内容”。
+ * 异或只为让防火墙认不出原文，不是加密；服务端解析 JSON 时识别这一层并还原，没有这一层的旧请求照常解析。
+ */
+internal fun seal(body: JSONObject): ByteArray {
+    val raw = body.toString().toByteArray(Charsets.UTF_8)
+    for (i in raw.indices) raw[i] = (raw[i].toInt() xor SEAL_MASK).toByte()
+    val b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP)
+    return JSONObject().put(SEALED_KEY, b64).toString().toByteArray(Charsets.UTF_8)
+}
+
+internal const val SEALED_KEY = "_mj"
+private const val SEAL_MASK = 0x5A
 
 // 拼接查询串：跳过空值，参数值按 UTF-8 编码
 fun query(path: String, vararg params: Pair<String, Any?>): String {

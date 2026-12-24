@@ -16,9 +16,9 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.data.newId
 import com.tomato.miaoji.quick.Actions
 import com.tomato.miaoji.ui.kit.BusyBlock
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.FullscreenLayer
 import com.tomato.miaoji.ui.kit.LocalAnimScope
 import com.tomato.miaoji.ui.kit.LocalSharedScope
@@ -79,6 +79,7 @@ import com.tomato.miaoji.ui.screens.StatsScreen
 import com.tomato.miaoji.ui.screens.TodoSheet
 import com.tomato.miaoji.ui.screens.TrashScreen
 import com.tomato.miaoji.ui.screens.UpdateDialog
+import com.tomato.miaoji.ui.theme.Choreo
 import com.tomato.miaoji.ui.theme.Easing
 import com.tomato.miaoji.ui.theme.MiaojiTheme
 import com.tomato.miaoji.ui.theme.Motion
@@ -290,12 +291,14 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
             }
         }
     val appSettings by app.prefs.settings.collectAsState()
+    val wallCanvas = remember { com.tomato.miaoji.ui.kit.WallCanvas() }
     CompositionLocalProvider(
         LocalNav provides nav,
         LocalWindowClass provides window,
         LocalReduceMotion provides reduce,
         androidx.compose.ui.platform.LocalHapticFeedback provides gated,
         com.tomato.miaoji.ui.kit.LocalBackdrop provides (appSettings.wallpaper != 0L),
+        com.tomato.miaoji.ui.kit.LocalWallCanvas provides wallCanvas,
     ) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
@@ -311,40 +314,93 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
                     }
                 }
                 val stackView: @Composable (Modifier, Boolean) -> Unit = { mod, pane ->
+                    val pushDensity = androidx.compose.ui.platform.LocalDensity.current
                     SharedTransitionLayout(mod) {
                         AnimatedContent(
                             targetState = nav.current,
                             contentKey = { r ->
-                                if (r is Route.Editor) "editor-${r.id}" else r::class.simpleName
+                                when (r) {
+                                    is Route.Editor -> "editor-${r.id}"
+                                    // 喵见的页面可以层层进入同一种页面（作者 → 粉丝 → 另一个作者），按内容区分
+                                    is Route.FeedPost,
+                                    is Route.FeedUser,
+                                    is Route.FeedTopic,
+                                    is Route.FeedPeople -> r.toString()
+                                    else -> r::class.simpleName
+                                }
                             },
                             transitionSpec = {
                                 val editor =
                                     targetState is Route.Editor || initialState is Route.Editor
                                 val search =
                                     targetState is Route.Search || initialState is Route.Search
+                                // 与后台 Web 同一套换页：前进从右侧推入 32dp、返回从左侧回来（push-in / push-back），
+                                // 旧页 110ms 先淡出（is-leaving），新页稍晚 60ms 浮现，两页不在中间糊成一片
+                                val push = with(pushDensity) { Choreo.push.roundToPx() }
+                                val pane24 = with(pushDensity) { 24.dp.roundToPx() }
+                                val leave =
+                                    fadeOut(
+                                        androidx.compose.animation.core.tween(
+                                            Choreo.LEAVE_MS,
+                                            easing = Easing.emphasizedAccelerate,
+                                        )
+                                    )
+                                val arrive =
+                                    fadeIn(
+                                        androidx.compose.animation.core.tween(
+                                            Choreo.PAGE_IN_MS - Choreo.TOOLS_DELAY_MS,
+                                            delayMillis = Choreo.TOOLS_DELAY_MS,
+                                            easing = Easing.emphasizedDecelerate,
+                                        )
+                                    )
+                                // 只有“列表卡片 → 详情”的打开和“详情 → 列表卡片”的返回走卡片变换；
+                                // 从详情再进下一页、或从下一页回到详情，都按普通换页推入推出
+                                val morph =
+                                    !pane &&
+                                        if (nav.forward.value)
+                                            com.tomato.miaoji.ui.screens.feed.feedMorphs(targetState)
+                                        else com.tomato.miaoji.ui.screens.feed.feedMorphs(initialState)
                                 when {
                                     reduce -> EnterTransition.None.togetherWith(ExitTransition.None)
-                                    editor || search || pane ->
+                                    // 喵见卡片 ⇄ 详情：详情页自己从卡片长出、缩回卡片（feedCardMorph），
+                                    // 下层页面原样留着直到变换结束，不再整页淡入淡出
+                                    morph ->
+                                        EnterTransition.None.togetherWith(
+                                            if (nav.forward.value) com.tomato.miaoji.ui.screens.feed.morphHoldOpen
+                                            else com.tomato.miaoji.ui.screens.feed.morphHold
+                                        )
+                                    editor || search ->
                                         fadeIn(Motion.enter(300))
                                             .togetherWith(fadeOut(Motion.exit(150)))
+                                    // 宽屏右侧详情：同 Web 详情面板 pane-in，从右侧 24dp 滑入
+                                    pane ->
+                                        (slideInHorizontally(Motion.offsetSpatial) { pane24 } +
+                                                arrive)
+                                            .togetherWith(leave)
+                                    // M3 Expressive 换页：新页从右侧 18% 处带弹簧推入并从 94% 放大，旧页向左让出 8%、
+                                    // 缩到 96% 并淡去，像一张卡片压上另一张；返回整套反过来。位移和缩放走空间弹簧，
+                                    // 中途反向（连点返回、预测返回取消）从当前画面接着走，不会跳回起点
                                     nav.forward.value ->
-                                        (slideInHorizontally(Motion.offsetSpatial) { it / 4 } +
-                                                fadeIn(Motion.defaultEffects()))
+                                        (slideInHorizontally(Motion.offsetSpatial) { (it * PageEnterShift).toInt() } +
+                                                scaleIn(Motion.defaultSpatial(), initialScale = PageEnterScale) +
+                                                arrive)
                                             .togetherWith(
                                                 slideOutHorizontally(Motion.offsetSpatial) {
-                                                    -it / 8
+                                                    -(it * PageExitShift).toInt()
                                                 } +
-                                                    fadeOut(Motion.fastEffects()) +
-                                                    scaleOut(Motion.defaultSpatial(), 0.96f)
+                                                    scaleOut(Motion.defaultSpatial(), targetScale = PageExitScale) +
+                                                    leave
                                             )
                                     else ->
-                                        (slideInHorizontally(Motion.offsetSpatial) { -it / 8 } +
-                                                fadeIn(Motion.defaultEffects()) +
-                                                scaleIn(Motion.defaultSpatial(), 0.96f))
+                                        (slideInHorizontally(Motion.offsetSpatial) { -(it * PageExitShift).toInt() } +
+                                                scaleIn(Motion.defaultSpatial(), initialScale = PageExitScale) +
+                                                arrive)
                                             .togetherWith(
                                                 slideOutHorizontally(Motion.offsetSpatial) {
-                                                    it / 4
-                                                } + fadeOut(Motion.fastEffects())
+                                                    (it * PageEnterShift).toInt()
+                                                } +
+                                                    scaleOut(Motion.defaultSpatial(), targetScale = PageEnterScale) +
+                                                    leave
                                             )
                                 }.apply { targetContentZIndex = nav.stack.size.toFloat() }
                             },
@@ -366,9 +422,9 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
                                                 Easing.emphasizedDecelerate.transform(
                                                     backProgress.value
                                                 )
-                                            scaleX = 1f - 0.08f * p
+                                            scaleX = 1f - 0.1f * p
                                             scaleY = scaleX
-                                            translationX = 24.dp.toPx() * p
+                                            translationX = 32.dp.toPx() * p
                                             shape = RoundedCornerShape(Radius.xxl * p)
                                             clip = true
                                         }
@@ -447,6 +503,11 @@ private fun AppRoot(incoming: androidx.compose.runtime.MutableState<Intent?>) {
 // 启动后多久提示开启悬浮快记，避开更新弹窗和新手引导的第一眼
 private const val FloatHintDelay = 4000L
 
+private const val PageEnterShift = 0.18f
+private const val PageExitShift = 0.08f
+private const val PageEnterScale = 0.94f
+private const val PageExitScale = 0.96f
+
 @Composable
 private fun PanePlaceholder() {
     com.tomato.miaoji.ui.kit.EmptyState(
@@ -502,5 +563,11 @@ internal fun Screen(route: Route) {
         Route.DevOptions -> com.tomato.miaoji.ui.screens.DevOptionsScreen()
         Route.Data -> com.tomato.miaoji.ui.screens.DataScreen()
         is Route.Scan -> com.tomato.miaoji.ui.screens.ScanScreen(route)
+        is Route.FeedPost -> com.tomato.miaoji.ui.screens.feed.FeedPostScreen(route)
+        is Route.FeedUser -> com.tomato.miaoji.ui.screens.feed.FeedUserScreen(route.uid)
+        is Route.FeedTopic -> com.tomato.miaoji.ui.screens.feed.FeedTopicScreen(route.name)
+        is Route.FeedPeople -> com.tomato.miaoji.ui.screens.feed.FeedPeopleScreen(route.uid, route.followers)
+        Route.FeedNotices -> com.tomato.miaoji.ui.screens.feed.FeedNoticesScreen()
+        is Route.FeedSearch -> com.tomato.miaoji.ui.screens.feed.FeedSearchScreen(route.query)
     }
 }

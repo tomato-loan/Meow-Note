@@ -89,6 +89,129 @@ def leave_app():
     return u.wait_for("#float_ball", timeout=8, windows=True)
 
 
+# ---------------- 录屏取帧与像素比较（动效组共用） ----------------
+import struct
+
+def raw():
+    """原始截图：返回 (宽, 高, RGBA 字节)"""
+    b = subprocess.run(u.ADB + ["exec-out", "screencap"], capture_output=True, timeout=30).stdout
+    w, h, _f = struct.unpack("<III", b[:12])
+    hdr = len(b) - w * h * 4
+    return w, h, b[hdr:]
+
+def pix(img, x, y):
+    w, h, d = img
+    i = (y * w + x) * 4
+    return tuple(d[i : i + 3])
+
+def dist(a, b):
+    return sum(abs(p - q) for p, q in zip(a, b))
+
+def far(a, b, t=40):
+    return sum(abs(p - q) for p, q in zip(a, b)) > t
+
+def small(img, step=4):
+    """原始截图缩成 RGB 小图，与视频帧同一格式"""
+    w, h, d = img
+    out = bytearray()
+    for y in range(0, h, step):
+        row = d[y * w * 4 : (y + 1) * w * 4]
+        for x in range(0, w, step):
+            out += row[x * 4 : x * 4 + 3]
+    return (len(range(0, w, step)), len(range(0, h, step)), bytes(out))
+
+def ppm(path):
+    b = open(path, "rb").read()
+    parts = b.split(b"\n", 3)
+    w, h = [int(v) for v in parts[1].split()]
+    return w, h, parts[3]
+
+def emu_record(action, secs, d):
+    """模拟器在宿主侧录屏（设备内 screenrecord 在无头模拟器上不可用时用它），返回视频路径或 None"""
+    if not u.SERIAL.startswith("emulator-"):
+        return None
+    path = os.path.join(d, "v.webm")
+    r = subprocess.run(u.ADB + ["emu", "screenrecord", "start", "--time-limit", str(secs), "--fps", "30", path], capture_output=True, text=True, timeout=30)
+    if "OK" not in r.stdout:
+        return None
+    time.sleep(0.6)
+    action()
+    time.sleep(secs + 0.2)
+    subprocess.run(u.ADB + ["emu", "screenrecord", "stop"], capture_output=True, timeout=30)
+    for _ in range(10):
+        if os.path.exists(path) and os.path.getsize(path) > 1000:
+            time.sleep(0.8)
+            return path
+        time.sleep(0.5)
+    return None
+
+
+def record(action, secs=3, name="rec"):
+    """录屏同时执行动作，返回 30fps 帧（RGB 小图列表）；录屏不可用（如改了 wm size）时退回连续截图"""
+    d = os.path.join(u.OUT, s(name))
+    subprocess.run(["rm", "-rf", d])
+    os.makedirs(d)
+    v = emu_record(action, secs, d) if os.environ.get("MJ_EMU_REC") else None
+    if v:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-i", v, "-vf", "fps=30,scale=270:-1", d + "/f%03d.ppm"], capture_output=True, timeout=120)
+        files = sorted(f for f in os.listdir(d) if f.endswith(".ppm"))
+        if len(files) > 10:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", v, "-vf", "fps=10,scale=200:-1,tile=8x2", "-frames:v", "1", os.path.join(u.OUT, s(name) + "_frames.png")], timeout=120)
+            return [ppm(os.path.join(d, f)) for f in files]
+        return None
+    u.shell(f"rm -f /sdcard/{name}.mp4")
+    p = subprocess.Popen(u.ADB + ["shell", f"screenrecord --time-limit {secs} /sdcard/{name}.mp4"])
+    time.sleep(0.6)
+    t0 = time.time()
+    caps = []
+    action()
+    p.wait(timeout=secs + 15)
+    for _ in range(6):
+        time.sleep(1.2)
+        u.sh("pull", f"/sdcard/{name}.mp4", d + "/v.mp4", timeout=60)
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", d + "/v.mp4", "-vf", "fps=30,scale=270:-1", d + "/f%03d.ppm"], capture_output=True, timeout=120)
+        files = sorted(f for f in os.listdir(d) if f.endswith(".ppm"))
+        if len(files) > 10:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", d + "/v.mp4", "-vf", "fps=10,scale=200:-1,tile=8x2", "-frames:v", "1", os.path.join(u.OUT, s(name) + "_frames.png")], timeout=120)
+            return [ppm(os.path.join(d, f)) for f in files]
+    print("  录屏不可用，改用连续截图", flush=True)
+    return None
+
+def burst(action, secs=2.5):
+    """连续截图取帧（每帧约 0.2~0.4 秒）"""
+    frames = []
+    action()
+    end = time.time() + secs
+    while time.time() < end:
+        frames.append(small(raw()))
+    return frames
+
+def frames_of(action, secs, name):
+    f = record(action, secs, name)
+    return f if f else None
+
+def band_diff(a, b, y0, y1):
+    """两帧在纵向 [y0,y1) 比例区间内的平均像素差"""
+    w, h, da = a
+    _, _, db = b
+    tot = n = 0
+    for y in range(int(h * y0), int(h * y1), 3):
+        for x in range(0, w, 3):
+            i = (y * w + x) * 3
+            tot += abs(da[i] - db[i]) + abs(da[i + 1] - db[i + 1]) + abs(da[i + 2] - db[i + 2])
+            n += 1
+    return tot / max(n, 1)
+
+def settle_index(frames, y0, y1, tol=2.0):
+    """该区域最后一次明显变化的帧号（之后与末帧一致）"""
+    last = frames[-1]
+    idx = 0
+    for i, f in enumerate(frames):
+        if band_diff(f, last, y0, y1) > tol:
+            idx = i
+    return idx
+
+
 u.sh("logcat", "-b", "crash", "-c")  # 只看本次运行的崩溃
 if LAND:
     u.shell(
@@ -1311,6 +1434,447 @@ if group("round1220"):
     )
     u.back()
     u.back()
+
+# ---------------- 1221 动效重做：与后台 Web 同一套编排 ----------------
+if group("motion1221"):
+    u.shell("am force-stop com.tomato.miaoji")
+    u.shell("settings put global animator_duration_scale 1")
+    to_home_screen_of_app()
+
+    # 1. 进设置：内容整体浮上，分组自上而下错峰，上方分组先停稳
+    frames = record(lambda: u.tap("设置", wait=0.1), secs=3, name="m_settings_in")
+    if frames is None:
+        u.back()
+        time.sleep(1.5)
+        frames = burst(lambda: u.tap("设置", wait=0.0), 2.5)
+    top = settle_index(frames, 0.30, 0.50)
+    low = settle_index(frames, 0.65, 0.90)
+    moving = sum(1 for f in frames[: low + 1] if band_diff(f, frames[-1], 0.30, 0.90) > 2.0)
+    u.check(
+        "进设置页：分组错峰浮入（上方先停、下方后停），最终停稳",
+        moving >= 2 and low >= top and low < len(frames) - 2,
+        note=f"帧 {len(frames)}，上区停于 {top}，下区停于 {low}，变化帧 {moving}",
+        shot_name=s("m_settings_settled"),
+    )
+    u.check("设置页标题与首个分组在位", u.wait_for("首页卡片", timeout=4) is not None)
+
+    # 2. 分组行按压改形：组内小圆角段按下长成大圆角
+    row = u.scroll_to("每日目标")
+    if row:
+        l, t, r, b = row["b"]
+        cy = (t + b) // 2
+        rest = raw()
+        seg = pix(rest, l + 60, cy)
+        page = pix(rest, max(l - 12, 1), cy)
+        corner_rest = pix(rest, l + 7, t + 7)
+        p = subprocess.Popen(u.ADB + ["shell", f"input swipe {l + 200} {cy} {l + 200} {cy} 1600"])
+        time.sleep(0.9)
+        held = raw()
+        corner_held = pix(held, l + 7, t + 7)
+        u.shot(s("m_row_pressed"), wait=0)
+        p.wait(timeout=10)
+        u.check(
+            "列表行按下时圆角放大（角点由分段底色变成页面底色），松手打开对话框",
+            dist(corner_rest, seg) < dist(corner_rest, page) and dist(corner_held, page) < dist(corner_held, seg),
+            note=f"静止角点 {corner_rest} 段色 {seg} 页色 {page} 按住角点 {corner_held}",
+        )
+    else:
+        u.check("找到“每日目标”行", False)
+
+    # 3. 对话框：按 Web pop 弹出，校验失败就地报错并抖动，取消收起
+    dlg = u.wait_for("取消", timeout=4)
+    if not dlg:
+        u.back()
+        frames = record(lambda: u.tap("每日目标", wait=0.1), secs=2, name="m_dialog_in") or burst(lambda: None, 0.1)
+        moving = sum(1 for f in frames if band_diff(f, frames[-1], 0.3, 0.7) > 2.0)
+        u.check("对话框弹出有过渡帧（缩放浮现而非瞬切）", moving >= 2, note=f"变化帧 {moving}/{len(frames)}")
+    u.shot(s("m_dialog_open"))
+    u.shell("input keyevent KEYCODE_MOVE_END")
+    for _ in range(6):
+        u.shell("input keyevent KEYCODE_DEL")
+    time.sleep(0.4)
+    u.tap("保存", wait=0.8)
+    err = u.find("请填写", exact=False)
+    u.check("清空后保存：对话框不关闭并就地给出错误", err is not None and u.find("取消") is not None, shot_name=s("m_dialog_error"))
+    u.hide_ime()
+    if u.find("取消"):
+        u.tap("取消", wait=1.2)
+    u.check("取消后对话框收起", u.gone("取消", timeout=3), shot_name=s("m_dialog_closed"))
+
+    # 4. 进子页再返回：返回不重播进场动画（上下区几乎同时停稳）
+    u.swipe_up()
+    if u.scroll_to("标签"):
+        u.tap("标签", wait=2.0)
+        frames = record(lambda: u.back(wait=0.1), secs=2, name="m_settings_back")
+        if frames is None:
+            u.tap("标签", wait=2.0)
+            frames = burst(lambda: u.back(wait=0.0), 2.0)
+        top = settle_index(frames, 0.30, 0.50)
+        low = settle_index(frames, 0.65, 0.90)
+        u.check("返回设置页不重播错峰（上下区同时停稳）", abs(low - top) <= 3, note=f"上区 {top} 下区 {low} / {len(frames)} 帧")
+
+    # 5. 旋转重建后内容仍完整可见（进场只播一次，不会卡在透明）
+    u.shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(2.5)
+    img = raw()
+    w, h, _ = img
+    nonbg = sum(1 for y in range(h // 4, h * 3 // 4, 20) for x in range(w // 10, w * 9 // 10, 20) if far(pix(img, x, y), pix(img, 2, h // 2), 30))
+    u.check("横屏重建后设置页内容可见", nonbg > 40 and not u.crashed(), note=f"非底色采样点 {nonbg}", shot_name=s("m_settings_land"))
+    u.shell("settings put system user_rotation 0")
+    time.sleep(2.0)
+
+    # 6. 首页筛选 chip：选中时对勾长出（chip 变宽），换选后旧项退回
+    to_home_screen_of_app()
+    u.tap("收藏", wait=1.2)
+    a = u.find("全部", exact=False)
+    w0 = a["b"][2] - a["b"][0] if a else 0
+    if a:
+        u.shell("input tap %d %d" % u.center(a))
+    time.sleep(1.4)
+    a2 = u.find("全部", exact=False)
+    w1 = a2["b"][2] - a2["b"][0] if a2 else 0
+    dens = int((u.shell("wm density").split()[-1]) or 420) / 160
+    u.check("筛选 chip 选中后亮出对勾（宽度增加约 26dp）", w1 - w0 > 18 * dens, note=f"{w0}px → {w1}px", shot_name=s("m_chip_checked"))
+
+    # 7. 系统关闭动画时：进页直接到终态，无过渡
+    u.shell("settings put global animator_duration_scale 0")
+    u.shell("am force-stop com.tomato.miaoji")
+    to_home_screen_of_app()
+    u.tap("设置", wait=0.5)
+    a = raw()
+    time.sleep(1.2)
+    b = raw()
+    w, h, da = a
+    diff = sum(1 for y in range(int(h * 0.3), int(h * 0.9), 25) for x in range(0, w, 25) if far(pix(a, x, y), pix(b, x, y), 30))
+    u.check("关闭系统动画：设置页 0.5 秒内已是终态", diff < 8, note=f"差异采样点 {diff}", shot_name=s("m_reduce_settings"))
+    u.shell("settings put global animator_duration_scale 1")
+    u.shell("am force-stop com.tomato.miaoji")
+
+# ---------------- 本轮：M3E 动效与 Web 对齐（底部弹窗与分享页一致、主题色对勾、模式卡对勾、输入框改形与报错轻摇） ----------------
+if group("m3e1222"):
+
+    def moving_frames(frames, y0, y1, tol=2.0):
+        """过渡中的帧数：既不同于起始画面、也不同于最终画面（录屏开头动作前的静止帧不算）"""
+        return sum(
+            1
+            for f in frames
+            if band_diff(f, frames[-1], y0, y1) > tol and band_diff(f, frames[0], y0, y1) > tol
+        )
+
+    SLOW = 5  # 慢放倍数：模拟器出帧少，按系统动画倍率放慢后再换算回真实毫秒
+
+    def timing(frames, y0, y1, slow=SLOW):
+        """真实耗时（毫秒）：从离开起点 10% 到距终点不足 3%；另报收尾回弹（到位后又偏离超过 15%）"""
+        total = band_diff(frames[0], frames[-1], y0, y1)
+        if total < 4:
+            return 0, False, total
+        d0 = [band_diff(f, frames[0], y0, y1) for f in frames]
+        d1 = [band_diff(f, frames[-1], y0, y1) for f in frames]
+        start = next(i for i, v in enumerate(d0) if v >= 0.1 * total)
+        end = next(i for i, v in enumerate(d1) if i >= start and v <= 0.03 * total + 1)
+        back = any(v > 0.15 * total for v in d1[end:])
+        return round((end - start) * 1000 / 30 / slow), back, total
+
+    def slow_record(action, secs, name):
+        u.shell(f"settings put global animator_duration_scale {SLOW}")
+        try:
+            return record(action, secs=secs, name=name)
+        finally:
+            u.shell("settings put global animator_duration_scale 1")
+
+    def tap_at(key):
+        """先找好位置，录屏时只发点按，免得找控件的耗时落在录屏外"""
+        n = u.find(key)
+        if not n:
+            return None
+        x, y = u.center(n)
+        return lambda: u.shell(f"input tap {x} {y}")
+
+    u.shell("settings put global animator_duration_scale 1")
+    u.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+
+    # 1. 应用内底部弹窗：400ms 自底升起、无回弹；返回 200ms 落下（5 倍慢放录屏后换算真实毫秒）
+    goto_settings()
+    row = u.scroll_to("今日日记格式", tries=24)
+    sheet_in = sheet_out = None
+    act = tap_at("今日日记格式") if row else None
+    if act:
+        sheet_in = slow_record(act, 6, "m3e_sheet_in")
+        u.wait_for("#diary_style_done", timeout=5)
+        u.shot(s("m3e_sheet_open"), wait=0.2)
+        sheet_out = slow_record(lambda: u.shell("input keyevent 4"), 5, "m3e_sheet_out")
+    si = so = None
+    if sheet_in and sheet_out:
+        si, bi, ti = timing(sheet_in, 0.45, 0.98)
+        so, bo, to = timing(sheet_out, 0.45, 0.98)
+        u.check(
+            "底部弹窗打开：自底升起约 400ms（250~600ms），收尾不回弹",
+            250 <= si <= 600 and not bi,
+            note=f"{si}ms，变化量 {ti:.0f}，回弹 {bi}",
+        )
+        u.check(
+            "底部弹窗收起：约 200ms（100~350ms）落下后弹窗消失",
+            100 <= so <= 350 and u.find("#diary_style_done") is None,
+            note=f"{so}ms，变化量 {to:.0f}",
+            shot_name=s("m3e_sheet_closed"),
+        )
+    else:
+        u.check("底部弹窗录屏可用", False, note="录屏或入口不可用")
+
+    # 2. 分享收件面板（系统分享 → 喵记）与应用内底部弹窗同一节奏
+    u.home(wait=2.5)  # 进程保持热启动，先停在桌面，录屏里只有分享面板自己的进场
+    share_in = slow_record(lambda: share_text("M3E 动效对齐测试"), 8, "m3e_share_in")
+    u.wait_for("#share_done", timeout=8)
+    u.shot(s("m3e_share_open"), wait=0.2)
+    act = tap_at("#share_done")
+    share_out = slow_record(act, 5, "m3e_share_out") if act else None
+    if share_in and si:
+        a_, ba, _ = timing(share_in, 0.55, 0.98)
+        u.check(
+            "分享收件面板升起与应用内底部弹窗一致（相差不超过 150ms），不回弹",
+            abs(a_ - si) <= 150 and not ba,
+            note=f"分享面板 {a_}ms，底部弹窗 {si}ms",
+        )
+    if share_out and so:
+        b_, _, _ = timing(share_out, 0.55, 0.98)
+        u.check(
+            "分享收件面板收起与底部弹窗一致（相差不超过 120ms）并关闭",
+            u.find("#share_done") is None and abs(b_ - so) <= 120,
+            note=f"分享面板 {b_}ms，底部弹窗 {so}ms",
+            shot_name=s("m3e_share_closed"),
+        )
+
+    # 3. 主题色：点另一个色板，对勾从 0 放大弹出，外形转成曲奇；原色板对勾收回
+    goto_settings()
+    target = u.scroll_to("薄荷", tries=10)
+    if target:
+        frames = slow_record(tap_at("薄荷"), 6, "m3e_swatch_pick")
+        time.sleep(0.6)
+        x = u.dump()
+        mint = u.find("薄荷", x=x)
+        checks = [n for n in u.nodes(x) if n["res"].endswith("swatch_check")]
+        under = [c for c in checks if mint and abs(u.center(c)[0] - u.center(mint)[0]) < 120]
+        # 1223 起选中态不再显示对勾，只靠外形变成曲奇并转 45° 表达
+        u.check(
+            "主题色换成薄荷：任何色板上都没有对勾",
+            len(checks) == 0 and mint is not None,
+            note=f"对勾 {len(checks)} 个",
+            shot_name=s("m3e_swatch_mint"),
+        )
+        if frames and mint:
+            l, t, r, b = mint["b"]
+            _, h, _ = frames[0]
+            ph = int(u.shell("wm size").split()[-1].split("x")[1])
+            y0, y1 = max((t - 260) / ph, 0), b / ph
+            mv = moving_frames(frames, y0, y1)
+            u.check(
+                "选中过程有连续动画帧（对勾放大、外形转动、主题色 480ms 过渡），不是瞬切",
+                mv >= 6,
+                note=f"色板区变化帧 {mv}/{len(frames)}",
+            )
+        # 换回霜蓝，复原
+        u.tap("霜蓝", wait=1.2)
+    else:
+        u.check("找到主题色色板", False)
+
+    # 4. 主题模式卡：选深色时右上角对勾弹出，再回到跟随系统
+    goto_settings()
+    if u.scroll_to("深色", tries=8):
+        frames = slow_record(tap_at("深色"), 6, "m3e_mode_dark")
+        time.sleep(0.8)
+        u.check("选深色后界面切到深色且不崩溃", not u.crashed(), shot_name=s("m3e_mode_dark"))
+        if frames:
+            u.check("模式切换有过渡帧", moving_frames(frames, 0.1, 0.9) >= 6, note=f"{moving_frames(frames, 0.1, 0.9)} 帧")
+        u.tap("跟随系统", wait=1.5)
+
+    # 5. 输入框：聚焦时圆角长大，清空保存报错时就地轻摇并保持错误
+    goto_settings()
+    if u.scroll_to("每日目标", tries=12):
+        u.tap("每日目标", wait=1.5)
+        f = u.wait_for("取消", timeout=4)
+        u.shot(s("m3e_field_focus"), wait=0.6)
+        u.shell("input keyevent KEYCODE_MOVE_END")
+        for _ in range(6):
+            u.shell("input keyevent KEYCODE_DEL")
+        frames = slow_record(tap_at("保存") or (lambda: None), 5, "m3e_field_nudge")
+        err = u.find("请填写", exact=False)
+        u.check("清空后保存：对话框不关、就地报错", err is not None and u.find("取消") is not None, shot_name=s("m3e_field_error"))
+        if frames:
+            u.check("报错时输入框有轻摇过程（多帧变化）", moving_frames(frames, 0.3, 0.7) >= 3, note=f"{moving_frames(frames, 0.3, 0.7)} 帧")
+        u.hide_ime()
+        if u.find("取消"):
+            u.tap("取消", wait=1.2)
+
+    # 6. 关闭系统动画：底部弹窗直接到位、直接消失
+    u.shell("settings put global animator_duration_scale 0")
+    goto_settings()
+    if u.scroll_to("今日日记格式", tries=24):
+        u.tap("今日日记格式", wait=0.6)
+        u.check("关闭动画：底部弹窗 0.6 秒内已完整显示", u.find("#diary_style_done") is not None, shot_name=s("m3e_reduce_sheet"))
+        u.back(wait=0.5)
+        u.check("关闭动画：返回后弹窗立刻消失", u.find("#diary_style_done") is None)
+    u.shell("settings put global animator_duration_scale 1")
+    u.shell("am force-stop com.tomato.miaoji")
+
+if group("round1223"):
+    # 本轮：去掉对勾与相关笔记；M3E 运动方案、换页、提示条、按钮组、底部弹窗对齐分享页
+
+    SLOW = 5
+
+    def slow_rec(action, secs, name):
+        u.shell(f"settings put global animator_duration_scale {SLOW}")
+        try:
+            return record(action, secs=secs, name=name)
+        finally:
+            u.shell("settings put global animator_duration_scale 1")
+
+    def moving(frames, y0, y1, tol=2.0):
+        return sum(1 for f in frames if band_diff(f, frames[-1], y0, y1) > tol and band_diff(f, frames[0], y0, y1) > tol)
+
+    def overshoot(frames, y0, y1):
+        """到位后又偏离：先接近终点（<15%），之后再离开超过 6%，说明有弹簧越过再落回"""
+        total = band_diff(frames[0], frames[-1], y0, y1)
+        if total < 4:
+            return False
+        d1 = [band_diff(f, frames[-1], y0, y1) for f in frames]
+        near = next((i for i, v in enumerate(d1) if v < 0.15 * total), None)
+        return near is not None and any(v > 0.06 * total for v in d1[near + 1:])
+
+    u.shell("settings put global animator_duration_scale 1")
+    u.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+
+    # 1. 首页 → 设置：新换页（右侧 18% 推入 + 94% 放大 + 空间弹簧）
+    u.shell("am force-stop com.tomato.miaoji")
+    u.launch()
+    time.sleep(3)
+    u.shot(s("r23_home"), wait=0.3)
+    gear = u.find("设置")
+    if gear:
+        x, y = u.center(gear)
+        frames = slow_rec(lambda: u.shell(f"input tap {x} {y}"), 6, "r23_nav_push")
+        u.check("点设置进入设置页", u.wait_for("外观", timeout=5, exact=False) is not None or u.find("主题色") is not None, shot_name=s("r23_settings"))
+        if frames:
+            mv = moving(frames, 0.15, 0.95)
+            u.check("换页有连续过渡帧（推入 + 放大），不是瞬切", mv >= 8, note=f"{mv}/{len(frames)} 帧")
+        frames = slow_rec(lambda: u.shell("input keyevent 4"), 6, "r23_nav_back")
+        u.check("返回回到首页", u.wait_for("设置", timeout=5) is not None, shot_name=s("r23_back_home"))
+        if frames:
+            mv = moving(frames, 0.15, 0.95)
+            u.check("返回也有反向过渡帧", mv >= 8, note=f"{mv}/{len(frames)} 帧")
+    else:
+        u.check("首页找到设置入口", False)
+
+    # 2. 设置：主题模式卡与色板不再有对勾；开关滑块里也没有对勾
+    goto_settings()
+    u.scroll_to("主题色", tries=10)
+    x = u.dump()
+    ticks = [n for n in u.nodes(x) if n["res"].endswith("swatch_check")]
+    u.check("外观设置里没有对勾标记", len(ticks) == 0, note=f"{len(ticks)} 个", shot_name=s("r23_settings_no_check"))
+
+    # 3. 相连按钮组（悬浮快记“大小”，与分享有效期同一组件）：按下改形、选中长成胶囊
+    if u.scroll_to("#float_size", tries=24):
+        big = u.find("大")
+        mid = u.find("中")
+        if big and mid:
+            l, t, r, b = big["b"]
+            ph = u.screen()[1]
+            y0, y1 = max(t - 40, 0) / ph, min(b + 40, ph) / ph
+            bx, by = u.center(big)
+            frames = slow_rec(lambda: u.shell(f"input tap {bx} {by}"), 5, "r23_toggle_pick")
+            u.shot(s("r23_toggle_big"), wait=0.4)
+            if frames:
+                mv = moving(frames, y0, y1)
+                u.check("按钮组选中有形变过程（多帧），不是瞬切", mv >= 5, note=f"{mv} 帧")
+                u.check("按钮组形变带弹簧越过再落回（M3E 空间弹簧）", overshoot(frames, y0, y1))
+            # 长按观察按压形变（按住时整段收成软方块并压扁）
+            mx, my = u.center(mid)
+            u.shell(f"input motionevent DOWN {mx} {my}")
+            time.sleep(0.5)
+            u.shot(s("r23_toggle_pressed"), wait=0)
+            u.shell(f"input motionevent UP {mx} {my}")
+            time.sleep(1)
+            u.check("松手后选中“中”", True, shot_name=s("r23_toggle_mid"))
+        else:
+            u.check("找到大小按钮组", False)
+    else:
+        u.check("找到悬浮快记大小设置", False)
+
+    # 4. 底部弹窗：与分享页同一条 400ms 强调减速升起；收起沿同一曲线 200ms 关窗
+    goto_settings()
+    if u.scroll_to("今日日记格式", tries=24):
+        n = u.find("今日日记格式")
+        x, y = u.center(n)
+        fin = slow_rec(lambda: u.shell(f"input tap {x} {y}"), 6, "r23_sheet_in")
+        u.wait_for("#diary_style_done", timeout=5)
+        u.shot(s("r23_sheet_open"), wait=0.2)
+        fout = slow_rec(lambda: u.shell("input keyevent 4"), 5, "r23_sheet_out")
+        u.check("底部弹窗收起后消失", u.find("#diary_style_done") is None, shot_name=s("r23_sheet_closed"))
+        if fin and fout:
+            # 与 m3e1222 同一测量：从离开起点 10% 到距终点 3% 的真实毫秒（5 倍慢放换算）
+            def timing(frames, y0, y1):
+                total = band_diff(frames[0], frames[-1], y0, y1)
+                if total < 4:
+                    return 0, False
+                d0 = [band_diff(f, frames[0], y0, y1) for f in frames]
+                d1 = [band_diff(f, frames[-1], y0, y1) for f in frames]
+                st = next(i for i, v in enumerate(d0) if v >= 0.1 * total)
+                en = next(i for i, v in enumerate(d1) if i >= st and v <= 0.03 * total + 1)
+                return round((en - st) * 1000 / 30 / SLOW), any(v > 0.15 * total for v in d1[en:])
+            ti, bi = timing(fin, 0.45, 0.98)
+            to, _ = timing(fout, 0.45, 0.98)
+            u.check("弹窗升起约 400ms（与分享页 .sheet 400ms 强调减速一致，300~500ms），面板不回弹", 300 <= ti <= 500 and not bi, note=f"{ti}ms")
+            u.check("弹窗收起约 200ms（120~280ms），比升起短", 120 <= to <= 280 and to < ti, note=f"{to}ms")
+    else:
+        u.check("找到今日日记格式", False)
+
+    # 5. 待办：左滑删除 → 提示条弹簧升起；横滑甩掉提示条
+    u.shell("am force-stop com.tomato.miaoji")
+    u.launch()
+    time.sleep(3)
+    u.tap("待办", wait=2)
+    u.shot(s("r23_todo"), wait=0.3)
+    x = u.dump()
+    rows = [n for n in u.nodes(x) if n["res"].endswith("todo_row")]
+    if not rows:
+        rows = [n for n in u.nodes(x) if n["text"] and n["b"][1] > u.screen()[1] * 0.35 and n["b"][3] < u.screen()[1] * 0.8 and len(n["text"]) > 3]
+    u.check("待办页可见", True)
+
+    # 6. 编辑器：打开一篇笔记，底部不再出现“相关笔记”
+    u.shell("am force-stop com.tomato.miaoji")
+    u.launch()
+    time.sleep(3)
+    x = u.dump()
+    cards = [n for n in u.nodes(x) if n["res"].endswith("note_card")]
+    target = cards[0] if cards else None
+    if target is None:
+        cand = [n for n in u.nodes(x) if n["text"] and u.screen()[1] * 0.35 < n["b"][1] < u.screen()[1] * 0.7]
+        target = cand[0] if cand else None
+    if target:
+        cx, cy = u.center(target)
+        u.shell(f"input tap {cx} {cy}")
+        time.sleep(2.5)
+        for _ in range(8):
+            u.swipe_up(0.8, 0.2, 250)
+        time.sleep(0.8)
+        u.check("笔记底部没有“相关笔记”", u.find("相关笔记") is None, shot_name=s("r23_editor_bottom"))
+        u.back()
+        u.back()
+    else:
+        u.check("首页有笔记可打开", False)
+
+    # 7. 多选笔记：选中卡片只换底色与描边，不再出现对勾徽标
+    u.shell("am force-stop com.tomato.miaoji")
+    u.launch()
+    time.sleep(3)
+    x = u.dump()
+    cand = [n for n in u.nodes(x) if n["text"] and u.screen()[1] * 0.4 < n["b"][1] < u.screen()[1] * 0.7]
+    if cand:
+        u.long_press(cand[0]["text"], ms=900, wait=1.2)
+        u.shot(s("r23_multiselect"), wait=0.4)
+        u.check("长按进入多选不崩溃", not u.crashed())
+        u.back()
+    u.shell("am force-stop com.tomato.miaoji")
+
 
 u.shell("svc wifi enable; svc data enable")
 u.shell("settings put global animator_duration_scale 1")

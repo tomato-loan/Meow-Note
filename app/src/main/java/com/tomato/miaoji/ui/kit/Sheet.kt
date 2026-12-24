@@ -2,6 +2,8 @@ package com.tomato.miaoji.ui.kit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -56,7 +58,9 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tomato.miaoji.ui.theme.Choreo
 import com.tomato.miaoji.ui.theme.Dim
+import com.tomato.miaoji.ui.theme.Easing
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
@@ -73,6 +77,9 @@ internal constructor(
     private val inline: Boolean = false,
 ) {
     internal val offset = Animatable(1f)
+    // 遮罩单独走 200ms 线性淡入淡出（分享页 dialog::backdrop），拖动时再按面板位置变淡
+    internal val scrim = Animatable(0f)
+    internal var reduce = false
     internal var height by mutableFloatStateOf(0f)
     internal var closing by mutableStateOf(false)
     internal var dragging by mutableStateOf(false)
@@ -90,9 +97,31 @@ internal constructor(
             return
         }
         scope.launch {
-            offset.animateTo(1f, Motion.fastSpatial())
+            if (reduce) {
+                offset.snapTo(1f)
+                scrim.snapTo(0f)
+            } else {
+                // 与分享页 closeLayer 完全一致：去掉 is-open 后面板沿同一条 400ms 强调减速曲线回落（起步快、不拖泥带水），
+                // 遮罩 200ms 淡出，200ms 时窗口关闭；面板此刻已落下约九成，剩下一小段随窗口一起消失
+                // 用“400ms 曲线的前一半”作 200ms 的缓动，跟随系统动画倍率缩放，不靠固定延时截断
+                launch { scrim.animateTo(0f, tween(Choreo.SCRIM_MS, easing = Easing.cssEase)) }
+                offset.animateTo(1f, tween(Choreo.SHEET_OUT_MS, easing = Easing.sheetDrop))
+            }
             onDismiss()
             then()
+        }
+    }
+
+    // 打开：与分享页底部面板同一条曲线，自底升起不回弹
+    internal suspend fun open() {
+        if (reduce) {
+            offset.snapTo(0f)
+            scrim.snapTo(1f)
+            return
+        }
+        kotlinx.coroutines.coroutineScope {
+            launch { scrim.animateTo(1f, tween(Choreo.SCRIM_MS, easing = Easing.cssEase)) }
+            offset.animateTo(0f, tween(Choreo.SHEET_IN_MS, easing = Easing.emphasizedDecelerate))
         }
     }
 
@@ -195,8 +224,18 @@ fun MiaoSheet(
             ),
     ) {
         BareWindow()
-        BackHandler { state.close() }
-        LaunchedEffect(Unit) { state.offset.animateTo(0f, Motion.defaultSpatial()) }
+        // 预测性返回：返回手势拉动时面板跟着手指往下沉，松手即收起，手势取消则弹回原位
+        androidx.activity.compose.PredictiveBackHandler { events ->
+            try {
+                events.collect { e -> state.offset.snapTo(e.progress * SheetBackPeek) }
+                state.close()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                state.offset.animateTo(0f, Motion.fastSpatial())
+                throw e
+            }
+        }
+        state.reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
+        LaunchedEffect(Unit) { state.open() }
 
         val scheme = MaterialTheme.colorScheme
         val nested =
@@ -245,7 +284,9 @@ fun MiaoSheet(
             val maxH = maxHeight
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = (1f - state.offset.value).coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        alpha = minOf(state.scrim.value, 1f - state.offset.value).coerceIn(0f, 1f)
+                    }
                     .background(scheme.scrim.copy(alpha = ScrimAlpha))
                     .clickable(interactionSource = null, indication = null) { state.close() }
             )
@@ -258,14 +299,14 @@ fun MiaoSheet(
             ) {
                 Surface(
                     color = scheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl),
+                    shape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner),
                     modifier =
                         modifier
-                            .widthIn(max = 640.dp)
+                            .widthIn(max = SheetMaxWidth)
                             .fillMaxWidth()
                             .heightIn(max = maxH)
                             .onSizeChanged { state.height = it.height.toFloat() }
-                            // 弹簧收尾的回弹不越过停靠位置，避免最后一下往上顶再落回、底边露出一条缝
+                            // 拖动松手的弹簧回弹不越过停靠位置，避免最后一下往上顶再落回、底边露出一条缝
                             .graphicsLayer {
                                 translationY =
                                     state.offset.value.coerceAtLeast(0f) *
@@ -285,17 +326,28 @@ fun MiaoSheet(
                         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s),
+                            Modifier.fillMaxWidth().padding(top = Space.m + Space.s, bottom = Space.m),
                             contentAlignment = Alignment.Center,
                         ) {
+                            // 拖动把手：拖住时拉长并加深，松手弹回，告诉手指这块面板正被抓着
+                            val grab by
+                                androidx.compose.animation.core.animateFloatAsState(
+                                    if (state.dragging) 1f else 0f,
+                                    Motion.fastSpatial(),
+                                    label = "grab",
+                                )
+                            // 与分享页 .sheet-handle 同尺寸同色：32×4、outline 60% 透明度
                             Box(
-                                Modifier.size(36.dp, 4.dp)
+                                Modifier.size(32.dp + 16.dp * grab, 4.dp)
                                     .clip(CircleShape)
-                                    .background(scheme.outlineVariant)
+                                    .background(
+                                        scheme.outline.copy(alpha = 0.6f + 0.4f * grab.coerceIn(0f, 1f))
+                                    )
                             )
                         }
                         CompositionLocalProvider(
-                            LocalSegmentColor provides scheme.surfaceContainerHigh
+                            LocalSegmentColor provides scheme.surfaceContainerHigh,
+                            LocalEntrance provides rememberEntrance(),
                         ) {
                             Column(Modifier.weight(1f, fill = false), content = content)
                         }
@@ -306,3 +358,10 @@ fun MiaoSheet(
         }
     }
 }
+
+// 分享页 .sheet：顶角 28px、最宽 560px
+private val SheetCorner = 28.dp
+private val SheetMaxWidth = 560.dp
+
+// 返回手势拉满时面板下沉到自身高度的这个比例
+private const val SheetBackPeek = 0.18f

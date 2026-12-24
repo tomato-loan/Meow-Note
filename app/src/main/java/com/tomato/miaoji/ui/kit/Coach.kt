@@ -5,6 +5,12 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +82,20 @@ fun CoachOverlay(
         )
     val latestReveal by rememberUpdatedState(reveal)
     val safe = WindowInsets.safeDrawing
+    // 打开时遮罩淡入、聚光圈从目标中心张开；每到一步，聚光圈落定后向外扩散一圈光环（只播一次，不循环）
+    val dim = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) { dim.animateTo(1f, androidx.compose.animation.core.tween(320, easing = com.tomato.miaoji.ui.theme.Easing.emphasizedDecelerate)) }
+    val pulse = remember { Animatable(1f) }
+    // 引导卡片跟着聚光圈换位置时弹簧滑过去，不再瞬移
+    val cardPos = remember { Animatable(Offset.Unspecified, Offset.VectorConverter) }
+    val cardTarget = remember { mutableStateOf(Offset.Unspecified) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { cardTarget.value }.collect { t ->
+            if (!t.isSpecified) return@collect
+            if (reduce || !cardPos.value.isSpecified) cardPos.snapTo(t)
+            else launch { cardPos.animateTo(t, Motion.defaultSpatial()) }
+        }
+    }
     LaunchedEffect(step.target) {
         keyboard?.hide()
         latestReveal(step.target)
@@ -83,8 +103,15 @@ fun CoachOverlay(
     LaunchedEffect(step.target, target, origin, pad, reduce) {
         if (target == null || target.isEmpty) return@LaunchedEffect
         val box = target.inflate(pad).translate(-origin)
-        if (reduce || hole.value.isEmpty) hole.snapTo(box)
-        else hole.animateTo(box, Motion.calmSpatial())
+        if (reduce) hole.snapTo(box)
+        else {
+            // 第一次从目标中心的一个点张开，之后在目标之间带弹性滑动并变形
+            if (hole.value.isEmpty) hole.snapTo(Rect(box.center, box.center))
+            pulse.snapTo(1f)
+            hole.animateTo(box, Motion.defaultSpatial())
+            pulse.snapTo(0f)
+            pulse.animateTo(1f, androidx.compose.animation.core.tween(PulseMs, easing = com.tomato.miaoji.ui.theme.Easing.emphasizedDecelerate))
+        }
     }
     fun move(delta: Int) {
         val next = steps.getOrNull(index + delta)
@@ -103,9 +130,9 @@ fun CoachOverlay(
             .semantics { paneTitle = "新手引导" }
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawBehind {
-                drawRect(scheme.scrim.copy(alpha = 0.62f))
+                drawRect(scheme.scrim.copy(alpha = 0.62f * dim.value))
                 val h = hole.value
-                if (!h.isEmpty) {
+                if (h.width > 0f || h.height > 0f) {
                     val radius = CornerRadius(minOf(28.dp.toPx(), h.height / 2f, h.width / 2f))
                     drawRoundRect(
                         Color.Black,
@@ -121,6 +148,19 @@ fun CoachOverlay(
                         radius,
                         style = Stroke(2.dp.toPx()),
                     )
+                    // 扩散光环：从聚光圈边缘向外 14dp，边走边淡
+                    val q = pulse.value
+                    if (q < 1f) {
+                        val grow = 14.dp.toPx() * q
+                        val r = h.inflate(grow)
+                        drawRoundRect(
+                            scheme.primaryContainer.copy(alpha = 0.9f * (1f - q)),
+                            r.topLeft,
+                            r.size,
+                            CornerRadius(minOf(28.dp.toPx() + grow, r.height / 2f, r.width / 2f)),
+                            style = Stroke((3.dp.toPx() * (1f - q)).coerceAtLeast(0.5f)),
+                        )
+                    }
                 }
             }
     ) {
@@ -168,8 +208,18 @@ fun CoachOverlay(
                             below >= above -> h.bottom.roundToInt() + gap
                             else -> h.top.roundToInt() - gap - p.height
                         }
-                    p.place(x, y.coerceIn(top, maxOf(top, bottom - p.height)))
+                    val tgt = Offset(x.toFloat(), y.coerceIn(top, maxOf(top, bottom - p.height)).toFloat())
+                    if (cardTarget.value != tgt) cardTarget.value = tgt
+                    val at = cardPos.value.takeIf { it.isSpecified } ?: tgt
+                    p.place(at.x.roundToInt(), at.y.roundToInt())
                 }
+            }
+            .graphicsLayer {
+                // 卡片随遮罩一起浮现：从略小处放大
+                alpha = dim.value
+                val k = 0.92f + 0.08f * dim.value
+                scaleX = k
+                scaleY = k
             },
             shape = RoundedCornerShape(Radius.xl),
             color = scheme.surfaceContainerLow,
@@ -181,10 +231,7 @@ fun CoachOverlay(
                         style = MaterialTheme.typography.labelLarge,
                         color = scheme.primary,
                     )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.weight(1f).padding(horizontal = Space.l),
-                    )
+                    StepDots(steps.size, index, Modifier.weight(1f).padding(horizontal = Space.m))
                     TextButton(onClick = tapped(Buzz.Back, onFinish)) { Text("跳过") }
                 }
                 AnimatedContent(
@@ -237,6 +284,32 @@ fun CoachOverlay(
                         Text(if (index == steps.lastIndex) "知道了" else "下一步")
                     }
                 }
+            }
+        }
+    }
+}
+
+private const val PulseMs = 900
+
+// 步骤圆点：当前一步伸长成胶囊并换成主色，走过的点留在浅主色；切换时宽度和颜色按弹簧过渡。点多放不下时整体缩小间距
+@Composable
+private fun StepDots(count: Int, current: Int, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+        val gap = if (count <= 1) 0.dp else minOf(6.dp, (maxWidth - 22.dp - 6.dp * (count - 1)) / (count - 1)).coerceAtLeast(2.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+            repeat(count) { i ->
+                val w by animateDpAsState(if (i == current) 22.dp else 6.dp, Motion.defaultSpatial(), label = "dotW")
+                val c by animateColorAsState(
+                    when {
+                        i == current -> scheme.primary
+                        i < current -> scheme.primary.copy(alpha = 0.45f)
+                        else -> scheme.outlineVariant
+                    },
+                    Motion.defaultEffects(),
+                    label = "dotC",
+                )
+                Box(Modifier.size(w, 6.dp).clip(CircleShape).background(c))
             }
         }
     }

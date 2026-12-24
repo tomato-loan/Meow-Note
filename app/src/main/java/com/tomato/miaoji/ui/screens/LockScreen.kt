@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.tomato.miaoji.MiaojiApp
 import com.tomato.miaoji.ui.PinMode
 import com.tomato.miaoji.ui.Session
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Motion
@@ -253,7 +253,7 @@ private fun PinDot(filled: Boolean) {
 
 @Composable
 private fun KeyButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         Modifier.size(72.dp)
             .pressScale(source, 0.9f)

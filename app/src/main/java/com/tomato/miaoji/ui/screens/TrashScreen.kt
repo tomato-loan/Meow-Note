@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -25,6 +24,7 @@ import com.tomato.miaoji.ui.kit.MiaoDialog
 import com.tomato.miaoji.ui.kit.NoteCard
 import com.tomato.miaoji.ui.kit.PageGridScaffold
 import com.tomato.miaoji.ui.kit.RiseMemory
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.rise
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Motion

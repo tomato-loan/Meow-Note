@@ -16,6 +16,10 @@
 
   // 图标取自 Google Material Symbols Rounded（Apache 2.0），侧栏当前页换用同名填充版
   const ICONS = {
+    explore: "m335-310 202-58q20-6 34.5-20.5T592-423l58-202q3-11-5.5-19.5T625-650l-202 58q-20 6-34.5 20.5T368-537l-58 202q-3 11 5.5 19.5T335-310Zm145-110q-25 0-42.5-17.5T420-480q0-25 17.5-42.5T480-540q25 0 42.5 17.5T540-480q0 25-17.5 42.5T480-420Zm0 340q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q133 0 226.5-93.5T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160Zm0-320Z",
+    favorite: "M451.5-152q-14.5-5-25.5-16l-69-63q-106-97-191.5-192.5T80-634q0-94 63-157t157-63q53 0 100 22.5t80 61.5q33-39 80-61.5T660-854q94 0 157 63t63 157q0 115-85 211T602-230l-68 62q-11 11-25.5 16t-28.5 5q-14 0-28.5-5ZM442-690q-29-41-62-62.5T300-774q-60 0-100 40t-40 100q0 52 37 110.5T285.5-410q51.5 55 106 103t88.5 79q34-31 88.5-79t106-103Q726-465 763-523.5T800-634q0-60-40-100t-100-40q-47 0-80 21.5T518-690q-7 10-17 15t-21 5q-11 0-21-5t-17-15Zm38 189Z",
+    comment: "M160-240q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v623q0 27-24.5 37.5T812-148l-92-92H160Zm594-80 46 45v-525H160v480h594Zm-594 0v-480 480Z",
+    commentOff: "M160-240q-33 0-56.5-23.5T80-320v-447l-25-25q-12-12-12-28.5T55-849q12-12 28.5-12t28.5 12l736 736q12 12 12 28t-12 28q-12 12-28.5 12T791-57L607-240H160Zm720-560v557q0 14-12 19t-22-5l-91-91h45v-480H280q-20 0-30-12.5T240-840q0-15 10-27.5t30-12.5h520q33 0 56.5 23.5T880-800ZM160-320h367l-80-80H280q-17 0-28.5-11.5T240-440q0-17 11.5-28.5T280-480h87l-40-40h-47q-17 0-28.5-11.5T240-560q0-17 11.5-28.5T280-600h25v58L160-687v367Zm560-120q0 17-11.5 28.5T680-400q-17 0-28.5-11.5T640-440q0-17 11.5-28.5T680-480q17 0 28.5 11.5T720-440Zm-40-80H572q-20 0-30-12.5T532-560q0-15 10-27.5t30-12.5h108q17 0 28.5 11.5T720-560q0 17-11.5 28.5T680-520Zm0-120H452q-20 0-30-12.5T412-680q0-15 10-27.5t30-12.5h228q17 0 28.5 11.5T720-680q0 17-11.5 28.5T680-640ZM344-504Zm171-56Z",
     overview: "M520-640v-160q0-17 11.5-28.5T560-840h240q17 0 28.5 11.5T840-800v160q0 17-11.5 28.5T800-600H560q-17 0-28.5-11.5T520-640ZM120-480v-320q0-17 11.5-28.5T160-840h240q17 0 28.5 11.5T440-800v320q0 17-11.5 28.5T400-440H160q-17 0-28.5-11.5T120-480Zm400 320v-320q0-17 11.5-28.5T560-520h240q17 0 28.5 11.5T840-480v320q0 17-11.5 28.5T800-120H560q-17 0-28.5-11.5T520-160Zm-400 0v-160q0-17 11.5-28.5T160-360h240q17 0 28.5 11.5T440-320v160q0 17-11.5 28.5T400-120H160q-17 0-28.5-11.5T120-160Zm80-360h160v-240H200v240Zm400 320h160v-240H600v240Zm0-480h160v-80H600v80ZM200-200h160v-80H200v80Zm160-320Zm240-160Zm0 240ZM360-280Z",
     users: "M40-272q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v32q0 33-23.5 56.5T600-160H120q-33 0-56.5-23.5T40-240v-32Zm800 112H738q11-18 16.5-38.5T760-240v-40q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v40q0 33-23.5 56.5T840-160ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm400-160q0 66-47 113t-113 47q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113ZM120-240h480v-32q0-11-5.5-20T580-306q-54-27-109-40.5T360-360q-56 0-111 13.5T140-306q-9 5-14.5 14t-5.5 20v32Zm240-320q33 0 56.5-23.5T440-640q0-33-23.5-56.5T360-720q-33 0-56.5 23.5T280-640q0 33 23.5 56.5T360-560Zm0 320Zm0-400Z",
     report: "M280-400v240q0 17-11.5 28.5T240-120q-17 0-28.5-11.5T200-160v-600q0-17 11.5-28.5T240-800h287q14 0 25 9t14 23l10 48h184q17 0 28.5 11.5T800-680v320q0 17-11.5 28.5T760-320H553q-14 0-25-9t-14-23l-10-48H280Zm306 0h134v-240H543q-14 0-25-9t-14-23l-10-48H280v240h257q14 0 25 9t14 23l10 48Zm-86-160Z",
@@ -45,6 +49,7 @@
     selectAll: "M160-760q-17 0-28.5-11.5T120-800q0-17 11.5-28.5T160-840q17 0 28.5 11.5T200-800q0 17-11.5 28.5T160-760Zm160 0q-17 0-28.5-11.5T280-800q0-17 11.5-28.5T320-840q17 0 28.5 11.5T360-800q0 17-11.5 28.5T320-760Zm160 0q-17 0-28.5-11.5T440-800q0-17 11.5-28.5T480-840q17 0 28.5 11.5T520-800q0 17-11.5 28.5T480-760Zm160 0q-17 0-28.5-11.5T600-800q0-17 11.5-28.5T640-840q17 0 28.5 11.5T680-800q0 17-11.5 28.5T640-760Zm160 0q-17 0-28.5-11.5T760-800q0-17 11.5-28.5T800-840q17 0 28.5 11.5T840-800q0 17-11.5 28.5T800-760ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm640 0q-17 0-28.5-11.5T760-640q0-17 11.5-28.5T800-680q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600ZM160-440q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm640 0q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440ZM160-280q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Zm640 0q-17 0-28.5-11.5T760-320q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280ZM160-120q-17 0-28.5-11.5T120-160q0-17 11.5-28.5T160-200q17 0 28.5 11.5T200-160q0 17-11.5 28.5T160-120Zm160 0q-17 0-28.5-11.5T280-160q0-17 11.5-28.5T320-200q17 0 28.5 11.5T360-160q0 17-11.5 28.5T320-120Zm160 0q-17 0-28.5-11.5T440-160q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160q0 17-11.5 28.5T480-120Zm160 0q-17 0-28.5-11.5T600-160q0-17 11.5-28.5T640-200q17 0 28.5 11.5T680-160q0 17-11.5 28.5T640-120Zm160 0q-17 0-28.5-11.5T760-160q0-17 11.5-28.5T800-200q17 0 28.5 11.5T840-160q0 17-11.5 28.5T800-120ZM360-280q-33 0-56.5-23.5T280-360v-240q0-33 23.5-56.5T360-680h240q33 0 56.5 23.5T680-600v240q0 33-23.5 56.5T600-280H360Zm0-80h240v-240H360v240Z",
   };
   const ICONS_FILL = {
+    explore: "m335-310 202-58q20-6 34.5-20.5T592-423l58-202q3-11-5.5-19.5T625-650l-202 58q-20 6-34.5 20.5T368-537l-58 202q-3 11 5.5 19.5T335-310Zm145-110q-25 0-42.5-17.5T420-480q0-25 17.5-42.5T480-540q25 0 42.5 17.5T540-480q0 25-17.5 42.5T480-420Zm0 340q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z",
     overview: "M560-600q-17 0-28.5-11.5T520-640v-160q0-17 11.5-28.5T560-840h240q17 0 28.5 11.5T840-800v160q0 17-11.5 28.5T800-600H560ZM160-440q-17 0-28.5-11.5T120-480v-320q0-17 11.5-28.5T160-840h240q17 0 28.5 11.5T440-800v320q0 17-11.5 28.5T400-440H160Zm400 320q-17 0-28.5-11.5T520-160v-320q0-17 11.5-28.5T560-520h240q17 0 28.5 11.5T840-480v320q0 17-11.5 28.5T800-120H560Zm-400 0q-17 0-28.5-11.5T120-160v-160q0-17 11.5-28.5T160-360h240q17 0 28.5 11.5T440-320v160q0 17-11.5 28.5T400-120H160Z",
     users: "M40-272q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v32q0 33-23.5 56.5T600-160H120q-33 0-56.5-23.5T40-240v-32Zm698 112q11-18 16.5-38.5T760-240v-40q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v40q0 33-23.5 56.5T840-160H738ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm400-160q0 66-47 113t-113 47q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113Z",
     report: "M280-400v240q0 17-11.5 28.5T240-120q-17 0-28.5-11.5T200-160v-600q0-17 11.5-28.5T240-800h287q14 0 25 9t14 23l10 48h184q17 0 28.5 11.5T800-680v320q0 17-11.5 28.5T760-320H553q-14 0-25-9t-14-23l-10-48H280Z",
@@ -872,10 +877,11 @@
     ["users", "#/users", "用户", "users"],
     ["reports", "#/reports", "举报", "report"],
     ["shares", "#/shares", "分享", "share"],
+    ["miaojian", "#/miaojian", "喵见", "explore"],
     ["items", "#/items", "云数据", "cloud"],
     ["logs", "#/logs", "记录", "log"],
   ];
-  const TITLES = { overview: "概览", users: "用户", reports: "举报", shares: "分享", items: "云数据", logs: "操作记录", settings: "设置" };
+  const TITLES = { overview: "概览", users: "用户", reports: "举报", shares: "分享", miaojian: "喵见", items: "云数据", logs: "操作记录", settings: "设置" };
   const VIEWS = {};
 
   function parseRoute() {
@@ -884,7 +890,13 @@
     const parts = path.split("/").filter(Boolean);
     const params = Object.fromEntries(new URLSearchParams(query || ""));
     const name = TITLES[parts[0]] ? parts[0] : "overview";
-    return { name, id: parts[1] || "", params };
+    let id = parts[1] || "";
+    try {
+      id = decodeURIComponent(id);
+    } catch (_) {
+      id = "";
+    }
+    return { name, id, params };
   }
   const go = (hash) => {
     if (location.hash === hash) render();
@@ -959,7 +971,7 @@
   }
   async function refreshBadge() {
     try {
-      setBadge((await api("/reports")).total);
+      setBadge((await api("/inbox")).reports);
     } catch (_) {
       // 角标只是提示，失败不打断当前页面
     }
@@ -1292,7 +1304,7 @@
     );
 
     const pane2 = h(".dossier-cols", h(".dossier-col", profileBlock(u, refresh), devices), h(".dossier-col", sharesBlock(u), dangerBlock(u)));
-    pane.replaceChildren(h("article.dossier", hero, status, figures, pane2));
+    pane.replaceChildren(h("article.dossier", hero, status, figures, feedBlock(u), pane2));
   }
 
   function avatarEditor(u, refresh) {
@@ -1490,51 +1502,96 @@
 
   // ================= 举报 =================
 
-  // 举报队列：左边是按分享合并的队列，右边是选中那一组的举报原文、分享内容和处理按钮；窄屏两层推入推出
-  const rq = { status: "", groups: [], total: 0, page: 0, all: [], token: 0, selected: new Map(), tb: null, view: null };
+  // 所有举报（分享页、喵见日记、评论、用户）合到一个队列：同一对象的举报合成一组。
+  // 左边是队列，右边是选中那一组的举报原文、被举报内容和处理按钮；窄屏两层推入推出
+  const KIND_LABEL = { share: "分享", post: "日记", comment: "评论", user: "用户" };
+  const KIND_ORDER = ["share", "post", "comment", "user"];
+  const REMOVE_LABEL = { share: "撤销分享", post: "删除日记", comment: "删除评论" };
+  const REMOVE_TEXT = { share: "分享链接立即失效，分享者的账号不受影响。", post: "日记连同点赞、收藏和评论一起删除，作者本机的日记不受影响。", comment: "评论连同它下面的回复一起删除。" };
+  const DONE_LABEL = { dismiss: "已忽略", revoke: "已撤销分享", revoke_ban: "已撤销并封禁", remove: "已删除", ban: "已封禁" };
+  const rq = { status: "pending", kind: "", groups: [], total: 0, counts: {}, page: 0, token: 0, selected: new Map(), tb: null, view: null };
 
-  function groupReports(reports) {
-    const map = new Map();
-    for (const r of reports) {
-      if (!map.has(r.shareId)) map.set(r.shareId, { shareId: r.shareId, title: r.exists ? r.title || "无标题" : "分享已不存在", exists: r.exists, uid: r.uid, nickname: r.nickname, email: r.email, url: r.url, ids: [], reasons: [], items: [], latest: 0 });
-      const g = map.get(r.shareId);
-      g.ids.push(r.id);
-      g.items.push(r);
-      g.latest = Math.max(g.latest, r.created);
-      if (!g.reasons.includes(r.reason)) g.reasons.push(r.reason);
-    }
-    return [...map.values()];
-  }
-
-  const reportsHash = (id, status = rq.status) => `#/reports${id ? `/${encodeURIComponent(id)}` : ""}${status === "handled" ? "?status=handled" : ""}`;
+  const reportsHash = (key, status = rq.status, kind = rq.kind) => {
+    const p = new URLSearchParams();
+    if (status === "handled") p.set("status", "handled");
+    if (kind) p.set("kind", kind);
+    const s = p.toString();
+    return `#/reports${key ? `/${encodeURIComponent(key)}` : ""}${s ? `?${s}` : ""}`;
+  };
+  const groupTitle = (g) => {
+    if (!g.exists) return g.kind === "share" ? "分享已不存在" : g.kind === "user" ? "用户已注销" : `${KIND_LABEL[g.kind]}已删除`;
+    if (g.kind === "user") return g.nickname || g.title || "用户";
+    return g.title || (g.kind === "comment" ? "[图片]" : "无标题");
+  };
 
   VIEWS.reports = (route, sameView) => {
     const m = shell.main;
     const status = route.params.status === "handled" ? "handled" : "pending";
-    const fresh = !sameView || status !== rq.status || !m.querySelector(".queue");
+    const kind = KIND_LABEL[route.params.kind] ? route.params.kind : "";
+    const fresh = !sameView || status !== rq.status || kind !== rq.kind || !m.querySelector(".queue");
     rq.status = status;
+    rq.kind = kind;
     if (fresh) {
-      const filter = connectedGroup([["pending", "待处理"], ["handled", "已处理"]], status, "举报状态", (v) => go(reportsHash("", v)));
-      setTools(filter);
+      const state = connectedGroup([["pending", "待处理"], ["handled", "已处理"]], status, "举报状态", (v) => go(reportsHash("", v, rq.kind)));
+      setTools(state);
+      const kinds = h(".q-kinds", { role: "tablist", "aria-label": "举报对象" });
       const listBox = h(".q-list-box");
       const detail = h("section.q-detail", { "aria-label": "举报详情" });
-      const list = h("section.q-list", { "aria-label": "举报队列" }, listBox);
+      const list = h("section.q-list", { "aria-label": "举报队列" }, kinds, listBox);
       const view = h(".queue", list, detail);
       m.replaceChildren(view);
       rq.view = view;
       rq.selected = new Map();
       rq.tb = floatingToolbar(view, clearSel, () => [...view.querySelectorAll(".q-check")]);
-      loadReports(false, route.id);
+      loadReports(route.id);
     } else {
-      // 宽屏从侧栏再次进入举报时不留空白详情，回到队列第一组
       let id = route.id;
       if (!id && !compact.matches && rq.groups.length) {
-        id = rq.groups[0].shareId;
+        id = rq.groups[0].key;
         history.replaceState(null, "", reportsHash(id));
       }
       placeDetail(id, true);
     }
   };
+
+  // 对象筛选：全部与四种对象，数字是当前状态下的组数；形态与连体按钮组一致，换选时新项长成整圆、对勾弹出
+  let drawnKind;
+  function drawKinds() {
+    const box = rq.view.querySelector(".q-kinds");
+    const all = KIND_ORDER.reduce((n, k) => n + (rq.counts[k] || 0), 0);
+    const from = drawnKind;
+    const changed = from !== undefined && from !== rq.kind;
+    const keep = box.scrollLeft;
+    const chip = (k, label, n) => {
+      const on = rq.kind === k;
+      const a = h(
+        `a.q-kind${on ? ".is-on" : ""}`,
+        { href: reportsHash("", rq.status, k), role: "tab", "aria-selected": on ? "true" : "false" },
+        h("span.cg-check", icon("check")),
+        h("span", label),
+        h("span.q-kind-n", fmtNum(n)),
+      );
+      if (changed && on) a.classList.add("is-picked");
+      if (changed && k === from) a.classList.add("is-unpicked");
+      a.addEventListener("animationend", (e) => e.target === a && a.classList.remove("is-picked", "is-unpicked"));
+      return a;
+    };
+    box.replaceChildren(chip("", "全部", all), ...KIND_ORDER.map((k) => chip(k, KIND_LABEL[k], rq.counts[k] || 0)));
+    drawnKind = rq.kind;
+    box.scrollLeft = keep;
+    if (!box.dataset.edge) {
+      box.dataset.edge = "1";
+      const edge = () => {
+        const over = box.scrollWidth > box.clientWidth + 1;
+        box.classList.toggle("is-scroll", over);
+        box.classList.toggle("at-end", over && box.scrollLeft + box.clientWidth >= box.scrollWidth - 2);
+      };
+      box.addEventListener("scroll", edge, { passive: true });
+      if ("ResizeObserver" in window) new ResizeObserver(edge).observe(box);
+    }
+    const on = box.querySelector(".q-kind.is-on");
+    if (on && changed) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 
   function clearSel() {
     rq.selected.clear();
@@ -1545,39 +1602,57 @@
   function syncReportSel() {
     const view = rq.view;
     view.querySelectorAll(".q-row").forEach((r) => r.classList.toggle("is-selected", !!r.querySelector(".q-check")?.checked));
-    rq.tb.update(rq.selected.size, () => {
-      const groups = [...rq.selected.values()];
-      const dismiss = h("button.btn.btn-text", { type: "button" }, "忽略");
-      dismiss.addEventListener("click", (e) => handleReports(groups, "dismiss", null, e.currentTarget));
-      const live = groups.filter((g) => g.exists);
-      const nodes = [dismiss];
-      if (live.length) {
-        const revoke = h("button.btn.btn-tonal", { type: "button" }, "撤销分享");
-        revoke.addEventListener("click", (e) => handleReports(live, "revoke", null, e.currentTarget));
-        nodes.push(revoke, banSplit(live));
-      }
-      return nodes;
-    });
+    rq.tb.update(rq.selected.size, () => actionsFor([...rq.selected.values()], "btn-text"));
   }
 
-  function banSplit(groups) {
-    return splitButton({
-      text: "撤销并封禁 7 天",
-      tone: "danger",
-      onMain: (b) => handleReports(groups, "revoke_ban", 7, b),
-      menuLabel: "选择封禁时长",
-      items: BAN_OPTIONS.map(([days, text]) => [`撤销并${text}`, (t) => handleReports(groups, "revoke_ban", days, t.closest(".split").querySelector(".split-main")), days === 0]),
-    });
+  // 一组或多组举报可做的处理：忽略；内容还在就能删除，删除时可一并封禁发布者；用户举报只能封禁
+  function actionsFor(groups, dismissTone) {
+    const dismiss = h(`button.btn.${dismissTone}`, { type: "button" }, "忽略");
+    dismiss.addEventListener("click", (e) => handleReports(groups, "dismiss", null, e.currentTarget));
+    const nodes = [dismiss];
+    const removable = groups.filter((g) => g.exists && g.kind !== "user");
+    const users = groups.filter((g) => g.kind === "user" && g.exists);
+    if (removable.length && removable.length === groups.length) {
+      const kinds = new Set(removable.map((g) => g.kind));
+      const label = kinds.size === 1 ? REMOVE_LABEL[removable[0].kind] : "删除内容";
+      const del = h("button.btn.btn-tonal.is-warn", { type: "button" }, label);
+      del.addEventListener("click", (e) => handleReports(removable, "remove", null, e.currentTarget));
+      const verb = kinds.size === 1 && kinds.has("share") ? "撤销" : "删除";
+      nodes.push(
+        del,
+        splitButton({
+          text: `${verb}并封禁 7 天`,
+          tone: "danger",
+          onMain: (b) => handleReports(removable, "remove_ban", 7, b),
+          menuLabel: "选择封禁时长",
+          items: BAN_OPTIONS.map(([days, text]) => [`${verb}并${text}`, (t) => handleReports(removable, "remove_ban", days, t.closest(".split").querySelector(".split-main")), days === 0]),
+        }),
+      );
+    } else if (users.length && users.length === groups.length) {
+      nodes.push(
+        splitButton({
+          text: "封禁 7 天",
+          tone: "danger",
+          onMain: (b) => handleReports(users, "ban", 7, b),
+          menuLabel: "选择封禁时长",
+          items: BAN_OPTIONS.map(([days, text]) => [text, (t) => handleReports(users, "ban", days, t.closest(".split").querySelector(".split-main")), days === 0]),
+        }),
+      );
+    }
+    return nodes;
   }
 
   function handleReports(groups, action, days, opener) {
     const n = groups.length;
-    const ids = groups.flatMap((g) => g.ids);
-    const what = n === 1 ? `「${groups[0].title}」` : `${n} 条分享`;
+    const what = n === 1 ? `「${groupTitle(groups[0])}」` : `${n} 项内容`;
+    const dur = days === null ? "" : DURATION[days];
+    const verb = groups.every((g) => g.kind === "share") ? "撤销" : "删除";
+    const kindsOne = new Set(groups.map((g) => g.kind)).size === 1;
     const cfg = {
-      dismiss: [`忽略${what}的举报？`, "内容没有问题时选择忽略，分享保持公开。", "忽略", false],
-      revoke: [`撤销${what}？`, "链接立即失效，分享者的账号不受影响。", "撤销分享", true],
-      revoke_ban: [`撤销${what}并封禁分享者？`, `分享者会被封禁${DURATION[days]}${days ? "" : "，直到手动解除"}，所有设备立即下线。`, days === 0 ? "撤销并永久封禁" : `撤销并封禁 ${days} 天`, true],
+      dismiss: [`忽略${what}的举报？`, "内容保持原样，同一对象的待处理举报一起标记为已处理。", "忽略", false],
+      remove: [`${verb}${what}？`, kindsOne ? REMOVE_TEXT[groups[0].kind] : "分享链接立即失效；日记连同互动一起删除；评论连同回复一起删除。", verb === "撤销" ? "撤销分享" : "删除", true],
+      remove_ban: [`${verb}${what}并封禁发布者？`, `发布者封禁${dur}${days ? "" : "，直到手动解除"}，所有设备立即下线。`, days === 0 ? `${verb}并永久封禁` : `${verb}并封禁 ${days} 天`, true],
+      ban: [`封禁${what}？`, `封禁${dur}${days ? "" : "，直到手动解除"}，所有设备立即下线。`, days === 0 ? "永久封禁" : `封禁 ${days} 天`, true],
     }[action];
     confirmDialog({
       title: cfg[0],
@@ -1587,24 +1662,25 @@
       opener,
       run: async () => {
         const reasons = [...new Set(groups.flatMap((g) => g.reasons))].join("、");
-        const r = await api("/report/handle", Object.assign({ ids, action }, action === "revoke_ban" ? { days, reason: `分享内容被举报：${reasons}`.slice(0, 100) } : {}));
+        const body = { keys: groups.map((g) => g.key), action };
+        if (days !== null) Object.assign(body, { days, reason: `内容被举报：${reasons}`.slice(0, 100) });
+        const r = await api("/inbox/handle", body);
         toast(`已处理 ${r.handled} 条举报`);
-        // 处理完的组先收起，再读取新队列；当前看的那组被处理掉时跳到它后面那一组
-        const done = new Set(groups.map((g) => g.shareId));
+        const done = new Set(groups.map((g) => g.key));
         const cur = parseRoute().id;
         let next = "";
         if (done.has(cur)) {
-          const order = rq.groups.map((g) => g.shareId);
-          const after = order.slice(order.indexOf(cur) + 1).concat(order.slice(0, order.indexOf(cur)));
-          next = after.find((id) => !done.has(id)) || "";
+          const order = rq.groups.map((g) => g.key);
+          const i = order.indexOf(cur);
+          next = order.slice(i + 1).concat(order.slice(0, i)).find((k) => !done.has(k)) || "";
         }
         rq.selected.clear();
         syncReportSel();
-        await collapseRows([...rq.view.querySelectorAll(".q-row")].filter((r) => done.has(r.dataset.share)));
+        await collapseRows([...rq.view.querySelectorAll(".q-row")].filter((row) => done.has(row.dataset.key)));
         refreshBadge();
-        if (done.has(cur) && !compact.matches) history.replaceState(null, "", reportsHash(next));
-        else if (done.has(cur)) history.replaceState(null, "", reportsHash(""));
-        loadReports(false, done.has(cur) ? (compact.matches ? "" : next) : cur, true);
+        const want = done.has(cur) ? (compact.matches ? "" : next) : cur;
+        history.replaceState(null, "", reportsHash(want));
+        loadReports(want, true);
       },
     });
   }
@@ -1619,150 +1695,178 @@
     return new Promise((res) => setTimeout(res, 300));
   }
 
-  async function loadReports(more, selectId, quiet) {
+  async function loadReports(selectKey, quiet, more) {
     const my = ++rq.token;
     const box = rq.view.querySelector(".q-list-box");
     if (!more) {
       rq.page = 0;
-      rq.all = [];
+      rq.groups = [];
       if (!quiet) box.replaceChildren(loadingBlock("正在读取举报"));
     }
     try {
-      const d = await api(`/reports?${qs({ status: rq.status === "handled" ? "handled" : "", page: rq.page })}`);
+      const d = await api(`/inbox?${qs({ status: rq.status === "handled" ? "handled" : "", kind: rq.kind, page: rq.page })}`);
       if (my !== rq.token || !box.isConnected) return;
       rq.total = d.total;
-      rq.all = rq.all.concat(d.reports);
-      rq.groups = groupReports(rq.all);
-      if (rq.status === "pending") setBadge(d.total);
-      setSub(rq.total ? `${fmtNum(rq.total)} 条举报，涉及 ${fmtNum(rq.groups.length)}${rq.all.length < rq.total ? "+" : ""} 条分享` : rq.status === "pending" ? "队列已清空" : "还没有处理记录");
+      rq.counts = d.counts;
+      rq.groups = rq.groups.concat(d.groups);
+      drawKinds();
+      if (rq.status === "pending" && !rq.kind) setBadge(d.reports);
       rq.view.classList.toggle("is-empty", !rq.total);
       if (!rq.total) {
-        box.replaceChildren(emptyBlock(rq.status === "pending" ? "没有待处理的举报" : "还没有处理过的举报"));
+        const what = rq.kind ? KIND_LABEL[rq.kind] : "";
+        box.replaceChildren(emptyBlock(rq.status === "pending" ? `没有待处理的${what}举报` : `还没有处理过的${what}举报`));
         placeDetail("", false);
         return;
       }
-      const foot = h(".list-foot", h("span.list-count", `已显示 ${fmtNum(rq.all.length)} / ${fmtNum(rq.total)} 条`));
-      if (rq.all.length < rq.total) {
+      const foot = h(".list-foot", h("span.list-count", `已显示 ${fmtNum(rq.groups.length)} / ${fmtNum(rq.total)} 项`));
+      if (rq.groups.length < rq.total) {
         const btn = h("button.btn.btn-tonal", { type: "button" }, "加载更多");
         btn.addEventListener("click", () => {
           rq.page += 1;
-          loadReports(true, parseRoute().id);
+          loadReports(parseRoute().id, true, true);
         });
         foot.append(btn);
       }
       box.replaceChildren(h("ul.q-rows", rq.groups.map(queueRow)), foot);
-      // 宽屏默认打开第一组，窄屏停在队列上
-      const want = selectId && rq.groups.some((g) => g.shareId === selectId) ? selectId : compact.matches ? "" : rq.groups[0].shareId;
+      const want = selectKey && rq.groups.some((g) => g.key === selectKey) ? selectKey : compact.matches ? "" : rq.groups[0].key;
       if (want !== (parseRoute().id || "")) history.replaceState(null, "", reportsHash(want));
       placeDetail(want, false);
     } catch (e) {
       if (my !== rq.token || e.code === "admin_login") return;
-      box.replaceChildren(errorBlock(e.message, () => loadReports(false, selectId)));
+      box.replaceChildren(errorBlock(e.message, () => loadReports(selectKey)));
     }
   }
 
   function queueRow(g) {
     const pending = rq.status === "pending";
-    const check = pending ? h("input.q-check", { type: "checkbox", "aria-label": `选择「${g.title}」` }) : null;
+    const title = groupTitle(g);
+    const check = pending ? h("input.q-check", { type: "checkbox", "aria-label": `选择「${title}」` }) : null;
     if (check) {
-      check.checked = rq.selected.has(g.shareId);
+      check.checked = rq.selected.has(g.key);
       check.addEventListener("change", () => {
-        if (check.checked) rq.selected.set(g.shareId, g);
-        else rq.selected.delete(g.shareId);
+        if (check.checked) rq.selected.set(g.key, g);
+        else rq.selected.delete(g.key);
         syncReportSel();
       });
     }
     const shown = g.reasons.slice(0, 2);
+    const who = g.kind === "user" ? (g.exists ? g.email : "") : g.nickname || "";
     const link = h(
       "a.q-open",
-      { href: reportsHash(g.shareId), "aria-label": `${g.title}，${g.ids.length} 条举报` },
-      h("span.q-title", g.title),
-      h("span.q-sub", h("span.q-who", g.exists ? g.nickname : "链接已失效"), h("span.q-when", fmtAgo(g.latest))),
+      { href: reportsHash(g.key), "aria-label": `${KIND_LABEL[g.kind]}：${title}，${g.count} 条举报` },
+      h("span.q-line", h(`span.q-type.q-type-${g.kind}`, KIND_LABEL[g.kind]), h("span.q-title", title)),
+      h("span.q-sub", who ? h("span.q-who", who) : null, h("span.q-when", fmtAgo(g.latest))),
       h("span.q-reasons", shown.map((r) => h("span.tag.tag-error", r)), g.reasons.length > 2 ? h("span.tag", `另 ${g.reasons.length - 2} 种`) : null),
     );
     return h(
       `li.q-row${g.exists ? "" : ".is-gone"}`,
-      { "data-share": g.shareId },
+      { "data-key": g.key },
       check ? h("label.sr-pick", check, h("span.rg-box", { "aria-hidden": "true" }, icon("check"))) : null,
       link,
-      h("span.q-count", { "aria-hidden": "true" }, String(g.ids.length)),
+      h("span.q-count", { "aria-hidden": "true" }, String(g.count)),
     );
   }
 
   let detailToken = 0;
-  function placeDetail(id, animate) {
+  function placeDetail(key, animate) {
     const view = rq.view;
     if (!view) return;
     const pane = view.querySelector(".q-detail");
     const had = view.classList.contains("has-detail");
-    view.classList.toggle("has-detail", !!id);
+    view.classList.toggle("has-detail", !!key);
     view.querySelectorAll(".q-row").forEach((r) => {
-      const on = r.dataset.share === id;
+      const on = r.dataset.key === key;
       r.classList.toggle("is-current", on);
       const a = r.querySelector(".q-open");
       if (on) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
     });
-    if (animate && compact.matches && had !== !!id && !reducedMotion.matches) {
-      const target = id ? pane : view.querySelector(".q-list");
+    if (animate && compact.matches && had !== !!key && !reducedMotion.matches) {
+      const target = key ? pane : view.querySelector(".q-list");
       target.classList.remove("push-in", "push-back");
       void target.offsetWidth;
-      target.classList.add(id ? "push-in" : "push-back");
+      target.classList.add(key ? "push-in" : "push-back");
     }
-    const g = rq.groups.find((x) => x.shareId === id);
+    const g = rq.groups.find((x) => x.key === key);
     if (!g) {
-      pane.replaceChildren(h(".pane-empty", h("p", rq.total ? "从队列里选一条举报" : "")));
+      pane.replaceChildren(h(".pane-empty", h("p", rq.total ? "从队列里选一项举报" : "")));
       return;
     }
     const my = ++detailToken;
     const back = h("a.icon-btn.pane-back", { href: reportsHash(""), "aria-label": "返回举报队列" }, icon("back"));
     const pending = rq.status === "pending";
-    const owner = g.exists ? h("a.qd-owner", { href: `#/users/${g.uid}` }, avatar({ id: g.uid, nickname: g.nickname }), h("span", h("span.qd-name", g.nickname), h("span.qd-mail", g.email))) : h("p.qd-gone", "分享者已删除这条分享，或链接已被撤销");
-    const head = h("header.qd-head", back, h(".qd-title-wrap", h("h2.qd-title", g.title), owner), h(".qd-count", { "aria-hidden": "true" }, h("span", String(g.ids.length)), h("small", "条举报")));
+    const ownerLabel = { share: "分享者", post: "作者", comment: "评论者", user: "被举报用户" }[g.kind];
+    const owner = g.uid && g.nickname
+      ? h("a.qd-owner", { href: `#/users/${g.uid}`, "aria-label": `${ownerLabel} ${g.nickname}` }, avatar({ id: g.uid, nickname: g.nickname }), h("span", h("span.qd-name", g.nickname), h("span.qd-mail", g.email)))
+      : h("p.qd-gone", g.kind === "share" ? "分享者已删除这条分享，或链接已被撤销" : "账号已注销");
+    const head = h(
+      "header.qd-head",
+      back,
+      h(".qd-title-wrap", h(`span.q-type.q-type-${g.kind}`, KIND_LABEL[g.kind]), h("h2.qd-title", groupTitle(g)), owner),
+      h(".qd-count", { "aria-hidden": "true" }, h("span", String(g.count)), h("small", "条举报")),
+    );
     const reports = h(
       "ol.qd-reports",
       { "aria-label": "举报原文" },
       g.items.map((r) =>
         h(
           "li",
-          h(".qd-r-top", h("span.tag.tag-error", r.reason), h("time.qd-time", { datetime: new Date(r.created * 1000).toISOString() }, fmtTime(r.created))),
+          h(".qd-r-top", h("span.tag.tag-error", r.reason), r.reporter ? h("span.qd-by", r.reporter) : null, h("time.qd-time", { datetime: new Date(r.created * 1000).toISOString() }, fmtTime(r.created))),
           r.detail ? h("p.qd-detail", r.detail) : h("p.qd-detail.is-none", "没有补充说明"),
-          r.action ? h("p.qd-done", `${fmtTime(r.handled)} ${REPORT_ACTION[r.action]}`) : null,
+          r.action ? h("p.qd-done", `${fmtTime(r.handled)} ${DONE_LABEL[r.action] || ""}`) : null,
         ),
       ),
     );
-    const content = h("section.qd-content", { "aria-labelledby": "qd-c-t" }, h(".qd-c-head", h("h3.block-title#qd-c-t", "分享内容")), g.exists ? loadingIndicator("正在读取分享内容", 36) : h("p.block-empty", "内容已不可访问"));
+    const contentTitle = { share: "分享内容", post: "日记内容", comment: "评论内容", user: "用户" }[g.kind];
+    const content = h("section.qd-content", { "aria-labelledby": "qd-c-t" }, h(".qd-c-head", h("h3.block-title#qd-c-t", contentTitle)), g.exists ? loadingIndicator("正在读取内容", 36) : h("p.block-empty", "内容已不可访问"));
     const actions = h(".qd-actions");
-    if (g.exists) actions.append(h("a.btn.btn-text", { href: g.url, target: "_blank", rel: "noopener noreferrer" }, icon("open"), "打开分享页"));
-    if (pending) {
-      const dismiss = h("button.btn.btn-tonal", { type: "button" }, "忽略");
-      dismiss.addEventListener("click", (e) => handleReports([g], "dismiss", null, e.currentTarget));
-      actions.append(dismiss);
-      if (g.exists) {
-        const revoke = h("button.btn.btn-tonal.is-warn", { type: "button" }, "撤销分享");
-        revoke.addEventListener("click", (e) => handleReports([g], "revoke", null, e.currentTarget));
-        actions.append(revoke, banSplit([g]));
-      }
-    }
+    if (g.kind === "share" && g.exists) actions.append(h("a.btn.btn-text", { href: g.url, target: "_blank", rel: "noopener noreferrer" }, icon("open"), "打开分享页"));
+    if (pending) actions.append(...actionsFor([g], "btn-tonal"));
     const article = h("article.qd", head, h(".qd-body", h("section.qd-section", { "aria-labelledby": "qd-r-t" }, h("h3.block-title#qd-r-t", "举报原文"), reports), content), actions.childElementCount ? actions : null);
     pane.replaceChildren(article);
-    if (!compact.matches && animate && !reducedMotion.matches) {
-      article.classList.add("is-swap");
-    }
-    if (g.exists) {
-      api(`/share?id=${encodeURIComponent(g.shareId)}`)
+    if (!compact.matches && animate && !reducedMotion.matches) article.classList.add("is-swap");
+    if (!g.exists) return;
+    const fill = (...nodes) => my === detailToken && content.replaceChildren(h(".qd-c-head", h("h3.block-title#qd-c-t", contentTitle)), ...nodes);
+    const fail = (e) => {
+      if (my !== detailToken || e.code === "admin_login") return;
+      fill(h("p.block-empty", e.status === 404 ? "内容已不存在" : e.message));
+    };
+    if (g.kind === "share") {
+      api(`/share?id=${encodeURIComponent(g.target)}`)
         .then((d) => {
-          if (my !== detailToken) return;
           const sh = d.share;
-          content.replaceChildren(
-            h(".qd-c-head", h("h3.block-title#qd-c-t", "分享内容"), h(".qd-c-meta", h("span", sh.kind === "page" ? "分享页" : "直链"), h("span", `${fmtNum(sh.views)} 次浏览`), h("span", sh.expires ? `有效至 ${fmtDay(sh.expires)}` : "永久有效"), sh.locked ? h("span", "有密码") : null)),
-            h("pre.preview.qd-preview", sh.body || "（正文为空）"),
+          fill(h(".qd-c-meta", h("span", sh.kind === "page" ? "分享页" : "直链"), h("span", `${fmtNum(sh.views)} 次浏览`), h("span", sh.expires ? `有效至 ${fmtDay(sh.expires)}` : "永久有效"), sh.locked ? h("span", "有密码") : null), h("pre.preview.qd-preview", sh.body || "（正文为空）"));
+        })
+        .catch(fail);
+    } else if (g.kind === "post" || g.kind === "comment") {
+      api(`/feed/post?id=${encodeURIComponent(g.postId)}`)
+        .then((d) => {
+          const p = d.post;
+          const open = h("button.btn.btn-text", { type: "button" }, icon("open"), "查看日记与评论");
+          open.addEventListener("click", (e) => postSheet(p.id, e.currentTarget, () => loadReports(parseRoute().id, true)));
+          if (g.kind === "post") {
+            fill(h(".qd-c-meta", h("span", fmtTime(p.created)), h("span", `赞 ${fmtNum(p.likes)}`), h("span", `评论 ${fmtNum(p.comments)}`)), h("pre.preview.qd-preview", p.body || "（正文为空）"), open);
+          } else {
+            const cm = p.commentList.find((x) => String(x.id) === String(g.target));
+            fill(
+              cm ? h(".qd-quote", h("p.qd-quote-text", cm.text || "[图片]"), h("p.qd-quote-meta", `${fmtTime(cm.created)}  ${cm.images.length ? `${cm.images.length} 张图` : ""}`)) : h("p.block-empty", "评论已删除"),
+              h("p.qd-in", `所在日记：${p.title || p.excerpt || "无标题"}`),
+              open,
+            );
+          }
+        })
+        .catch(fail);
+    } else {
+      api(`/user?id=${encodeURIComponent(g.target)}`)
+        .then((d) => {
+          const u = d.user;
+          fill(
+            h(".qd-c-meta", h("span", `#${u.id}`), h("span", `${fmtDay(u.created)} 注册`), u.ban ? h("span", banText(u.ban)) : null),
+            u.bio ? h("p.qd-bio", u.bio) : null,
+            h("a.btn.btn-text", { href: `#/users/${u.id}` }, icon("users"), "打开用户档案"),
           );
         })
-        .catch((e) => {
-          if (my !== detailToken || e.code === "admin_login") return;
-          content.replaceChildren(h(".qd-c-head", h("h3.block-title#qd-c-t", "分享内容")), h("p.block-empty", e.status === 404 ? "分享已不存在" : e.message));
-        });
+        .catch(fail);
     }
   }
 
@@ -1919,6 +2023,329 @@
         },
       }),
     );
+  }
+
+
+  // ================= 喵见 =================
+
+  // 喵见日记和 App 一样按瀑布流排：首图按原比例（竖 2:3 到横 8:5），没有图的用摘录做文字卡。
+  // 点卡片打开详情（正文、图片、全部评论），点头像去用户档案；删除日记、删除评论和封禁都在详情里一步完成
+  const mj = { q: "", page: 0, total: 0, posts: [], token: 0, cols: 0, view: null };
+  const clampRatio = (r) => (r > 0 ? Math.min(Math.max(r, 0.66), 1.6) : 1);
+  const feedImg = (uid, name) => `${API}/feed/img?u=${encodeURIComponent(uid)}&n=${encodeURIComponent(name)}`;
+
+  VIEWS.miaojian = (route, sameView) => {
+    const m = shell.main;
+    if (sameView && m.querySelector(".mj-wall")) return;
+    const search = searchBox("搜索标题、作者或编号", mj.q, (v) => {
+      mj.q = v;
+      loadWall(false);
+    });
+    setTools(search);
+    const wall = h(".mj-wall", { role: "list", "aria-label": "喵见日记" });
+    const box = h(".mj-wall-box");
+    const view = h(".mj-feed", box);
+    m.replaceChildren(view);
+    mj.view = { view, box, wall, foot: h(".list-foot") };
+    mj.cols = 0;
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(() => {
+        if (!view.isConnected) return ro.disconnect();
+        if (colCount() !== mj.cols) layoutWall();
+      });
+      ro.observe(view);
+    }
+    loadWall(false);
+  };
+
+  function colCount() {
+    const w = mj.view.view.clientWidth || 360;
+    return Math.max(w < 260 ? 1 : 2, Math.min(5, Math.floor((w + 12) / 232)));
+  }
+
+  // 按估算高度放进最矮的一列，和 App 的错落网格一样左右交替生长
+  function layoutWall() {
+    const { wall } = mj.view;
+    const n = colCount();
+    mj.cols = n;
+    const cols = Array.from({ length: n }, () => h(".mj-col"));
+    const heights = new Array(n).fill(0);
+    mj.posts.forEach((p, i) => {
+      const k = heights.indexOf(Math.min(...heights));
+      const card = p._card || (p._card = postCard(p, i));
+      cols[k].append(card);
+      heights[k] += (p.cover ? 1 / clampRatio(p.coverRatio) : 0.9) + 0.55;
+    });
+    wall.replaceChildren(...cols);
+  }
+
+  async function loadWall(more) {
+    const my = ++mj.token;
+    const { box, wall, foot } = mj.view;
+    if (!more) {
+      mj.page = 0;
+      mj.posts = [];
+      box.replaceChildren(loadingBlock("正在读取喵见"));
+    } else foot.replaceChildren(loadingIndicator("正在加载更多", 36));
+    try {
+      const d = await api(`/feed/posts?${qs({ q: mj.q, page: mj.page })}`);
+      if (my !== mj.token || !box.isConnected) return;
+      mj.total = d.total;
+      mj.posts = mj.posts.concat(d.posts);
+      if (!mj.total) {
+        box.replaceChildren(emptyBlock(mj.q ? "没有找到匹配的日记" : "还没有人在喵见分享"));
+        return;
+      }
+      if (!more) box.replaceChildren(wall, foot);
+      layoutWall();
+      foot.replaceChildren(h("span.list-count", `共 ${fmtNum(mj.total)} 篇`));
+      if (mj.posts.length < mj.total) {
+        const btn = h("button.btn.btn-tonal", { type: "button" }, `再加载 ${Math.min(30, mj.total - mj.posts.length)} 篇`);
+        btn.addEventListener("click", () => {
+          mj.page += 1;
+          loadWall(true);
+        });
+        foot.append(btn);
+      }
+    } catch (e) {
+      if (my !== mj.token || e.code === "admin_login") return;
+      if (more) {
+        const retry = h("button.btn.btn-text", { type: "button" }, "加载失败，重试");
+        retry.addEventListener("click", () => loadWall(true));
+        foot.replaceChildren(retry);
+      } else box.replaceChildren(errorBlock(e.message, () => loadWall(false)));
+    }
+  }
+
+  function postCard(p, i) {
+    const a = p.author;
+    const title = p.title || p.excerpt || "无标题";
+    const open = h("button.mj-card-open", { type: "button", "aria-label": `${title}，${a.nickname}` });
+    let media;
+    if (p.cover) {
+      const img = h("img", { alt: "", loading: "lazy", decoding: "async", src: feedImg(p.uid, p.cover) });
+      img.addEventListener("error", () => media.classList.add("is-broken"));
+      media = h(".mj-media", { style: `--ratio:${clampRatio(p.coverRatio)}` }, img, p.images > 1 ? h("span.mj-count", icon("image"), String(p.images)) : null);
+    } else {
+      media = h(`.mj-quote.tone-${i % 4}`, h("p", p.excerpt || p.title || "无内容"));
+    }
+    const who = h("a.mj-who", { href: `#/users/${a.id}`, "aria-label": `${a.nickname} 的用户档案` }, avatar(a, "sm"), h("span.mj-who-name", a.nickname));
+    const stats = h(".mj-stats", h("span.mj-stat", icon("favorite"), fmtNum(p.likes)), h("span.mj-stat", icon(p.commentsOn ? "comment" : "commentOff"), p.commentsOn ? fmtNum(p.comments) : "已关"));
+    const flags = [a.ban ? h("span.tag.tag-error", a.ban.until === 0 ? "永久封禁" : "封禁中") : null, p.pendingReports ? h("span.tag.tag-error", `${p.pendingReports} 条举报`) : null].filter(Boolean);
+    const card = h(
+      `article.mj-card${a.ban ? ".is-banned" : ""}`,
+      { role: "listitem", "data-id": p.id, style: `--i:${Math.min(i % 30, 12)}` },
+      open,
+      media,
+      h(".mj-card-body", h("h3.mj-title", title), flags.length ? h(".mj-flags", flags) : null, h(".mj-meta", who, stats)),
+    );
+    open.addEventListener("click", () => postSheet(p.id, card, () => loadWall(false)));
+    return card;
+  }
+
+  // 日记详情：作者与处理、正文、图片、评论（按楼层，回复缩进在楼下）
+  async function postSheet(id, opener, onChange) {
+    let p;
+    opener.classList.add("is-loading");
+    try {
+      p = (await api(`/feed/post?id=${encodeURIComponent(id)}`)).post;
+    } catch (e) {
+      opener.classList.remove("is-loading");
+      if (e.code === "admin_login") return;
+      toast(e.message);
+      if (e.status === 404 && onChange) onChange();
+      return;
+    }
+    opener.classList.remove("is-loading");
+    const body = h(".mj-sheet");
+    const remove = h("button.btn.btn-danger-outline", { type: "button" }, icon("trash"), "删除日记");
+    const dlg = sheet(p.title || p.excerpt || "无标题", [body], [remove], opener);
+    dlg.classList.add("sheet-wide");
+    let changed = false;
+    dlg.addEventListener("close", () => changed && onChange && onChange());
+    const draw = (post) => {
+      p = post;
+      body.replaceChildren(authorBar(p.author, dlg, () => reloadPost()), postFacts(p), p.body ? h("pre.preview.mj-body", p.body) : null, imagesStrip(p), commentsBlock(p, dlg, (np) => ((changed = true), draw(np))));
+    };
+    const reloadPost = async () => {
+      changed = true;
+      try {
+        draw((await api(`/feed/post?id=${encodeURIComponent(p.id)}`)).post);
+      } catch (e) {
+        if (e.code !== "admin_login") toast(e.message);
+      }
+    };
+    remove.addEventListener("click", (e) =>
+      confirmDialog({
+        title: "删除这篇喵见日记？",
+        text: "日记连同点赞、收藏和评论一起删除，作者本机的日记不受影响。",
+        confirm: "删除日记",
+        danger: true,
+        opener: e.currentTarget,
+        run: async () => {
+          await api("/feed/post/remove", { id: p.id });
+          toast("日记已删除");
+          changed = true;
+          closeDialog(dlg);
+          refreshBadge();
+        },
+      }),
+    );
+    draw(p);
+  }
+
+  // 作者条：头像和昵称进用户档案，右侧一步封禁（封禁中则解除）
+  function authorBar(a, dlg, after) {
+    const link = h("a.mj-author", { href: `#/users/${a.id}` }, avatar(a, "lg"), h("span.mj-author-text", h("span.mj-author-name", a.nickname), h("span.mj-author-mail", a.ban ? banText(a.ban) : a.email)));
+    link.addEventListener("click", () => closeDialog(dlg));
+    let act = null;
+    if (a.email) {
+      if (a.ban) {
+        act = h("button.btn.btn-tonal", { type: "button" }, "解除封禁");
+        act.addEventListener("click", (e) =>
+          confirmDialog({
+            title: `解除 ${a.nickname} 的封禁？`,
+            text: "解除后可以立即登录和同步，分享页恢复访问。",
+            confirm: "解除封禁",
+            opener: e.currentTarget,
+            run: async () => {
+              await api("/user/unban", { id: a.id });
+              toast("已解除封禁");
+              after();
+            },
+          }),
+        );
+      } else {
+        act = splitButton({
+          text: "封禁 7 天",
+          tone: "danger",
+          onMain: (b) => banDialog(a, 7, b, after),
+          menuLabel: "选择封禁时长",
+          items: BAN_OPTIONS.map(([days, text]) => [text, (t) => banDialog(a, days, t.closest(".split").querySelector(".split-main"), after), days === 0]),
+        });
+      }
+    }
+    return h(".mj-author-bar", link, act);
+  }
+
+  function postFacts(p) {
+    return h(
+      "dl.facts",
+      h("div", h("dt", "分享"), h("dd", fmtTime(p.created))),
+      p.updated - p.created > 60 ? h("div", h("dt", "编辑"), h("dd", fmtTime(p.updated))) : null,
+      h("div", h("dt", "互动"), h("dd", `赞 ${fmtNum(p.likes)}  收藏 ${fmtNum(p.favs)}  评论 ${fmtNum(p.comments)}`)),
+      p.commentsOn ? null : h("div", h("dt", "评论"), h("dd", "作者已关闭")),
+      p.topics.length ? h("div", h("dt", "话题"), h("dd", p.topics.map((t) => `#${t}`).join(" "))) : null,
+    );
+  }
+
+  function imagesStrip(p) {
+    if (!p.imageList.length) return null;
+    return h(
+      "ul.mj-images",
+      { "aria-label": `${p.imageList.length} 张图片` },
+      p.imageList.map((n, i) => h("li", h("a", { href: feedImg(p.uid, n), target: "_blank", rel: "noopener noreferrer", "aria-label": `第 ${i + 1} 张图片` }, h("img", { src: feedImg(p.uid, n), alt: "", loading: "lazy", decoding: "async" })))),
+    );
+  }
+
+  function commentsBlock(p, dlg, redraw) {
+    const roots = p.commentList.filter((c) => !c.rootId);
+    const byRoot = new Map();
+    p.commentList.filter((c) => c.rootId).forEach((c) => {
+      if (!byRoot.has(c.rootId)) byRoot.set(c.rootId, []);
+      byRoot.get(c.rootId).push(c);
+    });
+    const row = (c, reply) => {
+      const del = h("button.icon-btn.mj-c-del", { type: "button", "aria-label": `删除 ${c.author.nickname} 的评论` }, icon("trash"));
+      del.addEventListener("click", (e) =>
+        confirmDialog({
+          title: "删除这条评论？",
+          text: reply ? "只删除这一条回复。" : "评论下的回复会一起删除。",
+          confirm: "删除评论",
+          danger: true,
+          opener: e.currentTarget,
+          run: async () => {
+            const r = await api("/feed/comment/remove", { id: c.id });
+            toast(r.removed > 1 ? `已删除 ${r.removed} 条评论` : "评论已删除");
+            refreshBadge();
+            if (r.post) redraw(r.post);
+          },
+        }),
+      );
+      const who = h("a.mj-c-who", { href: `#/users/${c.author.id}`, "aria-label": `${c.author.nickname} 的用户档案` }, avatar(c.author, "sm"));
+      who.addEventListener("click", () => closeDialog(dlg));
+      const name = h("a.mj-c-name", { href: `#/users/${c.author.id}` }, c.author.nickname);
+      name.addEventListener("click", () => closeDialog(dlg));
+      return h(
+        `li.mj-c${reply ? ".is-reply" : ""}`,
+        who,
+        h(
+          ".mj-c-main",
+          h(".mj-c-top", name, c.replyName && reply ? h("span.mj-c-to", `回复 ${c.replyName}`) : null, c.author.ban ? h("span.tag.tag-error", "封禁中") : null, c.pendingReports ? h("span.tag.tag-error", `${c.pendingReports} 条举报`) : null),
+          c.text ? h("p.mj-c-text", c.text) : null,
+          c.images.length ? h(".mj-c-imgs", c.images.map((n) => h("a", { href: feedImg(c.author.id, n), target: "_blank", rel: "noopener noreferrer", "aria-label": "评论图片" }, h("img", { src: feedImg(c.author.id, n), alt: "", loading: "lazy" })))) : null,
+          h("span.mj-c-when", fmtTime(c.created)),
+        ),
+        del,
+      );
+    };
+    const items = [];
+    roots.forEach((c) => {
+      items.push(row(c, false));
+      (byRoot.get(c.id) || []).forEach((r) => items.push(row(r, true)));
+    });
+    return h(
+      "section.block.mj-comments",
+      { "aria-labelledby": "mjc-t" },
+      h("h3.block-title#mjc-t", `评论 ${fmtNum(p.commentList.length)}`),
+      items.length ? h("ul.mj-c-list", items) : h("p.block-empty", "还没有评论"),
+    );
+  }
+
+  // 用户档案里的喵见：读数、日记和收到的举报
+  function feedBlock(u) {
+    const box = h(".mj-dossier");
+    const sec = h("section.block.mj-dossier-block", { "aria-labelledby": "mjd-t" }, h(".block-head", h("h3.block-title#mjd-t", "喵见")), box);
+    box.append(loadingIndicator("正在读取喵见", 36));
+    const load = () =>
+      api(`/feed/user?id=${u.id}`)
+        .then((d) => {
+          const f = d.user.feed;
+          const fig = (num, label) => h(".fig.is-static", h("span.fig-num", fmtNum(num)), h("span.fig-label", label));
+          const figs = h(".dossier-figs.mj-figs", { "aria-label": "喵见数据" }, fig(f.posts, "日记"), fig(f.comments, "评论"), fig(f.following, "关注"), fig(f.followers, "粉丝"), fig(f.likes, "获赞"), fig(f.reports, "被举报"));
+          const posts = d.posts.length
+            ? h(
+                "ul.mini-rows",
+                d.posts.slice(0, 20).map((p) => {
+                  const b = h("button.mini-row.mj-post", { type: "button" }, h("span.mini-title", p.title || p.excerpt || "无标题"), h("span.mini-sub", `${fmtTime(p.created)}  赞 ${fmtNum(p.likes)}  评论 ${fmtNum(p.comments)}`), p.topics.length ? h("span.mj-topics", p.topics.map((t) => h("span.tag", `#${t}`))) : null);
+                  b.addEventListener("click", () => postSheet(p.id, b, load));
+                  return h("li", b);
+                }),
+              )
+            : h("p.block-empty", "没有在喵见分享的日记");
+          const KIND = { post: "日记", comment: "评论", user: "用户" };
+          const reports = d.reports.length
+            ? h(
+                "ul.mj-rep-list",
+                d.reports.slice(0, 10).map((r) =>
+                  h(
+                    `li.mj-rep${r.exists ? "" : ".is-gone"}`,
+                    h(".mj-rep-head", h("span.tag.tag-error", r.reason), h("span.tag", KIND[r.kind]), r.handled ? h("span.tag", r.action === "remove" ? "已删除" : r.action === "ban" ? "已封禁" : "已忽略") : null, h("span.mj-rep-when", fmtAgo(r.created))),
+                    h("p.mj-rep-snap", r.snapshot || "（无内容）"),
+                    r.detail ? h("p.mj-rep-detail", r.detail) : null,
+                    h("p.mj-rep-who", `举报人：${r.reporterName || "已注销用户"}`),
+                  ),
+                ),
+              )
+            : h("p.block-empty", "没有收到举报");
+          const toQueue = d.reports.some((r) => !r.handled) ? h("a.btn.btn-text", { href: `#/reports?kind=${d.reports.find((r) => !r.handled).kind}` }, "去处理") : null;
+          box.replaceChildren(figs, h(".mj-dossier-cols", h(".mj-dossier-col", h("h4.mj-sub-title", "喵见日记"), posts), h(".mj-dossier-col", h(".block-head.mj-sub-head", h("h4.mj-sub-title", "收到的举报"), toQueue), reports)));
+        })
+        .catch((e) => {
+          if (e.code !== "admin_login") box.replaceChildren(h("p.block-empty", e.message));
+        });
+    load();
+    return sec;
   }
 
   // ================= 云数据 =================

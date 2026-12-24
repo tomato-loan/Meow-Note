@@ -377,7 +377,14 @@ private fun PanelRoot(anchor: FloatArray?, incoming: MutableState<Intent?>, onFi
                                         val key =
                                             if (route is Route.Editor) "panel-editor-${route.id}"
                                             else "panel-$route"
-                                        holder.SaveableStateProvider(key) { Screen(route) }
+                                        val gap =
+                                            WindowInsets.navigationBars.getBottom(density) +
+                                                with(density) { FloatTokens.panelMargin.roundToPx() }
+                                        CompositionLocalProvider(
+                                            com.tomato.miaoji.ui.screens.LocalImeGap provides gap
+                                        ) {
+                                            holder.SaveableStateProvider(key) { Screen(route) }
+                                        }
                                     }
                                 }
                         }

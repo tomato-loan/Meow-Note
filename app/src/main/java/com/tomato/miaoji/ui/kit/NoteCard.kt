@@ -1,5 +1,7 @@
 package com.tomato.miaoji.ui.kit
 
+import com.tomato.miaoji.ui.screens.feed.feedCardBounds
+
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -10,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +21,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,12 +59,26 @@ import com.tomato.miaoji.ui.theme.noteColor
 
 @Composable
 fun rememberImage(name: String, maxSide: Int): Bitmap? {
+    val source = LocalImageSource.current
     val bmp by
-        produceState<Bitmap?>(null, name, maxSide) {
-            value = MiaojiApp.instance.media.load(name, maxSide)
+        produceState<Bitmap?>(null, name, maxSide, source) {
+            if (source != null) {
+                value = source(name, maxSide)
+                return@produceState
+            }
+            // 本机图片可能还没到（同步刚拉下笔记、图片仍在下载）：先取一次，取不到就等新图片到达后再取，
+            // 以前只取一次，取空了卡片就一直没有图
+            val media = MiaojiApp.instance.media
+            media.arrivals.collect {
+                if (value == null) value = media.load(name, maxSide)
+            }
         }
     return bmp
 }
+
+// 图片来源：默认读本机图库；喵见里阅读别人的日记时换成按作者下载的远程图片
+val LocalImageSource =
+    androidx.compose.runtime.staticCompositionLocalOf<(suspend (String, Int) -> Bitmap?)?> { null }
 
 @Composable
 fun LocalImage(
@@ -102,6 +121,8 @@ fun NoteCard(
     showImages: Boolean,
     highlight: String = "",
     reveal: Boolean = false,
+    // 已经以链接分享或发到喵见：底部多一枚分享标记
+    shared: Boolean = false,
     modifier: Modifier = Modifier,
     // 卡片底部追加的一行，我的分享用来放分享方式与有效期
     footer: (@Composable () -> Unit)? = null,
@@ -117,14 +138,20 @@ fun NoteCard(
             Motion.defaultEffects(),
             label = "card",
         )
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    // 按下时圆角收紧（同后台 .tile:active），选中时长成大圆角，两种形变走同一条弹簧
+    val pressed by source.collectIsPressedAsState()
     val corner by
         animateDpAsState(
-            if (selected) Radius.xxl else Radius.lx,
+            when {
+                selected -> Radius.xxl
+                pressed && !com.tomato.miaoji.ui.LocalReduceMotion.current -> Radius.s
+                else -> Radius.lx
+            },
             Motion.fastSpatial(),
             label = "corner",
         )
     val shape = RoundedCornerShape(corner)
-    val source = remember { MutableInteractionSource() }
     val locked = note.secret && !reveal
     val image = if (showImages && !locked) note.images.firstOrNull() else null
     val accent = noteAccent(note.color, dark, scheme.primary)
@@ -133,9 +160,9 @@ fun NoteCard(
 
     Column(
         modifier
-            .sharedContainer("note-${note.id}", RoundedCornerShape(Radius.lx))
+            .feedCardBounds("note-${note.id}")
             .tilt()
-            .pressScale(source, 0.965f)
+            .pressScale(source, 0.95f)
             .clip(shape)
             .background(bg)
             .then(if (cover != null) Modifier.cover(cover, veil) else Modifier)
@@ -143,7 +170,10 @@ fun NoteCard(
             .combinedClickable(
                 interactionSource = source,
                 indication = androidx.compose.material3.ripple(),
-                onClick = onClick,
+                onClick = {
+                    com.tomato.miaoji.ui.screens.feed.FeedCardBounds.arm("note-${note.id}")
+                    onClick()
+                },
                 onLongClick = onLongClick,
             )
     ) {
@@ -224,6 +254,13 @@ fun NoteCard(
                         "有提醒",
                         tint = scheme.tertiary,
                         modifier = Modifier.size(16.dp),
+                    )
+                if (shared)
+                    Icon(
+                        Icons.Rounded.Share,
+                        "已分享",
+                        tint = scheme.secondary,
+                        modifier = Modifier.size(16.dp).testTag("note_shared_mark"),
                     )
                 if (note.starred)
                     Icon(
@@ -393,20 +430,6 @@ fun highlighted(text: String, q: String, accent: Color) = buildAnnotatedString {
     }
 }
 
-@Composable
-fun SelectBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(30.dp).clip(BadgeShape).background(MaterialTheme.colorScheme.primary),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Rounded.Check,
-            null,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
 
 // 背景图按 Crop 方式铺满卡片，再盖一层半透明底色保证文字可读
 private fun Modifier.cover(bmp: Bitmap, veil: Color): Modifier = drawWithCache {

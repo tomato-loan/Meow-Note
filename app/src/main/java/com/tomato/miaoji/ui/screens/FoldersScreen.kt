@@ -18,9 +18,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +34,9 @@ import com.tomato.miaoji.data.Folder
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.kit.ConfirmDialog
 import com.tomato.miaoji.ui.kit.EmptyState
+import com.tomato.miaoji.ui.kit.FilledTonalButton
 import com.tomato.miaoji.ui.kit.Group
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.InputDialog
 import com.tomato.miaoji.ui.kit.ListRow
 import com.tomato.miaoji.ui.kit.PageScaffold
@@ -84,62 +84,39 @@ fun FoldersScreen() {
                                 IconButton(onClick = tapped { menu = true }) {
                                     Icon(Icons.Rounded.MoreVert, "管理${f.name}")
                                 }
-                                DropdownMenu(
+                                com.tomato.miaoji.ui.kit.Menu(
                                     menu,
-                                    { menu = false },
-                                    shape = MaterialTheme.shapes.large,
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("重命名") },
-                                        leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                        onClick =
-                                            tapped {
-                                                menu = false
-                                                rename = f
-                                            },
-                                    )
-                                    if (i > 0)
-                                        DropdownMenuItem(
-                                            text = { Text("上移") },
-                                            leadingIcon = {
-                                                Icon(Icons.Rounded.KeyboardArrowUp, null)
-                                            },
-                                            onClick =
-                                                tapped {
+                                    onDismiss = { menu = false },
+                                    entries =
+                                        buildList {
+                                            add(
+                                                com.tomato.miaoji.ui.kit.MenuEntry("重命名", Icons.Rounded.Edit) {
                                                     menu = false
-                                                    move(f, -1)
-                                                },
-                                        )
-                                    if (i < folders.lastIndex)
-                                        DropdownMenuItem(
-                                            text = { Text("下移") },
-                                            leadingIcon = {
-                                                Icon(Icons.Rounded.KeyboardArrowDown, null)
-                                            },
-                                            onClick =
-                                                tapped {
+                                                    rename = f
+                                                }
+                                            )
+                                            if (i > 0)
+                                                add(
+                                                    com.tomato.miaoji.ui.kit.MenuEntry("上移", Icons.Rounded.KeyboardArrowUp) {
+                                                        menu = false
+                                                        move(f, -1)
+                                                    }
+                                                )
+                                            if (i < folders.lastIndex)
+                                                add(
+                                                    com.tomato.miaoji.ui.kit.MenuEntry("下移", Icons.Rounded.KeyboardArrowDown) {
+                                                        menu = false
+                                                        move(f, 1)
+                                                    }
+                                                )
+                                            add(
+                                                com.tomato.miaoji.ui.kit.MenuEntry("删除", Icons.Rounded.Delete, danger = true, group = 1) {
                                                     menu = false
-                                                    move(f, 1)
-                                                },
-                                        )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text("删除", color = MaterialTheme.colorScheme.error)
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Rounded.Delete,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.error,
+                                                    delete = f
+                                                }
                                             )
                                         },
-                                        onClick =
-                                            tapped {
-                                                menu = false
-                                                delete = f
-                                            },
-                                    )
-                                }
+                                )
                             }
                         },
                     )

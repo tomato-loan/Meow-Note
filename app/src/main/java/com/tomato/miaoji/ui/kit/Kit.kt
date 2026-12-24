@@ -54,22 +54,18 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonSize
 import androidx.compose.material3.TopAppBarDefaults
@@ -85,6 +81,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -94,6 +91,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -117,8 +115,10 @@ import kotlinx.coroutines.launch
 
 // 按压时轻微缩放，表达操作反馈（震动由具体操作决定，按下本身不震）
 @Composable
-fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
+fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.94f): Modifier {
     val p by source.collectIsPressedAsState()
+    // 减少动态时不缩放，按压反馈交给波纹与颜色
+    if (com.tomato.miaoji.ui.LocalReduceMotion.current) return this
     val s by animateFloatAsState(if (p) pressed else 1f, Motion.fastSpatial(), label = "press")
     return graphicsLayer {
         scaleX = s
@@ -137,22 +137,27 @@ fun PageScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val entrance = rememberEntrance()
     Column(
         modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)
     ) {
-        PageBar(title, behavior, actions)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = Space.readable)
-                    .fillMaxWidth()
-                    .then(
-                        if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                    )
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-            ) {
-                Spacer(Modifier.size(Space.s))
-                content()
-                Spacer(Modifier.size(Space.x5))
+        CompositionLocalProvider(LocalEntrance provides entrance) {
+            PageBar(title, behavior, actions)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = Space.readable)
+                        .fillMaxWidth()
+                        .pageIn()
+                        .then(
+                            if (scrollable) Modifier.verticalScroll(rememberScrollState())
+                            else Modifier
+                        )
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                ) {
+                    Spacer(Modifier.size(Space.s))
+                    content()
+                    Spacer(Modifier.size(Space.x5))
+                }
             }
         }
     }
@@ -171,29 +176,32 @@ fun PageGridScaffold(
     val state = androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val entrance = rememberEntrance()
     Column(
         modifier.fillMaxSize().background(pageColor()).nestedScroll(behavior.nestedScrollConnection)
     ) {
-        PageBar(title, behavior, actions)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
-                columns =
-                    androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(
-                        columns
-                    ),
-                state = state,
-                modifier = Modifier.widthIn(max = Space.readable).fillMaxSize(),
-                contentPadding =
-                    PaddingValues(
-                        start = Space.page,
-                        end = Space.page,
-                        top = Space.s,
-                        bottom = Space.x5 + navBottom,
-                    ),
-                verticalItemSpacing = Space.m,
-                horizontalArrangement = Arrangement.spacedBy(Space.m),
-                content = content,
-            )
+        CompositionLocalProvider(LocalEntrance provides entrance) {
+            PageBar(title, behavior, actions)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
+                    columns =
+                        androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(
+                            columns
+                        ),
+                    state = state,
+                    modifier = Modifier.widthIn(max = Space.readable).fillMaxSize().pageIn(),
+                    contentPadding =
+                        PaddingValues(
+                            start = Space.page,
+                            end = Space.page,
+                            top = Space.s,
+                            bottom = Space.x5 + navBottom,
+                        ),
+                    verticalItemSpacing = Space.m,
+                    horizontalArrangement = Arrangement.spacedBy(Space.m),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -207,27 +215,42 @@ fun PageBar(
 ) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
-    LargeTopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-            IconButton(onClick = tapped(Buzz.Back) { nav.back() }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
-            }
-        },
-        actions = actions,
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = pageColor(),
-                scrolledContainerColor =
-                    scheme.surfaceContainer.copy(
-                        alpha = if (LocalBackdrop.current) BarOverWallAlpha else 1f
-                    ),
-            ),
-        scrollBehavior = behavior,
-    )
+    val backdrop = LocalBackdrop.current
+    // 有背景图时顶栏本身透明，滚动后显出的是重绘背景图的玻璃层，而不是一整条纯色
+    Box {
+        if (backdrop)
+            BarGlass(
+                progress = { maxOf(behavior.state.collapsedFraction, behavior.state.overlappedFraction).coerceIn(0f, 1f) },
+                modifier = Modifier.matchParentSize(),
+            )
+        LargeTopAppBar(
+            title = {
+                Text(
+                    title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.titleIn(),
+                )
+            },
+            navigationIcon = {
+                IconButton(onClick = tapped(Buzz.Back) { nav.back() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
+                }
+            },
+            actions = {
+                Row(Modifier.toolsIn(), verticalAlignment = Alignment.CenterVertically) { actions() }
+            },
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = pageColor(),
+                    scrolledContainerColor = if (backdrop) Color.Transparent else scheme.surfaceContainer,
+                ),
+            scrollBehavior = behavior,
+        )
+    }
 }
 
-private const val BarOverWallAlpha = 0.94f
+
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
@@ -236,12 +259,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier =
-            modifier.padding(
-                start = Space.content,
-                end = Space.page,
-                top = Space.xxl,
-                bottom = Space.s,
-            ),
+            modifier
+                .entrance()
+                .padding(
+                    start = Space.content,
+                    end = Space.page,
+                    top = Space.xxl,
+                    bottom = Space.s,
+                ),
     )
 }
 
@@ -250,6 +275,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
+            .entrance()
             .padding(horizontal = Space.page)
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.xl)),
@@ -312,7 +338,7 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
 ) {
     val buzz = rememberBuzz()
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val action =
         if (onClick != null)
             Modifier.clickable(
@@ -326,7 +352,7 @@ fun ListRow(
             }
         else Modifier
     RowFrame(modifier.then(action), enabled, source) {
-        icon?.let { RowIcon(it, danger) }
+        icon?.let { RowIcon(it, danger, source) }
         if (icon == null && iconPainter != null)
             Icon(
                 iconPainter,
@@ -339,7 +365,12 @@ fun ListRow(
             if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             subtitle,
         )
-        RowTrailing(value, trailing, showArrow = onClick != null && !danger && subtitle == null)
+        RowTrailing(
+            value,
+            trailing,
+            showArrow = onClick != null && !danger && subtitle == null,
+            source = source,
+        )
     }
 }
 
@@ -352,10 +383,11 @@ fun SwitchRow(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     titleColor: Color = Color.Unspecified,
+    container: Color = Color.Unspecified,
     onChange: (Boolean) -> Unit,
 ) {
     val buzz = rememberBuzz()
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val action =
         Modifier.toggleable(
             value = checked,
@@ -367,21 +399,15 @@ fun SwitchRow(
             buzz(if (v) Buzz.On else Buzz.Off)
             onChange(v)
         }
-    RowFrame(modifier.then(action), enabled, source) {
-        icon?.let { RowIcon(it, false) }
+    RowFrame(modifier.then(action), enabled, source, container) {
+        icon?.let { RowIcon(it, false, source) }
         RowTitle(title, titleColor.takeOrElse { MaterialTheme.colorScheme.onSurface })
         Switch(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
             interactionSource = source,
-            thumbContent = {
-                Icon(
-                    if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
-                    null,
-                    Modifier.size(SwitchDefaults.IconSize),
-                )
-            },
+
         )
     }
 }
@@ -392,6 +418,7 @@ private fun RowFrame(
     action: Modifier,
     enabled: Boolean,
     source: MutableInteractionSource,
+    container: Color = Color.Unspecified,
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha by
@@ -400,10 +427,16 @@ private fun RowFrame(
             Motion.defaultEffects(),
             label = "rowa",
         )
+    // 按压改形：组内小圆角段按下长成大圆角，单独的行按下收紧，与后台列表行同一手感
+    val inGroup = LocalInGroup.current
+    val corner =
+        if (inGroup) pressCorner(source, Radius.xs, Radius.lx)
+        else pressCorner(source, Radius.lx, Radius.s)
     val segment =
-        if (LocalInGroup.current)
-            Modifier.clip(RoundedCornerShape(Radius.xs)).background(segmentColor())
-        else Modifier.padding(horizontal = Space.xs).clip(RoundedCornerShape(Radius.lx))
+        if (inGroup) Modifier.clip(RoundedCornerShape(corner)).background(segmentColor())
+        // 单独成块、自带底色的行（如弹窗里的开关）：底色随圆角一起收紧
+        else if (container.isSpecified) Modifier.clip(RoundedCornerShape(corner)).background(container)
+        else Modifier.padding(horizontal = Space.xs).clip(RoundedCornerShape(corner))
     Row(
         Modifier.fillMaxWidth()
             .then(segment)
@@ -441,30 +474,43 @@ private fun RowScope.RowTitle(title: String, color: Color, subtitle: String? = n
     }
 }
 
-// 列表图标：只留 24dp 线性图标，不加底座
+// 列表图标：只留 24dp 线性图标，不加底座；按住整行时图标略放大、转一点，松手弹回
 @Composable
-private fun RowIcon(icon: ImageVector, danger: Boolean) {
+private fun RowIcon(icon: ImageVector, danger: Boolean, source: MutableInteractionSource) {
     val scheme = MaterialTheme.colorScheme
     Icon(
         icon,
         null,
         tint = if (danger) scheme.error else scheme.onSurfaceVariant,
-        modifier = Modifier.size(Dim.icon),
+        modifier = Modifier.size(Dim.icon).iconPress(source),
     )
 }
 
 @Composable
-private fun RowTrailing(value: String?, trailing: (@Composable () -> Unit)?, showArrow: Boolean) {
+private fun RowTrailing(
+    value: String?,
+    trailing: (@Composable () -> Unit)?,
+    showArrow: Boolean,
+    source: MutableInteractionSource? = null,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // 数值换了（字号、主题、缓存大小）时旧值向上滑走、新值从下面接上，看得出刚才那一下改到了哪里
         if (value != null)
-            Text(
+            androidx.compose.animation.AnimatedContent(
                 value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = ValueMaxWidth),
-            )
+                transitionSpec = { valueSwap() },
+                contentAlignment = Alignment.CenterEnd,
+                label = "rowValue",
+            ) { v ->
+                Text(
+                    v,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = ValueMaxWidth),
+                )
+            }
         when {
             trailing != null -> {
                 if (value != null) Spacer(Modifier.size(Space.m))
@@ -475,13 +521,26 @@ private fun RowTrailing(value: String?, trailing: (@Composable () -> Unit)?, sho
                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     null,
                     tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(start = Space.xs),
+                    modifier =
+                        Modifier.padding(start = Space.xs)
+                            .then(if (source != null) Modifier.nudgeOnPress(source) else Modifier),
                 )
         }
     }
 }
 
 private const val DisabledAlpha = 0.38f
+
+// 行尾数值替换：短距离上滑 + 淡入淡出，尺寸变化跟着弹簧走
+fun androidx.compose.animation.AnimatedContentTransitionScope<String>.valueSwap():
+    androidx.compose.animation.ContentTransform =
+    (androidx.compose.animation.slideInVertically(Motion.fastSpatial()) { it / 2 } +
+            androidx.compose.animation.fadeIn(Motion.fastEffects()))
+        .togetherWith(
+            androidx.compose.animation.slideOutVertically(Motion.fastSpatial()) { -it / 2 } +
+                androidx.compose.animation.fadeOut(Motion.fastEffects())
+        )
+        .using(androidx.compose.animation.SizeTransform(clip = false))
 private val ValueMaxWidth = 180.dp
 
 // 头像：正圆裁切，按下时轻缩回应；描一圈淡色轮廓，白底头像也不会和卡片底色糊在一起
@@ -493,7 +552,7 @@ fun Avatar(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         modifier
             .size(size)
@@ -540,7 +599,7 @@ fun CookieImage(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Image(
         painter,
         description,
@@ -694,106 +753,120 @@ fun MiaoDialog(
             tonalElevation = AlertDialogDefaults.TonalElevation,
             modifier =
                 Modifier.widthIn(min = DialogMinWidth, max = DialogMaxWidth).graphicsLayer {
+                    // 打开按后台 Web 的 pop（.88 + 8dp 上浮），收起按 pop-out（只缩到 .96 淡出）
                     val v = state.progress.value
                     alpha = v.coerceIn(0f, 1f)
-                    scaleX = 0.92f + 0.08f * v
+                    val from =
+                        if (state.closing) com.tomato.miaoji.ui.theme.Choreo.POP_OUT_SCALE
+                        else com.tomato.miaoji.ui.theme.Choreo.POP_SCALE
+                    scaleX = from + (1f - from) * v
                     scaleY = scaleX
-                    translationY = (1f - v) * Space.xxl.toPx()
+                    translationY =
+                        if (state.closing) 0f
+                        else (1f - v) * com.tomato.miaoji.ui.theme.Choreo.popRise.toPx()
                     translationX = shake.value
                 },
         ) {
-            Column(Modifier.padding(Space.xxl)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = AlertDialogDefaults.titleContentColor,
-                )
-                Spacer(Modifier.size(Space.l))
-                CompositionLocalProvider(
-                    LocalContentColor provides AlertDialogDefaults.textContentColor
-                ) {
-                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                        Column(
-                            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                            content = content,
+            CompositionLocalProvider(
+                LocalEntrance provides rememberEntrance(),
+                LocalDialogError provides (shown != null),
+            ) {
+                Column(Modifier.padding(Space.xxl)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = AlertDialogDefaults.titleContentColor,
+                        modifier = Modifier.entrance(Space.s),
+                    )
+                    Spacer(Modifier.size(Space.l))
+                    CompositionLocalProvider(
+                        LocalContentColor provides AlertDialogDefaults.textContentColor
+                    ) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                            Column(
+                                Modifier.weight(1f, fill = false)
+                                    .entrance(Space.s)
+                                    .verticalScroll(rememberScrollState()),
+                                content = content,
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        shown != null,
+                        enter =
+                            fadeIn(Motion.fastEffects()) +
+                                androidx.compose.animation.expandVertically(
+                                    Motion.sizeSpatial,
+                                    expandFrom = Alignment.Top,
+                                ),
+                        exit =
+                            fadeOut(Motion.fastEffects()) +
+                                androidx.compose.animation.shrinkVertically(
+                                    Motion.sizeSpatial,
+                                    shrinkTowards = Alignment.Top,
+                                ),
+                    ) {
+                        Text(
+                            shown.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.error,
+                            modifier = Modifier.padding(top = Space.m),
                         )
                     }
-                }
-                AnimatedVisibility(
-                    shown != null,
-                    enter =
-                        fadeIn(Motion.fastEffects()) +
-                            androidx.compose.animation.expandVertically(
-                                Motion.sizeSpatial,
-                                expandFrom = Alignment.Top,
-                            ),
-                    exit =
-                        fadeOut(Motion.fastEffects()) +
-                            androidx.compose.animation.shrinkVertically(
-                                Motion.sizeSpatial,
-                                shrinkTowards = Alignment.Top,
-                            ),
-                ) {
-                    Text(
-                        shown.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.error,
-                        modifier = Modifier.padding(top = Space.m),
-                    )
-                }
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(top = Space.xxl),
-                    horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(Space.s),
-                ) {
-                    if (dismiss != null)
-                        TextButton(
-                            onClick = {
-                                if (!state.closing) {
-                                    if (dismissDanger) buzz(Buzz.Danger)
-                                    state.close(onDismissButton)
-                                }
-                            },
-                            colors =
-                                if (dismissDanger)
-                                    ButtonDefaults.textButtonColors(contentColor = scheme.error)
-                                else ButtonDefaults.textButtonColors(),
-                        ) {
-                            Text(dismiss, maxLines = 1, softWrap = false)
-                        }
-                    if (confirm != null)
-                        Button(
-                            onClick =
-                                tapped {
-                                    if (state.closing) return@tapped
-                                    val e = check()
-                                    if (e != null) {
-                                        error = e
-                                        buzz(Buzz.Error)
-                                        scope.launch {
-                                            shake.snapTo(0f)
-                                            shake.animateTo(
-                                                0f,
-                                                Motion.fastSpatial(),
-                                                initialVelocity = ShakeVelocity,
-                                            )
-                                        }
-                                    } else {
-                                        buzz(if (danger) Buzz.Danger else Buzz.Confirm)
-                                        onConfirm()
-                                        state.close()
+                    FlowRow(
+                        Modifier.fillMaxWidth().entrance(Space.s).padding(top = Space.xxl),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        if (dismiss != null)
+                            TextButton(
+                                onClick = {
+                                    if (!state.closing) {
+                                        if (dismissDanger) buzz(Buzz.Danger)
+                                        state.close(onDismissButton)
                                     }
                                 },
-                            colors =
-                                if (danger)
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = scheme.error,
-                                        contentColor = scheme.onError,
-                                    )
-                                else ButtonDefaults.buttonColors(),
-                        ) {
-                            Text(confirm, maxLines = 1, softWrap = false)
-                        }
+                                colors =
+                                    if (dismissDanger)
+                                        ButtonDefaults.textButtonColors(contentColor = scheme.error)
+                                    else ButtonDefaults.textButtonColors(),
+                            ) {
+                                Text(dismiss, maxLines = 1, softWrap = false)
+                            }
+                        if (confirm != null)
+                            Button(
+                                onClick =
+                                    tapped {
+                                        if (state.closing) return@tapped
+                                        val e = check()
+                                        if (e != null) {
+                                            error = e
+                                            buzz(Buzz.Error)
+                                            scope.launch {
+                                                shake.snapTo(0f)
+                                                shake.animateTo(
+                                                    0f,
+                                                    Motion.fastSpatial(),
+                                                    initialVelocity = ShakeVelocity,
+                                                )
+                                            }
+                                        } else {
+                                            buzz(if (danger) Buzz.Danger else Buzz.Confirm)
+                                            onConfirm()
+                                            state.close()
+                                        }
+                                    },
+                                colors =
+                                    if (danger)
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = scheme.error,
+                                            contentColor = scheme.onError,
+                                        )
+                                    else ButtonDefaults.buttonColors(),
+                            ) {
+                                Text(confirm, maxLines = 1, softWrap = false)
+                            }
+                    }
                 }
             }
         }
@@ -854,6 +927,7 @@ fun InputDialog(
             { if (it.length <= maxLength) v = it.replace("\n", "") },
             label = { Text(label) },
             singleLine = true,
+            isError = LocalDialogError.current,
             shape = RoundedCornerShape(Radius.l),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -927,14 +1001,17 @@ val PagePadding = PaddingValues(horizontal = Space.page)
 fun CircleBadge(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
+            .popIn(text)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
             .padding(horizontal = Space.s, vertical = Space.xxs)
     ) {
-        Text(
+        RollingText(
             text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.centeredDigits(),
             color = MaterialTheme.colorScheme.onPrimary,
+            // 与汉字并排（“已选 2”）时数字做光学下移，和汉字的视觉中线对齐；纯数字时不移
+            optical = text.any { !it.isDigit() && !it.isWhitespace() },
         )
     }
 }
@@ -958,10 +1035,11 @@ fun Pill(
             Motion.fastSpatial(),
             label = "chipc",
         )
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val shape = RoundedCornerShape(corner)
     Row(
-        Modifier.pressScale(source, PressedScale)
+        Modifier.pickDip(selected)
+            .pressScale(source, PressedScale)
             .onLongPress(
                 onLongClick?.let { long ->
                     {
@@ -1004,11 +1082,10 @@ fun Pill(
                 modifier = Modifier.alignByBaseline(),
             )
             if (count != null)
-                Text(
-                    "$count",
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                RollingNumber(
+                    count.toLong(),
+                    style = MaterialTheme.typography.labelLarge,
                     color = c.content.copy(alpha = CountAlpha),
-                    maxLines = 1,
                     modifier = Modifier.alignByBaseline().padding(start = Space.s),
                 )
         }
@@ -1040,13 +1117,14 @@ fun selectionColors(selected: Boolean): SelectionColors {
 @Composable
 fun ActionPill(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
     val buzz = rememberBuzz()
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(pressCorner(source, ChipHeight / 2, Radius.m))
     Row(
         Modifier.pressScale(source, PressedScale)
             .heightIn(min = ChipHeight)
-            .clip(CircleShape)
-            .border(1.dp, scheme.outlineVariant, CircleShape)
+            .clip(shape)
+            .border(1.dp, scheme.outlineVariant, shape)
             .clickable(interactionSource = source, indication = ripple(), role = Role.Button) {
                 buzz(Buzz.Tap)
                 onClick()
@@ -1073,7 +1151,7 @@ fun ActionPill(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
 }
 
 private val ChipHeight = Dim.chip
-private const val PressedScale = 0.94f
+private const val PressedScale = 0.92f
 private const val CountAlpha = 0.64f
 
 // 长按：在点按之前拦截，触发后吞掉本次手势，避免松手再触发一次点击
@@ -1127,6 +1205,7 @@ fun ConnectedToggle(
                     else scheme.contentColorFor(checkedColor)
                 },
         )
+    val sources = remember(count) { List(count) { com.tomato.miaoji.ui.kit.HeldInteractionSource() } }
     Row(
         modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier),
         horizontalArrangement =
@@ -1145,37 +1224,62 @@ fun ConnectedToggle(
                         onSelect(i)
                     } else buzz(Buzz.Tap)
                 },
-                shapes =
-                    when (i) {
-                        0 ->
-                            androidx.compose.material3.ButtonGroupDefaults
-                                .connectedLeadingButtonShapes()
-                        count - 1 ->
-                            androidx.compose.material3.ButtonGroupDefaults
-                                .connectedTrailingButtonShapes()
-                        else ->
-                            androidx.compose.material3.ButtonGroupDefaults
-                                .connectedMiddleButtonShapes()
-                    },
+                shapes = connectedShapes(i, count, compact),
+                interactionSource = sources[i],
                 colors = colors,
                 contentPadding = PaddingValues(horizontal = if (compact) Space.m else Space.l),
                 modifier =
-                    (if (fill) Modifier.weight(1f) else Modifier).heightIn(min = height).semantics {
+                    (if (fill) Modifier.weight(1f) else Modifier)
+                        .pressScale(sources[i], ConnectedPressScale)
+                        .pickDip(on)
+                        .heightIn(min = height)
+                        .semantics {
                         role = Role.RadioButton
                         if (icon != null) contentDescription = label(i)
                     },
             ) {
                 if (icon != null) Icon(icon(i), null, modifier = Modifier.size(Dim.iconS))
-                else
+                else {
+                    // 选中只靠填色与由方变圆表达，不再长出对勾
                     Text(
                         label(i),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         softWrap = false,
                     )
+                }
             }
         }
     }
+}
+
+// 相连按钮组的三态外形（M3 Expressive connected button group）：
+// 静止时外侧整圆、内侧 14dp 大圆角（原 8dp），按下时整段收成 10dp 的软方块并略微压扁，
+// 选中后长成完整胶囊；三态之间由 ToggleButton 用运动方案的快速空间弹簧形变，松手带回弹
+private const val ConnectedPressScale = 0.92f
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+internal fun connectedShapes(
+    i: Int,
+    count: Int,
+    compact: Boolean,
+): androidx.compose.material3.ToggleButtonShapes {
+    val inner = if (compact) 10.dp else 14.dp
+    val pressed = if (compact) 8.dp else 10.dp
+    val full = androidx.compose.foundation.shape.CornerSize(50)
+    val innerC = androidx.compose.foundation.shape.CornerSize(inner)
+    val rest =
+        when {
+            count == 1 -> RoundedCornerShape(50)
+            i == 0 -> RoundedCornerShape(full, innerC, innerC, full)
+            i == count - 1 -> RoundedCornerShape(innerC, full, full, innerC)
+            else -> RoundedCornerShape(inner)
+        }
+    return androidx.compose.material3.ToggleButtonShapes(
+        shape = rest,
+        pressedShape = RoundedCornerShape(pressed),
+        checkedShape = RoundedCornerShape(50),
+    )
 }
 
 // 宫格与列表切换：两段图标的相连按钮组

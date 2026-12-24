@@ -62,6 +62,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,6 +94,33 @@ import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Dim
 import com.tomato.miaoji.ui.theme.Radius
 import com.tomato.miaoji.ui.theme.Space
+
+/** 设置页打开时要定位并点亮的区域：设提醒却缺权限时，带用户来这里 */
+object SettingsFocus {
+    var remind by mutableStateOf(false)
+}
+
+/**
+ * 刚设好笔记或待办的提醒后调用：缺通知授权且从没问过时先弹一次系统授权；
+ * 其余缺口（通知被关、不能准点、后台受限）直接带到设置里的提醒一栏并点亮它。悬浮面板里没有设置页，就打开对应的系统页
+ */
+fun guardReminder(activity: Activity?, nav: com.tomato.miaoji.ui.Navigator, inline: Boolean = false, leave: () -> Unit = {}) {
+    val ctx = activity ?: return
+    val g = Reminders.gate(ctx) ?: return
+    val app = MiaojiApp.instance
+    if (g == Reminders.Gate.Notify && Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(ctx) && !app.prefs.notifyAsked) {
+        app.prefs.notifyAsked = true
+        activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+        return
+    }
+    if (inline) {
+        Reminders.fix(ctx, g)
+        return
+    }
+    leave()
+    SettingsFocus.remind = true
+    nav.go(Route.Settings)
+}
 
 @Composable
 fun SettingsScreen() {
@@ -202,34 +232,26 @@ fun SettingsScreen() {
                             null,
                             tint = MaterialTheme.colorScheme.outline,
                         )
-                        DropdownMenu(
+                        com.tomato.miaoji.ui.kit.Menu(
                             trashMenu,
-                            { trashMenu = false },
-                            shape = RoundedCornerShape(Radius.l),
-                        ) {
-                            listOf(7, 30, 90, 0).forEach { d ->
-                                DropdownMenuItem(
-                                    text = { Text(if (d > 0) "$d 天后清理" else "不自动清理") },
-                                    onClick =
-                                        tapped {
-                                            trashMenu = false
-                                            app.prefs.update { it.copy(trashDays = d) }
-                                            if (d > 0) app.store.purgeNow()
-                                            nav.toast(
-                                                if (d > 0) "回收站中超过 $d 天的笔记会被清除" else "回收站不再自动清理"
-                                            )
-                                        },
-                                    trailingIcon = {
-                                        if (s.trashDays == d)
-                                            Icon(
-                                                Icons.Rounded.Check,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                            )
-                                    },
-                                )
-                            }
-                        }
+                            onDismiss = { trashMenu = false },
+                            entries =
+                                listOf(7, 30, 90, 0).map { d ->
+                                    com.tomato.miaoji.ui.kit.MenuEntry(
+                                        if (d > 0) "$d 天后清理" else "不自动清理",
+                                        if (d > 0) Icons.Rounded.AutoDelete else Icons.Rounded.DoNotDisturbOn,
+                                        selected = s.trashDays == d,
+                                        group = if (d > 0) 0 else 1,
+                                    ) {
+                                        trashMenu = false
+                                        app.prefs.update { it.copy(trashDays = d) }
+                                        if (d > 0) app.store.purgeNow()
+                                        nav.toast(
+                                            if (d > 0) "回收站中超过 $d 天的笔记会被清除" else "回收站不再自动清理"
+                                        )
+                                    }
+                                },
+                        )
                     }
                 },
             ) {
@@ -238,15 +260,73 @@ fun SettingsScreen() {
         }
 
         SectionLabel("提醒")
-        Group {
-            if (!Reminders.canNotify(ctx)) {
-                ListRow("开启通知权限", Icons.Rounded.NotificationsActive) {
-                    ctx.startActivity(
-                        Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(SysSettings.EXTRA_APP_PACKAGE, ctx.packageName)
+        // 从设提醒处跳过来时：滚到这一栏并让它闪两下
+        val remindFocus = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) {
+            if (SettingsFocus.remind) {
+                SettingsFocus.remind = false
+                kotlinx.coroutines.delay(320)
+                remindFocus.bringIntoView()
+                repeat(2) {
+                    flash.animateTo(1f, com.tomato.miaoji.ui.theme.Motion.defaultEffects())
+                    flash.animateTo(0f, com.tomato.miaoji.ui.theme.Motion.slowEffects())
+                }
+            }
+        }
+        val flashColor = MaterialTheme.colorScheme.primary
+        Group(
+            Modifier.bringIntoViewRequester(remindFocus).drawWithContent {
+                drawContent()
+                if (flash.value > 0f) {
+                    val inset = Space.page.toPx()
+                    drawRoundRect(
+                        flashColor.copy(alpha = 0.18f * flash.value),
+                        androidx.compose.ui.geometry.Offset(inset, 0f),
+                        androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height),
+                        androidx.compose.ui.geometry.CornerRadius(Radius.xl.toPx()),
                     )
                 }
             }
+        ) {
+            // 笔记与待办提醒始终开启、不可关闭；这里只显示还缺哪一项，并给出补上的按钮，保证划掉后台也能按时响
+            var gate by remember { mutableStateOf(Reminders.gate(ctx)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                gate = Reminders.gate(ctx)
+                onPauseOrDispose {}
+            }
+            val g = gate
+            ListRow(
+                "笔记与待办提醒",
+                if (g == null) Icons.Rounded.AlarmOn else Icons.Rounded.AlarmOff,
+                value = if (g == null) "始终开启" else null,
+                subtitle =
+                    when (g) {
+                        null -> null
+                        Reminders.Gate.Notify -> "通知已关闭"
+                        Reminders.Gate.Exact -> "不能准点提醒"
+                        Reminders.Gate.Background -> "后台受限"
+                    },
+                trailing =
+                    if (g == null) null
+                    else ({
+                        com.tomato.miaoji.ui.kit.FilledTonalButton(
+                            onClick = com.tomato.miaoji.ui.kit.tapped { Reminders.fix(ctx, g) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.l),
+                            modifier = Modifier.testTag("reminder_unrestrict"),
+                        ) {
+                            Text(
+                                when (g) {
+                                    Reminders.Gate.Notify -> "开启通知"
+                                    Reminders.Gate.Exact -> "允许"
+                                    Reminders.Gate.Background -> "解除限制"
+                                },
+                                maxLines = 1,
+                            )
+                        }
+                    }),
+                onClick = if (g == null) null else ({ Reminders.fix(ctx, g) }),
+            )
             SwitchRow("通知栏闪念", s.quickCapture, Icons.Rounded.Bolt) { v ->
                 if (v && !Reminders.canNotify(ctx) && Build.VERSION.SDK_INT >= 33)
                     activity?.requestPermissions(
@@ -438,7 +518,7 @@ private fun ProfileCard(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val cardColor = scheme.surfaceContainerHigh
     Row(
         Modifier.padding(horizontal = Space.page)

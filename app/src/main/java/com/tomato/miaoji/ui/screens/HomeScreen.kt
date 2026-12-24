@@ -2,6 +2,12 @@
 
 package com.tomato.miaoji.ui.screens
 
+import androidx.compose.material3.Surface
+import com.tomato.miaoji.ui.kit.pressScale
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.rounded.ArrowUpward
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -57,11 +63,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.tomato.miaoji.MiaojiApp
@@ -84,12 +92,15 @@ import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.Session
 import com.tomato.miaoji.ui.kit.*
 import com.tomato.miaoji.ui.kit.Buzz
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.coachTarget
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.*
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 const val FILTER_ALL = "all"
@@ -172,6 +183,22 @@ fun HomeScreen() {
     val unlocked by Session.secretUnlocked
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // 喵见模式：首页切换为社区内容，顶栏和浮动工具栏随之变形
+    var feed by rememberSaveable { mutableStateOf(false) }
+    // 喵见三个分区（最新、关注、话题）在同一页里切换，不再左右滑动翻页
+    var feedTab by rememberSaveable { mutableIntStateOf(0) }
+    val feedScroll = remember { com.tomato.miaoji.ui.screens.feed.FeedScroll() }
+    // 已分享的笔记：有仍有效的分享链接，或已经发到喵见
+    val shareLinks by app.shares.links.collectAsState()
+    val publishedNotes by app.feed.published.collectAsState()
+    val sharedIds =
+        remember(shareLinks, publishedNotes) {
+            val now = System.currentTimeMillis() / 1000
+            shareLinks.filter { !it.gone && (it.expires == 0L || it.expires > now) }.map { it.noteId }.toSet() +
+                publishedNotes.keys
+        }
+    var pickNote by remember { mutableStateOf(false) }
+    var publishNote by remember { mutableStateOf<List<com.tomato.miaoji.data.Note>?>(null) }
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var selection by remember { mutableStateOf(setOf<String>()) }
     var shareSheet by remember { mutableStateOf<List<Note>?>(null) }
@@ -253,12 +280,29 @@ fun HomeScreen() {
     // 下滑隐藏底栏，上滑立即回来
     var dockHide by remember { mutableFloatStateOf(0f) }
     val dockMax = with(density) { 140.dp.toPx() }
+    // 回到顶部按钮的意图：往回划过一小段就亮出，之后只有继续往下划过一大段才收起，
+    // 不再跟着底栏的每一下抖动出现消失（以前划两下就没了）
+    var toTopWanted by remember { mutableStateOf(false) }
+    val revealPx = with(density) { ToTopRevealDp.toPx() }
+    val dismissPx = with(density) { ToTopDismissDp.toPx() }
     val hideDock =
-        remember(dockMax) {
+        remember(dockMax, revealPx, dismissPx) {
             object : NestedScrollConnection {
+                var up = 0f
+                var down = 0f
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (kotlin.math.abs(available.y) > kotlin.math.abs(available.x))
+                    if (kotlin.math.abs(available.y) > kotlin.math.abs(available.x)) {
                         dockHide = (dockHide - available.y).coerceIn(0f, dockMax)
+                        if (available.y > 0f) {
+                            up += available.y
+                            down = 0f
+                            if (up > revealPx) toTopWanted = true
+                        } else if (available.y < 0f) {
+                            down -= available.y
+                            up = 0f
+                            if (down > dismissPx) toTopWanted = false
+                        }
+                    }
                     return Offset.Zero
                 }
             }
@@ -277,7 +321,21 @@ fun HomeScreen() {
         }
     }
 
-    BackHandler(selecting || dial || page == 1) {
+    LaunchedEffect(feed) {
+        animate(dockHide, 0f, animationSpec = Motion.defaultSpatial()) { v, _ -> dockHide = v }
+        if (feed) runCatching { app.feed.refreshUnread() }
+    }
+    fun goFeedTab(t: Int) {
+        feedTab = t
+    }
+
+    // 只在首页位于最上层时接管返回：打开详情等页面后，首页在换页转场里还会保留一段时间（喵见卡片变换要留到详情长满），
+    // 这时它的返回处理若仍生效，会抢走详情页的返回手势——第一次返回看似没反应（其实把首页切回了笔记），第二次才退出详情
+    val onTop = nav.stack.size == 1
+    BackHandler(onTop && feed && !selecting && !dial) {
+        if (feedTab != 0) goFeedTab(0) else feed = false
+    }
+    BackHandler(onTop && !feed && (selecting || dial || page == 1)) {
         when {
             dial -> dial = false
             selecting -> selection = emptySet()
@@ -307,6 +365,12 @@ fun HomeScreen() {
     val headerDp =
         if (headerPx == 0) 132.dp + with(density) { WindowInsets.statusBars.getTop(this).toDp() }
         else with(density) { headerPx.toDp() }
+    // 喵见当前分区列表把顶栏推上去的距离，算法与笔记页相同
+    fun feedCollapsed(): Float {
+        val index = feedScroll.index()
+        return if (index > 0) headerPx.toFloat()
+        else feedScroll.offset().toFloat().coerceAtMost(headerPx.toFloat())
+    }
     fun collapsed(p: Int): Float {
         val index = if (p == 0) gridState.firstVisibleItemIndex else todoState.firstVisibleItemIndex
         val offset =
@@ -317,7 +381,7 @@ fun HomeScreen() {
     }
     var shortScreen by remember { mutableStateOf(false) }
 
-    val guiding = settings.tour and Tour.HOME == 0 && !selecting && nav.current == Route.Home
+    val guiding = settings.tour and Tour.HOME == 0 && !selecting && !feed && nav.current == Route.Home
     val coach = if (guiding) remember { CoachState() } else null
     LaunchedEffect(guiding) {
         if (guiding) {
@@ -343,311 +407,356 @@ fun HomeScreen() {
                     if (over && !app.sync.state.value.running) buzz(Buzz.Threshold)
                 }
         }
-        PullToRefreshBox(
-            isRefreshing = sync.running,
-            state = pull,
-            onRefresh = { if (user != null) app.sync.now() else nav.go(Route.Auth()) },
-            modifier = Modifier.fillMaxSize().nestedScroll(hideDock),
-            indicator = {
-                // Standalone 样式：去掉圆形底座与投影，只留会变形的加载形状
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = pull,
-                    isRefreshing = sync.running,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = headerDp),
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    elevation = 0.dp,
-                )
+        // 喵记与喵见两套内容：切换时旧内容缩小下沉淡出，新内容从稍小的尺寸弹起，像同一张纸翻了个面
+        AnimatedContent(
+            feed,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                if (reduce) EnterTransition.None togetherWith ExitTransition.None
+                else
+                    (fadeIn(Motion.defaultEffects()) +
+                            androidx.compose.animation.scaleIn(Motion.defaultSpatial(), initialScale = 0.92f) +
+                            slideInVertically(Motion.defaultSpatial()) { it / 14 })
+                        .togetherWith(
+                            fadeOut(Motion.fastEffects()) +
+                                androidx.compose.animation.scaleOut(Motion.fastSpatial(), targetScale = 0.96f)
+                        )
             },
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 600.dp
-                val short = maxHeight < 520.dp
-                SideEffect { shortScreen = short }
-                val cell =
-                    if (settings.grid) StaggeredGridCells.Adaptive(if (wide) 220.dp else 156.dp)
-                    else StaggeredGridCells.Adaptive(if (wide) 420.dp else 600.dp)
-                androidx.compose.foundation.pager.HorizontalPager(
-                    pager,
-                    Modifier.fillMaxSize(),
-                    beyondViewportPageCount = 1,
-                    userScrollEnabled = !selecting && !dial,
-                    key = { it },
-                ) { p ->
-                    // 翻页时离场页轻微缩小变淡，表达前后层级
-                    val pageMod =
-                        Modifier.fillMaxSize()
-                            .then(
-                                if (short)
-                                    Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                                        .padding(bottom = Dim.fab + Space.l)
-                                else Modifier
-                            )
-                            .graphicsLayer {
-                                val a =
-                                    kotlin.math
-                                        .abs(
-                                            (pager.currentPage - p) +
-                                                pager.currentPageOffsetFraction
-                                        )
-                                        .coerceIn(0f, 1f)
-                                alpha = 1f - 0.4f * a
-                                val sc = 1f - 0.05f * a
-                                scaleX = sc
-                                scaleY = sc
-                                clip = true
-                            }
-                    if (p == 0)
-                        CompositionLocalProvider(LocalRiseMemory provides homeRise) {
-                            LazyVerticalStaggeredGrid(
-                                columns = cell,
-                                state = gridState,
-                                modifier = pageMod,
-                                contentPadding =
-                                    PaddingValues(
-                                        start = Space.l,
-                                        end = Space.l,
-                                        bottom = if (short) Space.l else Space.dockClear + Space.l,
-                                    ),
-                                verticalItemSpacing = if (short) Space.s else Space.m,
-                                horizontalArrangement = Arrangement.spacedBy(Space.m),
-                            ) {
-                                item(
-                                    key = "top",
-                                    span = StaggeredGridItemSpan.FullLine,
-                                    contentType = "top",
-                                ) {
-                                    Spacer(Modifier.height(headerDp))
+            label = "space",
+        ) { inFeed ->
+        if (inFeed)
+            BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(hideDock)) {
+                com.tomato.miaoji.ui.screens.feed.FeedPages(feedTab, headerDp, maxWidth >= 600.dp, onTab = { goFeedTab(it) }, scroll = feedScroll)
+            }
+        else
+            PullToRefreshBox(
+                isRefreshing = sync.running,
+                state = pull,
+                onRefresh = { if (user != null) app.sync.now() else nav.go(Route.Auth()) },
+                modifier = Modifier.fillMaxSize().nestedScroll(hideDock),
+                indicator = {
+                    // Standalone 样式：去掉圆形底座与投影，只留会变形的加载形状
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pull,
+                        isRefreshing = sync.running,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = headerDp),
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        elevation = 0.dp,
+                    )
+                },
+            ) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val wide = maxWidth >= 600.dp
+                    val short = maxHeight < 520.dp
+                    SideEffect { shortScreen = short }
+                    val cell =
+                        if (settings.grid) StaggeredGridCells.Adaptive(if (wide) 220.dp else 156.dp)
+                        else StaggeredGridCells.Adaptive(if (wide) 420.dp else 600.dp)
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        pager,
+                        Modifier.fillMaxSize(),
+                        beyondViewportPageCount = 1,
+                        userScrollEnabled = !selecting && !dial,
+                        key = { it },
+                    ) { p ->
+                        // 翻页时离场页轻微缩小变淡，表达前后层级
+                        val pageMod =
+                            Modifier.fillMaxSize()
+                                .then(
+                                    if (short)
+                                        Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                                            .padding(bottom = Dim.fab + Space.l)
+                                    else Modifier
+                                )
+                                .graphicsLayer {
+                                    val a =
+                                        kotlin.math
+                                            .abs(
+                                                (pager.currentPage - p) +
+                                                    pager.currentPageOffsetFraction
+                                            )
+                                            .coerceIn(0f, 1f)
+                                    alpha = 1f - 0.4f * a
+                                    val sc = 1f - 0.05f * a
+                                    scaleX = sc
+                                    scaleY = sc
+                                    clip = true
                                 }
-                                if (cards.isNotEmpty())
-                                    item(
-                                        key = "today",
-                                        span = StaggeredGridItemSpan.FullLine,
-                                        contentType = "today",
-                                    ) {
-                                        TodayStrip(
-                                            cards,
-                                            strip,
-                                            coach,
-                                            short,
-                                            insight.streak,
-                                            recall,
-                                            wordsToday,
-                                            settings.dailyGoal,
-                                            onThisDay,
-                                            daily != null,
-                                            onDaily = { openDaily(nav) },
-                                            onStats = { nav.go(Route.Stats) },
-                                            onRecall = { n ->
-                                                nav.go(Route.Editor(n.id, "note-${n.id}"))
-                                            },
-                                            onShuffle = if (old.size > 1) ({ shuffle++ }) else null,
-                                            onCalendar = { nav.go(Route.Calendar) },
-                                        )
-                                    }
-                                item(
-                                    key = "tools",
-                                    span = StaggeredGridItemSpan.FullLine,
-                                    contentType = "tools",
+                        if (p == 0)
+                            CompositionLocalProvider(LocalRiseMemory provides homeRise) {
+                                LazyVerticalStaggeredGrid(
+                                    columns = cell,
+                                    state = gridState,
+                                    modifier = pageMod,
+                                    contentPadding =
+                                        PaddingValues(
+                                            start = Space.l,
+                                            end = Space.l,
+                                            bottom = if (short) Space.l else Space.dockClear + Space.l,
+                                        ),
+                                    verticalItemSpacing = if (short) Space.s else Space.m,
+                                    horizontalArrangement = Arrangement.spacedBy(Space.m),
                                 ) {
-                                    val search: @Composable (Modifier) -> Unit = { mod ->
-                                        SearchPill(mod.coachTarget(coach, "search")) {
-                                            nav.go(Route.Search())
-                                        }
+                                    item(
+                                        key = "top",
+                                        span = StaggeredGridItemSpan.FullLine,
+                                        contentType = "top",
+                                    ) {
+                                        Spacer(Modifier.height(headerDp))
                                     }
-                                    val filters: @Composable (Modifier) -> Unit = { mod ->
-                                        FilterRow(
-                                            modifier = mod,
-                                            state = filtersState,
-                                            coach = coach,
-                                            filter = filter,
-                                            folders =
-                                                smart.map { SMART + it.id to it.name } +
-                                                    folders.map { it.id to it.name },
-                                            smartIds = smart.map { SMART + it.id }.toSet(),
-                                            onLongPick = { id ->
-                                                smart
-                                                    .firstOrNull { SMART + it.id == id }
-                                                    ?.let { removeSmart = it }
-                                            },
-                                            counts =
-                                                remember(notes) {
-                                                    notes
-                                                        .filter { it.trashedAt == 0L && !it.secret }
-                                                        .groupingBy { it.folderId ?: "" }
-                                                        .eachCount()
-                                                },
-                                            allCount =
-                                                remember(notes) {
-                                                    notes.count { it.trashedAt == 0L && !it.secret }
-                                                },
-                                            onPick = { f ->
-                                                if (f == FILTER_SECRET)
-                                                    Session.unlockSecret(activity) {
-                                                        filter = FILTER_SECRET
-                                                    }
-                                                else filter = f
-                                            },
-                                            onManage = { nav.go(Route.Folders) },
-                                            onSort = { sortMenu = true },
+                                    if (cards.isNotEmpty())
+                                        item(
+                                            key = "today",
+                                            span = StaggeredGridItemSpan.FullLine,
+                                            contentType = "today",
                                         ) {
-                                            SortMenu(
-                                                sortMenu,
-                                                settings.sort,
-                                                settings.grid,
-                                                onDismiss = { sortMenu = false },
-                                                onCards = { cardsSheet = true },
-                                                onTags = { nav.go(Route.Tags) },
-                                                onSort = { s ->
-                                                    app.prefs.update { it.copy(sort = s) }
+                                            TodayStrip(
+                                                cards,
+                                                strip,
+                                                coach,
+                                                short,
+                                                insight.streak,
+                                                recall,
+                                                wordsToday,
+                                                settings.dailyGoal,
+                                                onThisDay,
+                                                daily != null,
+                                                onDaily = { openDaily(nav) },
+                                                onStats = { nav.go(Route.Stats) },
+                                                onRecall = { n ->
+                                                    nav.go(Route.Editor(n.id, "note-${n.id}"))
                                                 },
-                                                onGrid = { g ->
-                                                    homeRise.seen.addAll(shown.map { it.id })
-                                                    app.prefs.update { it.copy(grid = g) }
-                                                },
+                                                onShuffle = if (old.size > 1) ({ shuffle++ }) else null,
+                                                onCalendar = { nav.go(Route.Calendar) },
                                             )
                                         }
-                                    }
-                                    if (short && wide) {
-                                        Row(
-                                            Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(Space.m),
-                                        ) {
-                                            search(Modifier.weight(0.43f))
-                                            filters(Modifier.weight(0.57f))
-                                        }
-                                    } else
-                                        Column(
-                                            verticalArrangement =
-                                                Arrangement.spacedBy(
-                                                    if (short) Space.s else Space.m
-                                                )
-                                        ) {
-                                            search(Modifier)
-                                            filters(Modifier)
-                                        }
-                                }
-                                if (shown.isEmpty())
                                     item(
-                                        key = "empty",
+                                        key = "tools",
                                         span = StaggeredGridItemSpan.FullLine,
-                                        contentType = "empty",
+                                        contentType = "tools",
                                     ) {
-                                        when (filter) {
-                                            FILTER_ALL ->
-                                                EmptyState(
-                                                    Icons.Rounded.EditNote,
-                                                    "还没有笔记",
-                                                    replay = filter,
-                                                    compact = shortScreen,
+                                        val search: @Composable (Modifier) -> Unit = { mod ->
+                                            SearchPill(mod.coachTarget(coach, "search")) {
+                                                nav.go(Route.Search())
+                                            }
+                                        }
+                                        val filters: @Composable (Modifier) -> Unit = { mod ->
+                                            FilterRow(
+                                                modifier = mod,
+                                                state = filtersState,
+                                                coach = coach,
+                                                filter = filter,
+                                                folders =
+                                                    smart.map { SMART + it.id to it.name } +
+                                                        folders.map { it.id to it.name },
+                                                smartIds = smart.map { SMART + it.id }.toSet(),
+                                                onLongPick = { id ->
+                                                    smart
+                                                        .firstOrNull { SMART + it.id == id }
+                                                        ?.let { removeSmart = it }
+                                                },
+                                                counts =
+                                                    remember(notes) {
+                                                        notes
+                                                            .filter { it.trashedAt == 0L && !it.secret }
+                                                            .groupingBy { it.folderId ?: "" }
+                                                            .eachCount()
+                                                    },
+                                                allCount =
+                                                    remember(notes) {
+                                                        notes.count { it.trashedAt == 0L && !it.secret }
+                                                    },
+                                                onPick = { f ->
+                                                    if (f == FILTER_SECRET)
+                                                        Session.unlockSecret(activity) {
+                                                            filter = FILTER_SECRET
+                                                        }
+                                                    else filter = f
+                                                },
+                                                onManage = { nav.go(Route.Folders) },
+                                                onSort = { sortMenu = true },
+                                            ) {
+                                                SortMenu(
+                                                    sortMenu,
+                                                    settings.sort,
+                                                    settings.grid,
+                                                    onDismiss = { sortMenu = false },
+                                                    onCards = { cardsSheet = true },
+                                                    onTags = { nav.go(Route.Tags) },
+                                                    onSort = { s ->
+                                                        app.prefs.update { it.copy(sort = s) }
+                                                    },
+                                                    onGrid = { g ->
+                                                        homeRise.seen.addAll(shown.map { it.id })
+                                                        app.prefs.update { it.copy(grid = g) }
+                                                    },
                                                 )
-                                            FILTER_STAR ->
-                                                EmptyState(
-                                                    Icons.Rounded.Star,
-                                                    "没有收藏的笔记",
-                                                    replay = filter,
-                                                    compact = shortScreen,
-                                                )
-                                            FILTER_SECRET ->
-                                                EmptyState(
-                                                    Icons.Rounded.Lock,
-                                                    "没有私密笔记",
-                                                    replay = filter,
-                                                    compact = shortScreen,
-                                                )
-                                            else ->
-                                                if (filter.startsWith(SMART))
+                                            }
+                                        }
+                                        if (short && wide) {
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(Space.m),
+                                            ) {
+                                                search(Modifier.weight(0.43f))
+                                                filters(Modifier.weight(0.57f))
+                                            }
+                                        } else
+                                            Column(
+                                                verticalArrangement =
+                                                    Arrangement.spacedBy(
+                                                        if (short) Space.s else Space.m
+                                                    )
+                                            ) {
+                                                search(Modifier)
+                                                filters(Modifier)
+                                            }
+                                    }
+                                    if (shown.isEmpty())
+                                        item(
+                                            key = "empty",
+                                            span = StaggeredGridItemSpan.FullLine,
+                                            contentType = "empty",
+                                        ) {
+                                            when (filter) {
+                                                FILTER_ALL ->
                                                     EmptyState(
-                                                        Icons.Rounded.AutoAwesome,
-                                                        "没有符合条件的笔记",
+                                                        Icons.Rounded.EditNote,
+                                                        "还没有笔记",
                                                         replay = filter,
                                                         compact = shortScreen,
                                                     )
-                                                else
+                                                FILTER_STAR ->
                                                     EmptyState(
-                                                        Icons.Rounded.FolderOpen,
-                                                        "这个文件夹是空的",
+                                                        Icons.Rounded.Star,
+                                                        "没有收藏的笔记",
                                                         replay = filter,
                                                         compact = shortScreen,
                                                     )
+                                                FILTER_SECRET ->
+                                                    EmptyState(
+                                                        Icons.Rounded.Lock,
+                                                        "没有私密笔记",
+                                                        replay = filter,
+                                                        compact = shortScreen,
+                                                    )
+                                                else ->
+                                                    if (filter.startsWith(SMART))
+                                                        EmptyState(
+                                                            Icons.Rounded.AutoAwesome,
+                                                            "没有符合条件的笔记",
+                                                            replay = filter,
+                                                            compact = shortScreen,
+                                                        )
+                                                    else
+                                                        EmptyState(
+                                                            Icons.Rounded.FolderOpen,
+                                                            "这个文件夹是空的",
+                                                            replay = filter,
+                                                            compact = shortScreen,
+                                                        )
+                                            }
                                         }
-                                    }
-                                itemsIndexed(
-                                    shown,
-                                    key = { _, n -> n.id },
-                                    contentType = { _, _ -> "note" },
-                                ) { index, n ->
-                                    val selected = n.id in selection
-                                    Box(
-                                        Modifier.animateItem(
-                                                fadeInSpec = null,
-                                                fadeOutSpec = null,
-                                                placementSpec = Motion.offsetSpatial,
-                                            )
-                                            .rise(index, n.id)
-                                    ) {
-                                        NoteCard(
-                                            note = n,
-                                            compact = settings.grid,
-                                            selected = selected,
-                                            showImages = settings.showPreviewImages,
-                                            reveal = filter == FILTER_SECRET,
-                                            onClick = {
-                                                if (selecting) {
-                                                    buzz(if (selected) Buzz.Off else Buzz.On)
+                                    itemsIndexed(
+                                        shown,
+                                        key = { _, n -> n.id },
+                                        contentType = { _, _ -> "note" },
+                                    ) { index, n ->
+                                        val selected = n.id in selection
+                                        Box(
+                                            Modifier.animateItem(
+                                                    fadeInSpec = null,
+                                                    fadeOutSpec = null,
+                                                    placementSpec = Motion.offsetSpatial,
+                                                )
+                                                .rise(index, n.id)
+                                        ) {
+                                            NoteCard(
+                                                note = n,
+                                                compact = settings.grid,
+                                                selected = selected,
+                                                showImages = settings.showPreviewImages,
+                                                reveal = filter == FILTER_SECRET,
+                                                shared = n.id in sharedIds,
+                                                onClick = {
+                                                    if (selecting) {
+                                                        buzz(if (selected) Buzz.Off else Buzz.On)
+                                                        selection =
+                                                            if (selected) selection - n.id
+                                                            else selection + n.id
+                                                    } else nav.go(Route.Editor(n.id, "note-${n.id}"))
+                                                },
+                                                onLongClick = {
+                                                    buzz(Buzz.Select)
                                                     selection =
                                                         if (selected) selection - n.id
                                                         else selection + n.id
-                                                } else nav.go(Route.Editor(n.id, "note-${n.id}"))
-                                            },
-                                            onLongClick = {
-                                                buzz(Buzz.Select)
-                                                selection =
-                                                    if (selected) selection - n.id
-                                                    else selection + n.id
-                                            },
-                                        )
-                                        androidx.compose.animation.AnimatedVisibility(
-                                            selected,
-                                            Modifier.align(Alignment.TopEnd).padding(Space.s),
-                                            enter = scaleIn(Motion.bouncy()) + fadeIn(),
-                                            exit = scaleOut(Motion.fastSpatial()) + fadeOut(),
-                                        ) {
-                                            SelectBadge()
+                                                },
+                                            )
                                         }
                                     }
                                 }
                             }
-                        }
-                    else
-                        TodoPage(
-                            todos = todos,
-                            state = todoState,
-                            top = headerDp,
-                            wide = wide,
-                            modifier = pageMod,
-                        )
+                        else
+                            TodoPage(
+                                todos = todos,
+                                state = todoState,
+                                top = headerDp,
+                                wide = wide,
+                                modifier = pageMod,
+                            )
+                    }
                 }
             }
         }
 
         // 状态栏遮罩：内容滚到顶栏下方时渐显，避免文字与状态栏重叠
-        val covered by remember {
-            derivedStateOf { headerPx > 0 && collapsed(page) >= headerPx * 0.6f }
+        val backdrop = com.tomato.miaoji.ui.kit.LocalBackdrop.current
+        // 有背景图时喵见与笔记页一样：顶栏透明露出背景图，内容滚到顶栏下方才在状态栏处渐显玻璃
+        val covered by remember(backdrop) {
+            derivedStateOf {
+                (feed && !backdrop) ||
+                    (headerPx > 0 && (if (feed) feedCollapsed() else collapsed(page)) >= headerPx * 0.6f)
+            }
         }
         val shade by
             animateFloatAsState(if (covered) 1f else 0f, Motion.defaultEffects(), label = "shade")
-        val shadeColor =
-            if (com.tomato.miaoji.ui.kit.LocalBackdrop.current)
-                MaterialTheme.colorScheme.surfaceContainer
-            else MaterialTheme.colorScheme.surface
-        Box(
-            Modifier.fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .graphicsLayer { alpha = shade }
-                .background(shadeColor)
-        )
+        val shadeColor = MaterialTheme.colorScheme.surface
+        // 有背景图时状态栏底用“玻璃”：重绘背后的背景图再模糊、压一层半透明底色，不再是一整条纯色
+        val headerGlass by animateFloatAsState(if (feed && !backdrop) 1f else 0f, Motion.defaultEffects(), label = "headerGlass")
+        val statusInsets = WindowInsets.statusBars
+        if (backdrop)
+            com.tomato.miaoji.ui.kit.BarGlass(
+                progress = { maxOf(shade, headerGlass) },
+                modifier =
+                    Modifier.fillMaxWidth().layout { m, c ->
+                        // 玻璃固定在屏幕顶端，高度跟着顶栏收起而变矮，背景图不随顶栏一起移动
+                        val status = statusInsets.getTop(this)
+                        val shift =
+                            if (feed) feedCollapsed()
+                            else collapsed(pager.currentPage)
+                        val full = if (headerGlass > 0f) (headerPx - shift).toInt() else 0
+                        val h = maxOf(status, (full * headerGlass).toInt()).coerceAtLeast(0)
+                        val pl = m.measure(c.copy(minHeight = h, maxHeight = h))
+                        layout(pl.width, h) { pl.place(0, 0) }
+                    },
+            )
+        else
+            Box(
+                Modifier.fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .graphicsLayer { alpha = shade }
+                    .background(shadeColor)
+            )
 
+        val headerBg by
+            androidx.compose.animation.animateColorAsState(
+                if (feed && !backdrop) shadeColor else shadeColor.copy(alpha = 0f),
+                Motion.defaultEffects(),
+                label = "headerBg",
+            )
+        // 底色放进图层里，跟随顶栏一起上移淡出；放在图层外会留在原地，喵见滚动时顶部空出一大块并盖住下拉加载指示器
         Box(
             Modifier.fillMaxWidth()
                 .onSizeChanged { headerPx = it.height }
@@ -656,10 +765,12 @@ fun HomeScreen() {
                     val cur = pager.currentPage
                     val next = (cur + if (f >= 0f) 1 else -1).coerceIn(0, 1)
                     val shift =
-                        collapsed(cur) + (collapsed(next) - collapsed(cur)) * kotlin.math.abs(f)
+                        if (feed) feedCollapsed()
+                        else collapsed(cur) + (collapsed(next) - collapsed(cur)) * kotlin.math.abs(f)
                     translationY = -shift
                     alpha = 1f - (shift / headerPx.coerceAtLeast(1)) * 0.9f
                 }
+                .background(headerBg)
                 .padding(horizontal = Space.l)
         ) {
             Header(
@@ -673,6 +784,9 @@ fun HomeScreen() {
                 onSync = { if (user != null) app.sync.now() else nav.go(Route.Auth()) },
                 onAvatar = { nav.go(if (user != null) Route.Profile else Route.Auth()) },
                 onSettings = { nav.go(Route.Settings) },
+                feed = feed,
+                onNotices = { if (com.tomato.miaoji.ui.screens.feed.requireFeedSignIn(nav)) nav.go(Route.FeedNotices) },
+                onSearch = { nav.go(Route.FeedSearch()) },
             )
         }
 
@@ -701,18 +815,13 @@ fun HomeScreen() {
                     }
                     Spacer(Modifier.width(Space.xs))
                     Text("已选", style = MaterialTheme.typography.titleLarge)
-                    AnimatedContent(
-                        selection.size,
-                        transitionSpec = { counter(targetState > initialState) },
-                        label = "sel",
-                    ) { n ->
-                        Text(
-                            " $n ",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    com.tomato.miaoji.ui.kit.RollingNumber(
+                        selection.size.toLong(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = Space.xs),
+                    )
                     Text(
                         "项",
                         style = MaterialTheme.typography.titleLarge,
@@ -750,26 +859,93 @@ fun HomeScreen() {
                     .clickable(interactionSource = null, indication = null) { dial = false }
             )
 
+        // 回到顶部：滑得很深后一往回划，顶栏下方弹出一枚小胶囊；点一下平滑滚回最上面，滚到顶自己收起
+        val deep by remember {
+            derivedStateOf {
+                if (feed) feedScroll.index() >= ToTopAfterFeed
+                else {
+                    val i =
+                        if (pager.currentPage == 0) gridState.firstVisibleItemIndex
+                        else todoState.firstVisibleItemIndex
+                    i >= ToTopAfter
+                }
+            }
+        }
+        LaunchedEffect(deep, feed, page) { if (!deep) toTopWanted = false }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = deep && toTopWanted && !selecting && !dial,
+            modifier =
+                Modifier.align(Alignment.TopCenter).padding(top = headerDp + Space.s).zIndex(2f),
+            enter =
+                androidx.compose.animation.scaleIn(Motion.fastSpatial(), initialScale = 0.6f) +
+                    slideInVertically(Motion.fastSpatial()) { -it } +
+                    fadeIn(Motion.fastEffects()),
+            exit =
+                androidx.compose.animation.scaleOut(Motion.fastEffects(), targetScale = 0.8f) +
+                    fadeOut(Motion.fastEffects()),
+        ) {
+            val src = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+            Surface(
+                onClick = {
+                    buzz(Buzz.Tap)
+                    scope.launch {
+                        if (feed) feedScroll.toTop(reduce)
+                        else if (pager.currentPage == 0) {
+                            if (reduce) gridState.scrollToItem(0)
+                            else gridState.animateScrollToItem(0)
+                        } else {
+                            if (reduce) todoState.scrollToItem(0)
+                            else todoState.animateScrollToItem(0)
+                        }
+                    }
+                },
+                shape = com.tomato.miaoji.ui.kit.pressPill(src),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shadowElevation = 3.dp,
+                interactionSource = src,
+                modifier = Modifier.pressScale(src, 0.92f),
+            ) {
+                Row(
+                    Modifier.heightIn(min = Dim.touch - Space.s)
+                        .padding(start = Space.m, end = Space.l),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.ArrowUpward,
+                        null,
+                        modifier = Modifier.size(Dim.iconS),
+                    )
+                    Spacer(Modifier.width(Space.xs))
+                    Text("回到顶部", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
         // 底部：常态为分区切换与新建，多选时换成等宽操作条
         AnimatedContent(
-            selecting,
+            if (selecting) 2 else 0,
             modifier =
                 Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .floatAboveShared()
                     .graphicsLayer { translationY = if (selecting || dial) 0f else dockHide },
             transitionSpec = {
-                (slideInVertically(Motion.defaultSpatial()) { it / 2 } +
-                        fadeIn(Motion.defaultEffects()))
-                    .togetherWith(
-                        slideOutVertically(Motion.calmSpatial()) { it / 2 } +
-                            fadeOut(Motion.fastEffects())
-                    )
+                if (targetState == 2 || initialState == 2)
+                    (slideInVertically(Motion.defaultSpatial()) { it / 2 } +
+                            fadeIn(Motion.defaultEffects()))
+                        .togetherWith(
+                            slideOutVertically(Motion.calmSpatial()) { it / 2 } +
+                                fadeOut(Motion.fastEffects())
+                        )
+                // 喵记 ⇄ 喵见：工具栏和主按钮按共享边界原地变形，内容交叉淡入
+                else fadeIn(Motion.defaultEffects()) togetherWith fadeOut(Motion.fastEffects())
             },
             contentAlignment = Alignment.BottomCenter,
             label = "bottom",
-        ) { sel ->
-            if (sel)
+        ) { mode ->
+            CompositionLocalProvider(LocalSpaceScope provides this) {
+            if (mode == 2)
                 SelectionBar(
                     count = selection.size,
                     onPin = {
@@ -813,16 +989,47 @@ fun HomeScreen() {
                 Row(
                     Modifier.fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = Space.l, end = Space.l, bottom = Space.l),
+                        .padding(start = Space.l, end = Space.l, bottom = Space.l)
+                        .dockArrive(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 速拨展开时切换条淡出，给左侧标签让位
+                    // 笔记、待办、喵见三段同一条轨道：切到喵见时指示块滑到第三段，工具栏本身不再换形，只有顶栏文案和图标换
                     Dock(
                         pager,
+                        feed,
                         Modifier.coachTarget(coach, "dock").graphicsLayer { alpha = 1f - scrim },
-                        onTab = { goTab(it) },
+                        onTab = {
+                            if (feed) {
+                                feed = false
+                                scope.launch { pager.scrollToPage(it) }
+                            } else goTab(it)
+                        },
+                        onFeed = {
+                            buzz(Buzz.Segment)
+                            selection = emptySet()
+                            dial = false
+                            if (feed && feedTab != 0) goFeedTab(0)
+                            feed = true
+                        },
                     )
                     Spacer(Modifier.weight(1f))
+                    // 主按钮：喵记是新建（待办页为加待办），喵见换成分享日记；两者原地缩放换形
+                    AnimatedContent(
+                        feed,
+                        transitionSpec = {
+                            (scaleIn(Motion.fastSpatial(), initialScale = 0.6f) + fadeIn(Motion.fastEffects()))
+                                .togetherWith(scaleOut(Motion.fastSpatial(), targetScale = 0.6f) + fadeOut(Motion.fastEffects()))
+                                .using(SizeTransform(clip = false))
+                        },
+                        label = "fabSwap",
+                    ) { inFeed ->
+                    if (inFeed)
+                        PublishFab(Modifier) {
+                            buzz(Buzz.Fab)
+                            if (com.tomato.miaoji.ui.screens.feed.requireFeedSignIn(nav)) pickNote = true
+                        }
+                    else
                     Fab(
                         open = dial,
                         isTodo = page == 1,
@@ -840,7 +1047,9 @@ fun HomeScreen() {
                             }
                         },
                     )
+                    }
                 }
+            }
         }
 
         // 速拨：五个动作在主按钮上方竖排展开，最常用的今日日记离手指最近
@@ -903,6 +1112,13 @@ fun HomeScreen() {
     }
 
     if (cardsSheet) HomeCardsSheet { cardsSheet = false }
+    if (pickNote)
+        com.tomato.miaoji.ui.screens.feed.FeedPickNoteSheet(onDismiss = { pickNote = false }) { n ->
+            publishNote = n
+        }
+    publishNote?.let { ns ->
+        com.tomato.miaoji.ui.screens.feed.FeedPublishSheet(ns) { publishNote = null }
+    }
     shareSheet?.let { picked -> NoteShareSheet(picked) { shareSheet = null } }
     if (addTodo) TodoSheet(initial = null, onDismiss = { addTodo = false })
 
@@ -971,7 +1187,7 @@ private fun homeTour(
     scrollFilters: Boolean,
 ) = buildList {
     add(CoachStep("fab", "新建笔记", "轻点加号写笔记。长按可选今日日记、语音速记、模板、清单或拍照识字。"))
-    add(CoachStep("dock", "笔记和待办", "点按或拖动切换。切到待办后，点加号添加任务。"))
+    add(CoachStep("dock", "笔记、待办和喵见", "点按或按住左右拖动切换。待办页点加号添加任务，喵见里看大家分享的日记。"))
     cards.forEachIndexed { index, card ->
         val intro = if (index == 0 && scrollCards) "左右滑动切换卡片。" else ""
         val text =
@@ -1017,8 +1233,12 @@ fun Header(
     onSettings: () -> Unit,
     compact: Boolean = false,
     coach: CoachState? = null,
+    feed: Boolean = false,
+    onNotices: () -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduce = LocalReduceMotion.current
     Row(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -1028,15 +1248,86 @@ fun Header(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "喵记",
-            style =
-                if (compact) MaterialTheme.typography.headlineLarge
-                else MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Black,
-            color = scheme.onSurface,
-            modifier = Modifier.weight(1f).padding(start = Space.xs).semantics { heading() },
+        // 名称：“喵”字不动，第二个字在“记”与“见”之间翻转——旧字向下沉没，新字从上方带弹性落下并略微转正
+        val titleStyle =
+            if (compact) MaterialTheme.typography.headlineLarge
+            else MaterialTheme.typography.displaySmall
+        Row(
+            Modifier.weight(1f)
+                .padding(start = Space.xs)
+                .semantics(mergeDescendants = true) {
+                    heading()
+                    contentDescription = if (feed) "喵见" else "喵记"
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("喵", style = titleStyle, fontWeight = FontWeight.Black, color = scheme.onSurface)
+            AnimatedContent(
+                feed,
+                transitionSpec = {
+                    if (reduce) fadeIn() togetherWith fadeOut()
+                    else
+                        (slideInVertically(Motion.bouncy()) { -it } +
+                                fadeIn(Motion.fastEffects()) +
+                                scaleIn(Motion.bouncy(), initialScale = 0.6f))
+                            .togetherWith(
+                                slideOutVertically(Motion.fastSpatial()) { it } +
+                                    fadeOut(Motion.fastEffects()) +
+                                    scaleOut(Motion.fastSpatial(), targetScale = 0.7f)
+                            )
+                },
+                label = "title",
+            ) { f ->
+                val tilt = remember { androidx.compose.animation.core.Animatable(if (reduce) 0f else -14f) }
+                LaunchedEffect(Unit) { tilt.animateTo(0f, Motion.bouncy()) }
+                Text(
+                    if (f) "见" else "记",
+                    style = titleStyle,
+                    fontWeight = FontWeight.Black,
+                    color = if (f) scheme.primary else scheme.onSurface,
+                    modifier = Modifier.graphicsLayer { rotationZ = tilt.value },
+                )
+            }
+        }
+        // 右侧按钮：喵记是同步与设置，喵见换成消息与搜索；一组缩小转走，另一组弹出。头像不动
+        AnimatedContent(
+            feed,
+            transitionSpec = {
+                if (reduce) fadeIn() togetherWith fadeOut()
+                else
+                    (scaleIn(Motion.bouncy(), initialScale = 0.3f) + fadeIn(Motion.fastEffects()) +
+                            slideInHorizontally(Motion.defaultSpatial()) { it / 3 })
+                        .togetherWith(scaleOut(Motion.fastSpatial(), targetScale = 0.3f) + fadeOut(Motion.fastEffects()))
+            },
+            label = "actions",
+        ) { f ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (f)
+                    com.tomato.miaoji.ui.screens.feed.FeedHeaderActions(onNotices, onSearch)
+                else
+                    NoteHeaderActions(coach, syncing, signedIn, syncError, onSync, onSettings)
+            }
+        }
+        Avatar(
+            avatar,
+            user ?: "喵",
+            Dim.avatarS + Space.xs,
+            Modifier.padding(start = Space.xs),
+            onClick = onAvatar,
         )
+    }
+}
+
+@Composable
+private fun NoteHeaderActions(
+    coach: CoachState?,
+    syncing: Boolean,
+    signedIn: Boolean,
+    syncError: Boolean,
+    onSync: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
         IconButton(
             modifier = Modifier.coachTarget(coach, "sync"),
             onClick = tapped(action = onSync),
@@ -1069,12 +1360,48 @@ fun Header(
         ) {
             Icon(Icons.Rounded.Settings, "设置", tint = scheme.onSurfaceVariant)
         }
-        Avatar(
-            avatar,
-            user ?: "喵",
-            Dim.avatarS + Space.xs,
-            Modifier.padding(start = Space.xs),
-            onClick = onAvatar,
+}
+
+// 喵见的主按钮：挑一篇日记分享到社区
+@Composable
+private fun PublishFab(modifier: Modifier, onClick: () -> Unit) {
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    val spin = remember { androidx.compose.animation.core.Animatable(-90f) }
+    val reduce = LocalReduceMotion.current
+    LaunchedEffect(Unit) { if (reduce) spin.snapTo(0f) else spin.animateTo(0f, Motion.bouncy()) }
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.pressScale(source, 0.9f).testTag("feed_publish_fab"),
+        shape = RoundedCornerShape(Radius.l),
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        interactionSource = source,
+    ) {
+        Icon(
+            Icons.Rounded.EditNote,
+            "分享日记到喵见",
+            modifier = Modifier.size(Dim.icon).graphicsLayer { rotationZ = spin.value },
+        )
+    }
+}
+
+private val LocalSpaceScope =
+    androidx.compose.runtime.compositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
+
+// 喵记与喵见两条浮动工具栏共用一个边界：切换时由一条伸缩成另一条
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.sharedSpace(key: String): Modifier {
+    if (LocalReduceMotion.current) return this
+    val shared = com.tomato.miaoji.ui.kit.LocalSharedScope.current ?: return this
+    val anim = LocalSpaceScope.current ?: return this
+    return with(shared) {
+        this@sharedSpace.sharedBounds(
+            rememberSharedContentState("space-$key"),
+            animatedVisibilityScope = anim,
+            boundsTransform = androidx.compose.animation.BoundsTransform { _, _ -> Motion.defaultSpatial() },
+            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            clipInOverlayDuringTransition = OverlayClip(CircleShape),
         )
     }
 }
@@ -1192,16 +1519,14 @@ private fun StripValue(
     Column {
         Text(label, style = MaterialTheme.typography.titleSmall, color = color.copy(alpha = 0.78f))
         Row(verticalAlignment = Alignment.Bottom) {
-            AnimatedContent(value, transitionSpec = { counter(true) }, label = "sv") { v ->
-                Text(
-                    v,
-                    style =
-                        if (compact) MaterialTheme.typography.headlineSmall
-                        else MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = color,
-                )
-            }
+            com.tomato.miaoji.ui.kit.RollingText(
+                value,
+                style =
+                    if (compact) MaterialTheme.typography.headlineSmall
+                    else MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Black,
+                color = color,
+            )
             Text(
                 " $unit",
                 style = MaterialTheme.typography.titleSmall,
@@ -1305,11 +1630,11 @@ private fun StripNote(
 private fun GoalRing(words: Int, goal: Int) {
     val color = MaterialTheme.colorScheme.primary
     ProgressRing(words.toFloat() / goal.coerceAtLeast(1), color, RingSize) {
-        Icon(
+        // 达标那一刻笔尖转成奖杯
+        com.tomato.miaoji.ui.kit.MorphIcon(
             if (words >= goal) Icons.Rounded.EmojiEvents else Icons.Rounded.Edit,
             null,
             tint = color,
-            modifier = Modifier.size(Dim.icon),
         )
     }
 }
@@ -1322,7 +1647,7 @@ private fun StripCard(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         modifier
             .tilt(8f)
@@ -1361,7 +1686,7 @@ private val RingSize = Dim.touch + Space.s
 @Composable
 private fun SearchPill(modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.huge)
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier
@@ -1471,77 +1796,85 @@ private fun SortMenu(
     onSort: (SortMode) -> Unit,
     onGrid: (Boolean) -> Unit,
 ) {
-    DropdownMenu(open, onDismissRequest = onDismiss, shape = RoundedCornerShape(Radius.l)) {
-        listOf(SortMode.Updated to "按修改时间", SortMode.Created to "按创建时间", SortMode.Title to "按标题")
-            .forEach { (m, label) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    trailingIcon = {
-                        if (m == sort)
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+    com.tomato.miaoji.ui.kit.Menu(
+        open,
+        onDismiss = onDismiss,
+        entries =
+            listOf(
+                Triple(SortMode.Updated, "按修改时间", Icons.Rounded.Update),
+                Triple(SortMode.Created, "按创建时间", Icons.Rounded.Today),
+                Triple(SortMode.Title, "按标题", Icons.Rounded.SortByAlpha),
+            ).map { (m, label, ic) ->
+                com.tomato.miaoji.ui.kit.MenuEntry(label, ic, selected = m == sort) {
+                    onSort(m)
+                    onDismiss()
+                }
+            } +
+                listOf(
+                    com.tomato.miaoji.ui.kit.MenuEntry(
+                        if (grid) "切换为列表" else "切换为宫格",
+                        if (grid) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                        group = 1,
+                    ) {
+                        onGrid(!grid)
+                        onDismiss()
                     },
-                    onClick =
-                        tapped(Buzz.Back) {
-                            onSort(m)
-                            onDismiss()
-                        },
-                )
-            }
-        HorizontalDivider(Modifier.padding(vertical = Space.xs))
-        DropdownMenuItem(
-            text = { Text(if (grid) "切换为列表" else "切换为宫格") },
-            leadingIcon = {
-                Icon(if (grid) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView, null)
-            },
-            onClick =
-                tapped(Buzz.Back) {
-                    onGrid(!grid)
-                    onDismiss()
-                },
-        )
-        DropdownMenuItem(
-            text = { Text("首页卡片") },
-            leadingIcon = { Icon(Icons.Rounded.ViewCarousel, null) },
-            onClick =
-                tapped {
-                    onDismiss()
-                    onCards()
-                },
-        )
-        DropdownMenuItem(
-            text = { Text("标签") },
-            leadingIcon = { Icon(Icons.Rounded.Tag, null) },
-            onClick =
-                tapped {
-                    onDismiss()
-                    onTags()
-                },
-        )
-    }
+                    com.tomato.miaoji.ui.kit.MenuEntry("首页卡片", Icons.Rounded.ViewCarousel, group = 1) {
+                        onDismiss()
+                        onCards()
+                    },
+                    com.tomato.miaoji.ui.kit.MenuEntry("标签", Icons.Rounded.Tag, group = 1) {
+                        onDismiss()
+                        onTags()
+                    },
+                ),
+    )
 }
 
-// 分区切换：指示块跟随翻页进度并朝移动方向拉伸，始终限制在轨道内；按住后左右拖动直接带动翻页，松手吸附到最近一侧
+// 分区切换：笔记、待办、喵见三段同一条轨道。指示块跟随翻页进度（喵见时滑到第三段）并朝移动方向拉伸，始终限制在轨道内；
+// 按住后左右拖动，三段都能拖过去：笔记与待办之间直接带动翻页，拖到第三段松手进入喵见，从喵见往回拖松手回到笔记或待办
 @Composable
 private fun Dock(
     pager: androidx.compose.foundation.pager.PagerState,
+    feed: Boolean,
     modifier: Modifier,
     onTab: (Int) -> Unit,
+    onFeed: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val buzz = rememberBuzz()
     val density = LocalDensity.current
-    val span = with(density) { DockItemWidth.toPx() }
+    // 窄屏上三段要和主按钮并排放下：按屏宽收窄每段，最宽仍是原来的尺寸
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val itemWidth = ((screen - DockReserve) / 3).coerceIn(DockItemMin, DockItemWidth)
+    val span = with(density) { itemWidth.toPx() }
     val scope = rememberCoroutineScope()
     val select by rememberUpdatedState(onTab)
+    val openFeed by rememberUpdatedState(onFeed)
+    val inFeed by rememberUpdatedState(feed)
     var held by remember { mutableStateOf(false) }
     val lift by animateFloatAsState(if (held) 1f else 0f, Motion.fastSpatial(), label = "lift")
+    // 进出喵见：指示块从当前分区弹簧滑到第三段（或滑回来），中途按距离拉伸。
+    // 拖动松手进出喵见时指示块已经在终点，这时直接落定，不再从头滑一遍
+    val toFeed = remember { androidx.compose.animation.core.Animatable(if (feed) 1f else 0f) }
+    val settled = remember { mutableStateOf(false) }
+    LaunchedEffect(feed) {
+        val t = if (feed) 1f else 0f
+        if (settled.value) {
+            settled.value = false
+            toFeed.snapTo(t)
+        } else toFeed.animateTo(t, Motion.defaultSpatial())
+    }
+    // 按住拖动时指示块直接跟手（单位：段，0 笔记、1 待办、2 喵见），内容随指示块实时切换：
+    // 笔记与待办之间直接带动翻页，越过待办与喵见之间的中线就把喵见显示出来，往回越过又换回待办；松手吸附到最近一段
+    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+    var dragging by remember { mutableStateOf(false) }
     val indicator = scheme.primary
+    fun pagePos() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+    fun restPos() = (pagePos() + (2f - pagePos()) * toFeed.value).coerceIn(0f, 2f)
+    fun pos() = if (dragging) drag.value else restPos()
     fun tap(i: Int) {
-        buzz(if (pager.targetPage != i) Buzz.Segment else Buzz.Tap)
+        buzz(if (feed || pager.targetPage != i) Buzz.Segment else Buzz.Tap)
         select(i)
     }
     Surface(
@@ -1554,42 +1887,66 @@ private fun Dock(
                 }
                 .pointerInput(pager) {
                     var last = 0f
+                    var cur = 0f
+                    fun follow(p: Float) {
+                        val showFeed = p > 1.5f
+                        if (showFeed && !inFeed) {
+                            settled.value = true
+                            openFeed()
+                        } else if (!showFeed && inFeed) {
+                            settled.value = true
+                            select(1)
+                        }
+                        if (!showFeed && !inFeed) {
+                            val target = p.coerceIn(0f, 1f)
+                            val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+                            if (pageSize > 0) pager.dispatchRawDelta((target - pagePos()) * pageSize)
+                        }
+                    }
                     detectHorizontalDragGestures(
                         onDragStart = {
                             held = true
-                            last = pager.currentPage + pager.currentPageOffsetFraction
+                            val p = restPos()
+                            cur = p
+                            scope.launch { drag.snapTo(p) }
+                            dragging = true
+                            last = p
                             buzz(Buzz.DragStart)
                         },
                         onDragEnd = {
                             held = false
-                            val from = pager.settledPage
-                            val t =
-                                if (pager.currentPage + pager.currentPageOffsetFraction > 0.5f) 1
-                                else 0
+                            val now = cur
+                            val t = kotlin.math.round(now).toInt().coerceIn(0, 2)
+                            val from = if (inFeed) 2 else pager.settledPage
                             buzz(if (t != from) Buzz.Segment else Buzz.DragEnd)
                             scope.launch {
-                                pager.animateScrollToPage(t, animationSpec = Motion.calmSpatial())
+                                if (t < 2) launch { pager.animateScrollToPage(t, animationSpec = Motion.calmSpatial()) }
+                                drag.animateTo(t.toFloat(), Motion.calmSpatial())
+                                settled.value = false
+                                toFeed.snapTo(if (t == 2) 1f else 0f)
+                                dragging = false
                             }
                         },
                         onDragCancel = {
                             held = false
                             scope.launch {
-                                pager.animateScrollToPage(
-                                    pager.settledPage,
-                                    animationSpec = Motion.calmSpatial(),
-                                )
+                                val t = kotlin.math.round(cur).toInt().coerceIn(0, 2)
+                                if (t < 2) launch { pager.animateScrollToPage(t, animationSpec = Motion.calmSpatial()) }
+                                drag.animateTo(t.toFloat(), Motion.calmSpatial())
+                                settled.value = false
+                                toFeed.snapTo(if (t == 2) 1f else 0f)
+                                dragging = false
                             }
                         },
                     ) { change, dx ->
                         change.consume()
-                        val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
-                        val now = pager.currentPage + pager.currentPageOffsetFraction
-                        if ((last - 0.5f) * (now - 0.5f) < 0f) buzz(Buzz.DragPass)
+                        val now = (cur + dx / span).coerceIn(0f, 2f)
+                        cur = now
+                        scope.launch { drag.snapTo(now) }
+                        follow(now)
+                        // 越过两段之间的中线时轻轻一震
+                        if (kotlin.math.round(last) != kotlin.math.round(now)) buzz(Buzz.DragPass)
                         last = now
-                        // 已到两端时不再继续推动翻页，避免指示块越界
-                        if ((now <= 0f && dx < 0f) || (now >= 1f && dx > 0f))
-                            return@detectHorizontalDragGestures
-                        pager.dispatchRawDelta(dx / span * pageSize)
                     }
                 },
         shape = CircleShape,
@@ -1598,11 +1955,17 @@ private fun Dock(
     ) {
         Row(
             Modifier.padding(Space.xs).drawBehind {
-                val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                val p = pos()
+                val tf = toFeed.value
+                val travel = (1f - kotlin.math.abs(tf * 2f - 1f)).coerceIn(0f, 1f)
+                val frac = (p - kotlin.math.floor(p)).let { if (p >= 2f) 0f else it }
                 val stretch =
-                    span * (DockStretch * (1f - kotlin.math.abs(pos * 2f - 1f)) + DockLift * lift)
-                val left = (pos * span - stretch / 2f).coerceIn(0f, size.width - span)
-                val right = (pos * span + span + stretch / 2f).coerceIn(span, size.width)
+                    span *
+                        (DockStretch * (1f - kotlin.math.abs(frac * 2f - 1f)).let { if (frac == 0f) 0f else it } +
+                            DockStretch * 2f * travel +
+                            DockLift * lift)
+                val left = (p * span - stretch / 2f).coerceIn(0f, size.width - span)
+                val right = (p * span + span + stretch / 2f).coerceIn(span, size.width)
                 drawRoundRect(
                     indicator,
                     Offset(left, 0f),
@@ -1611,20 +1974,48 @@ private fun Dock(
                 )
             }
         ) {
-            val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-            DockItem(Icons.Rounded.EditNote, "笔记", 1f - pos) { tap(0) }
-            DockItem(Icons.Rounded.TaskAlt, "待办", pos) { tap(1) }
+            val p = pos()
+            DockItem(Icons.Rounded.EditNote, "笔记", (1f - kotlin.math.abs(p - 0f)).coerceIn(0f, 1f), itemWidth, "dock_notes") { tap(0) }
+            DockItem(Icons.Rounded.TaskAlt, "待办", (1f - kotlin.math.abs(p - 1f)).coerceIn(0f, 1f), itemWidth, "dock_todos") { tap(1) }
+            DockItem(Icons.Rounded.Explore, "喵见", (1f - kotlin.math.abs(p - 2f)).coerceIn(0f, 1f), itemWidth, "dock_feed") {
+                openFeed()
+            }
         }
     }
 }
 
-private val DockItemWidth = 104.dp
+// 冷启动进入首页时，底部工具栏和主按钮从屏幕下沿带弹簧升上来，一眼看到切换与新建在哪里；同一次运行只播一次
+private var dockArrived = false
+
+@Composable
+private fun Modifier.dockArrive(): Modifier {
+    if (LocalReduceMotion.current || dockArrived) return this
+    val p = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(DockArriveDelay)
+        p.animateTo(1f, Motion.bouncy())
+        dockArrived = true
+    }
+    return graphicsLayer {
+        val v = p.value
+        translationY = (1f - v) * DockArriveRise.toPx()
+        alpha = v.coerceIn(0f, 1f)
+    }
+}
+
+private const val DockArriveDelay = 160L
+private val DockArriveRise = 96.dp
+
+private val DockItemWidth = 92.dp
+private val DockItemMin = 64.dp
+// 主按钮、两侧页边距和工具栏内边距合计占去的宽度
+private val DockReserve = 56.dp + Space.l * 3 + Space.xs * 2
 private val DockItemHeight = 52.dp
 private const val DockStretch = 0.12f
 private const val DockLift = 0.04f
 
 @Composable
-private fun DockItem(icon: ImageVector, label: String, active: Float, onClick: () -> Unit) {
+private fun DockItem(icon: ImageVector, label: String, active: Float, width: Dp, tag: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val fg =
         androidx.compose.ui.graphics.lerp(
@@ -1632,9 +2023,9 @@ private fun DockItem(icon: ImageVector, label: String, active: Float, onClick: (
             scheme.onPrimary,
             active.coerceIn(0f, 1f),
         )
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Row(
-        Modifier.size(DockItemWidth, DockItemHeight)
+        Modifier.size(width, DockItemHeight)
             .pressScale(source, 0.92f)
             .clip(CircleShape)
             .clickable(
@@ -1642,7 +2033,8 @@ private fun DockItem(icon: ImageVector, label: String, active: Float, onClick: (
                 indication = null,
                 onClick = tapped(action = onClick),
             )
-            .semantics { selected = active > 0.5f },
+            .semantics { selected = active > 0.5f }
+            .testTag(tag),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1658,7 +2050,7 @@ private fun DockItem(icon: ImageVector, label: String, active: Float, onClick: (
                 },
         )
         Spacer(Modifier.width(Space.xs))
-        Text(label, style = MaterialTheme.typography.titleSmall, color = fg)
+        Text(label, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1, softWrap = false)
     }
 }
 
@@ -1696,16 +2088,16 @@ private fun SelectionBar(
                     Modifier.fillMaxWidth(),
                     onClick = onMove,
                 )
-                DropdownMenu(
+                com.tomato.miaoji.ui.kit.Menu(
                     moveMenu,
-                    onDismissRequest = onMoveDismiss,
-                    shape = RoundedCornerShape(Radius.l),
-                ) {
-                    DropdownMenuItem(text = { Text("不放入文件夹") }, onClick = tapped { onMoveTo(null) })
-                    folders.forEach { f ->
-                        DropdownMenuItem(text = { Text(f.name) }, onClick = tapped { onMoveTo(f) })
-                    }
-                }
+                    onDismiss = onMoveDismiss,
+                    above = true,
+                    entries =
+                        listOf(com.tomato.miaoji.ui.kit.MenuEntry("不放入文件夹", Icons.Rounded.FolderOff) { onMoveTo(null) }) +
+                            folders.map { f ->
+                                com.tomato.miaoji.ui.kit.MenuEntry(f.name, Icons.Rounded.Folder, group = 1) { onMoveTo(f) }
+                            },
+                )
             }
             BarAction(
                 Icons.AutoMirrored.Rounded.CallMerge,
@@ -1740,7 +2132,7 @@ internal fun BarAction(
     tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val a by animateFloatAsState(if (enabled) 1f else 0.38f, Motion.defaultEffects(), label = "bar")
     Column(
         modifier
@@ -1840,7 +2232,7 @@ private fun DialEntry(
             launch { fade.animateTo(target, Motion.fastEffects()) }
         }
     }
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val rise = with(LocalDensity.current) { DialRise.toPx() }
     Row(
         Modifier.graphicsLayer {
@@ -1882,6 +2274,12 @@ private const val DialStagger = 30L
 // 屏幕高度低于这个值（dp）时速拨改用紧凑排列
 private const val DialCompactHeight = 560
 
+// 回到顶部：滚过多少项才出现；底栏收起不到这个比例（正在往回划）才显示
+private const val ToTopAfter = 12
+private const val ToTopAfterFeed = 8
+private val ToTopRevealDp = 56.dp
+private val ToTopDismissDp = 420.dp
+
 // 主按钮：点按新建，长按展开竖排速拨；展开时圆角变大并旋转为关闭
 @Composable
 private fun Fab(
@@ -1892,7 +2290,7 @@ private fun Fab(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val rot by
         animateFloatAsState(
             if (open) 135f else if (isTodo) 90f else 0f,

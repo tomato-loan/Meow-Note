@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -40,6 +41,9 @@ import com.tomato.miaoji.data.DownloadState
 import com.tomato.miaoji.data.Release
 import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.kit.*
+import com.tomato.miaoji.ui.kit.Button
+import com.tomato.miaoji.ui.kit.IconButton
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Radius
@@ -142,10 +146,10 @@ fun HistoryScreen() {
                 if (checking)
                     com.tomato.miaoji.ui.kit.Busy(color = MaterialTheme.colorScheme.onPrimary)
                 else {
-                    Icon(
+                    com.tomato.miaoji.ui.kit.MorphIcon(
                         if (update != null) Icons.Rounded.Download else Icons.Rounded.Refresh,
                         null,
-                        modifier = Modifier.size(20.dp),
+                        size = 20.dp,
                     )
                     Spacer(Modifier.width(Space.s))
                     Text(
@@ -193,16 +197,19 @@ private fun ReleaseItem(
             r.content.lines().map { it.trim().removePrefix("-").trim() }.filter { it.isNotEmpty() }
         }
     val turn by animateFloatAsState(if (open) 180f else 0f, Motion.defaultSpatial(), label = "chev")
-    val source = remember { MutableInteractionSource() }
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(Space.x3).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            if (!last)
-                Box(
-                    Modifier.padding(top = Space.x3)
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(scheme.outlineVariant)
-                )
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    // 时间轴竖线画在整行背后、随行高走：卡片展开收起时整行跟着 animateContentSize 平滑伸缩，
+    // 竖线不会先跳到新高度再等卡片追上（以前固定为固有高度，收起时左侧会先缩一下、卡片也没有过渡）
+    val rail = scheme.outlineVariant
+    Row(
+        modifier.fillMaxWidth().drawBehind {
+            if (!last) {
+                val x = Space.x3.toPx() / 2f
+                drawLine(rail, androidx.compose.ui.geometry.Offset(x, Space.x3.toPx()), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
+            }
+        }
+    ) {
+        Box(Modifier.width(Space.x3), contentAlignment = Alignment.TopCenter) {
             Box(
                 Modifier.padding(top = Space.l + Space.xxs)
                     .size(if (current) 20.dp else 12.dp)
@@ -516,7 +523,7 @@ private fun ProgressButton(
             Motion.fastSpatial(),
             label = "pbc",
         )
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         modifier
             .heightIn(min = 52.dp)

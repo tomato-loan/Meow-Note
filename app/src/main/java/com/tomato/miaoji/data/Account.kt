@@ -20,6 +20,8 @@ data class User(
     val bio: String,
     val avatarVer: Int,
     val created: Long,
+    // 个人主页头图的版本，0 表示未设置
+    val coverVer: Int = 0,
 ) {
     companion object {
         fun from(o: JSONObject) =
@@ -30,6 +32,7 @@ data class User(
                 o.optString("bio"),
                 o.optInt("avatarVer"),
                 o.optLong("created"),
+                o.optInt("coverVer"),
             )
     }
 
@@ -41,6 +44,7 @@ data class User(
             .put("bio", bio)
             .put("avatarVer", avatarVer)
             .put("created", created)
+            .put("coverVer", coverVer)
 }
 
 class Account(private val prefs: Prefs, private val api: Api, private val cacheDir: File) {
@@ -158,6 +162,38 @@ class Account(private val prefs: Prefs, private val api: Api, private val cacheD
         )
         withContext(Dispatchers.IO) { avatarFile().writeBytes(bytes) }
         _avatar.value = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }
+
+    // 个人主页头图：按 16:9 居中裁切压缩后上传，返回上传的字节供缓存
+    suspend fun uploadCover(bmp: Bitmap): Pair<Int, ByteArray> {
+        val bytes =
+            withContext(Dispatchers.Default) {
+                val w = bmp.width
+                val h = minOf(bmp.height, w * 9 / 16).coerceAtLeast(1)
+                val cropped = Bitmap.createBitmap(bmp, 0, (bmp.height - h) / 2, w, h)
+                Feed.jpeg(cropped, 1600, 86)
+            }
+        val ver =
+            api.post(
+                    "/feed/cover",
+                    JSONObject().put("image", Base64.encodeToString(bytes, Base64.NO_WRAP)),
+                )
+                .getInt("coverVer")
+        _user.value?.let { u ->
+            val n = u.copy(coverVer = ver)
+            prefs.userJson = n.toJson().toString()
+            _user.value = n
+        }
+        return ver to bytes
+    }
+
+    suspend fun removeCover() {
+        api.post("/feed/cover/delete")
+        _user.value?.let { u ->
+            val n = u.copy(coverVer = 0)
+            prefs.userJson = n.toJson().toString()
+            _user.value = n
+        }
     }
 
     suspend fun loadAvatar() {

@@ -15,6 +15,8 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
+import feed
+
 ADMIN_USER = os.environ.get("MJ_ADMIN_USER", "")
 ADMIN_PW_HASH = os.environ.get("MJ_ADMIN_PW_HASH", "")
 SESSION_TTL = 12 * 3600
@@ -25,6 +27,8 @@ PAGE_SIZE = 30
 BAN_DAYS = (1, 7, 30, 0)  # 0 表示永久
 ITEM_KINDS = ("note", "folder", "todo")
 REPORT_ACTIONS = ("dismiss", "revoke", "revoke_ban")
+FEED_REPORT_ACTIONS = ("dismiss", "remove")
+FEED_KIND_LABEL = {"post": "日记", "comment": "评论", "user": "用户"}
 
 _fails = {}
 _fail_lock = threading.Lock()
@@ -348,7 +352,8 @@ def stats(h, c, ctx, q, b):
         "pendingReports": one(
             "SELECT COUNT(*) FROM share_reports r LEFT JOIN report_actions a ON a.report_id=r.id"
             " WHERE a.report_id IS NULL"
-        ),
+        )
+        + one("SELECT COUNT(*) FROM feed_reports WHERE handled=0"),
         "storage": dir_size(os.path.join(ctx["data"], "files"))
         + dir_size(os.path.join(ctx["data"], "avatars")),
         "signups": days,
@@ -778,6 +783,457 @@ def item_state(h, c, ctx, q, b):
     )
 
 
+# ---------- 喵见 ----------
+
+
+def feed_counts(c, uid):
+    one = lambda sql, *a: c.execute(sql, a).fetchone()[0]  # noqa: E731
+    return {
+        "posts": one("SELECT COUNT(*) FROM feed_posts WHERE uid=?", uid),
+        "comments": one("SELECT COUNT(*) FROM feed_comments WHERE uid=?", uid),
+        "followers": one("SELECT COUNT(*) FROM feed_follows WHERE target=?", uid),
+        "following": one("SELECT COUNT(*) FROM feed_follows WHERE uid=?", uid),
+        "likes": one("SELECT COALESCE(SUM(likes),0) FROM feed_posts WHERE uid=?", uid),
+        "reports": one("SELECT COUNT(*) FROM feed_reports WHERE owner=? AND handled=0", uid),
+    }
+
+
+def feed_post_row(r):
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "excerpt": r["excerpt"],
+        "topics": json.loads(r["topics"] or "[]"),
+        "images": len(json.loads(r["images"] or "[]")),
+        "created": r["created"],
+        "updated": r["updated"],
+        "likes": r["likes"],
+        "favs": r["favs"],
+        "comments": r["comments"],
+    }
+
+
+def feed_report_row(c, r):
+    reporter = c.execute("SELECT nickname FROM users WHERE id=?", (r["reporter"],)).fetchone()
+    owner = c.execute("SELECT nickname, email FROM users WHERE id=?", (r["owner"],)).fetchone()
+    if r["kind"] == "post":
+        exists = bool(c.execute("SELECT 1 FROM feed_posts WHERE id=?", (r["target"],)).fetchone())
+    elif r["kind"] == "comment":
+        exists = bool(c.execute("SELECT 1 FROM feed_comments WHERE id=?", (to_int(r["target"]),)).fetchone())
+    else:
+        exists = owner is not None
+    return {
+        "id": r["id"],
+        "kind": r["kind"],
+        "target": r["target"],
+        "postId": r["post_id"],
+        "uid": r["owner"],
+        "nickname": owner["nickname"] if owner else "",
+        "email": owner["email"] if owner else "",
+        "reporter": r["reporter"],
+        "reporterName": reporter["nickname"] if reporter else "",
+        "reason": r["reason"],
+        "detail": r["detail"],
+        "snapshot": r["snapshot"],
+        "created": r["created"],
+        "handled": r["handled"],
+        "action": r["action"],
+        "exists": exists,
+    }
+
+
+def feed_users(h, c, ctx, q, b):
+    where = [
+        "(EXISTS(SELECT 1 FROM feed_posts p WHERE p.uid=u.id)"
+        " OR EXISTS(SELECT 1 FROM feed_comments m WHERE m.uid=u.id)"
+        " OR EXISTS(SELECT 1 FROM feed_reports r WHERE r.owner=u.id))"
+    ]
+    args = []
+    text = (q.get("q") or "").strip()[:80]
+    if text:
+        where.append(
+            "(u.email LIKE ? ESCAPE '\\' OR u.nickname LIKE ? ESCAPE '\\' OR CAST(u.id AS TEXT)=?)"
+        )
+        args += [like(text), like(text), text]
+    if q.get("filter") == "reported":
+        where.append("EXISTS(SELECT 1 FROM feed_reports r WHERE r.owner=u.id AND r.handled=0)")
+    page = to_int(q.get("page"), 0, 0)
+    sql = " AND ".join(where)
+    total = c.execute(f"SELECT COUNT(*) FROM users u WHERE {sql}", args).fetchone()[0]
+    rows = c.execute(
+        f"SELECT u.*, (SELECT MAX(created) FROM feed_posts p WHERE p.uid=u.id) AS last"
+        f" FROM users u WHERE {sql} ORDER BY last IS NULL, last DESC, u.id DESC LIMIT ? OFFSET ?",
+        args + [PAGE_SIZE, page * PAGE_SIZE],
+    ).fetchall()
+    out = []
+    for u in rows:
+        row = user_row(c, ctx["data"], u)
+        row["feed"] = feed_counts(c, u["id"])
+        row["lastPost"] = u["last"] or 0
+        out.append(row)
+    pending = c.execute("SELECT COUNT(*) FROM feed_reports WHERE handled=0").fetchone()[0]
+    return {"total": total, "page": page, "pageSize": PAGE_SIZE, "users": out, "pendingReports": pending}
+
+
+def feed_user(h, c, ctx, q, b):
+    u = need_uid(c, q.get("id"))
+    row = user_row(c, ctx["data"], u)
+    row["feed"] = feed_counts(c, u["id"])
+    row["coverVer"] = feed.cover_ver(c, u["id"])
+    posts = c.execute(
+        "SELECT * FROM feed_posts WHERE uid=? ORDER BY created DESC LIMIT 200", (u["id"],)
+    ).fetchall()
+    reports = c.execute(
+        "SELECT * FROM feed_reports WHERE owner=? ORDER BY handled, id DESC LIMIT 50", (u["id"],)
+    ).fetchall()
+    return {
+        "user": row,
+        "posts": [feed_post_row(p) for p in posts],
+        "reports": [feed_report_row(c, r) for r in reports],
+    }
+
+
+def need_post(c, pid):
+    r = c.execute("SELECT * FROM feed_posts WHERE id=?", (str(pid or ""),)).fetchone()
+    if not r:
+        raise AdminError(404, "no_post", "这篇日记已不在喵见")
+    return r
+
+
+def mark_feed_reports(c, kind, target, action):
+    n = c.execute(
+        "UPDATE feed_reports SET handled=?, action=? WHERE kind=? AND target=? AND handled=0",
+        (now(), action, kind, str(target)),
+    ).rowcount
+    return n
+
+
+def remove_feed_post(c, h, r, why):
+    feed.drop_post(c, r["id"])
+    mark_feed_reports(c, "post", r["id"], "remove")
+    log(c, h, why, f"喵见日记 {r['id']}", (r["title"] or r["excerpt"] or "")[:80])
+
+
+def feed_post_remove(h, c, ctx, q, b):
+    r = need_post(c, b.get("id"))
+    with feed._lock:
+        remove_feed_post(c, h, r, "撤下喵见日记")
+        c.commit()
+    return {"removed": r["id"]}
+
+
+def feed_reports(h, c, ctx, q, b):
+    handled = q.get("status") == "handled"
+    page = to_int(q.get("page"), 0, 0)
+    cond = "handled>0" if handled else "handled=0"
+    total = c.execute(f"SELECT COUNT(*) FROM feed_reports WHERE {cond}").fetchone()[0]
+    rows = c.execute(
+        f"SELECT * FROM feed_reports WHERE {cond} ORDER BY id DESC LIMIT ? OFFSET ?",
+        (PAGE_SIZE, page * PAGE_SIZE),
+    ).fetchall()
+    return {
+        "total": total,
+        "page": page,
+        "pageSize": PAGE_SIZE,
+        "reports": [feed_report_row(c, r) for r in rows],
+    }
+
+
+def feed_report_handle(h, c, ctx, q, b):
+    action = b.get("action")
+    if action not in FEED_REPORT_ACTIONS:
+        raise AdminError(400, "bad_action", "处理方式不正确")
+    r = c.execute("SELECT * FROM feed_reports WHERE id=?", (to_int(b.get("id"), -1),)).fetchone()
+    if not r:
+        raise AdminError(404, "no_report", "举报不存在")
+    if action == "remove" and r["kind"] == "user":
+        raise AdminError(400, "bad_action", "用户举报请到用户页处理封禁")
+    with feed._lock:
+        if action == "remove" and r["kind"] == "post":
+            p = c.execute("SELECT * FROM feed_posts WHERE id=?", (r["target"],)).fetchone()
+            if p:
+                feed.drop_post(c, p["id"])
+        elif action == "remove" and r["kind"] == "comment":
+            m = c.execute("SELECT * FROM feed_comments WHERE id=?", (to_int(r["target"]),)).fetchone()
+            if m:
+                feed.drop_comment(c, m)
+        n = mark_feed_reports(c, r["kind"], r["target"], action)
+        label = "喵见举报：忽略" if action == "dismiss" else "喵见举报：删除" + FEED_KIND_LABEL[r["kind"]]
+        log(c, h, label, f"喵见{FEED_KIND_LABEL[r['kind']]} {r['target']}", f"{n} 条举报")
+        c.commit()
+    return {"handled": n}
+
+
+# ---------- 喵见日记（瀑布流、详情与评论） ----------
+
+
+def author_row(c, data_dir, uid):
+    u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not u:
+        return {"id": uid, "nickname": "已注销用户", "email": "", "avatarVer": 0, "hasAvatar": False, "ban": None}
+    ban = ban_of(c, uid)
+    return {
+        "id": u["id"],
+        "nickname": u["nickname"],
+        "email": u["email"],
+        "avatarVer": u["avatar_ver"],
+        "hasAvatar": os.path.exists(os.path.join(data_dir, "avatars", f"{uid}.img")),
+        "ban": {"until": ban["until"], "reason": ban["reason"], "created": ban["created"]} if ban else None,
+    }
+
+
+def feed_card(c, data_dir, r):
+    images = json.loads(r["images"] or "[]")
+    out = feed_post_row(r)
+    out["uid"] = r["uid"]
+    out["cover"] = images[0] if images else ""
+    out["coverRatio"] = r["cover_ratio"]
+    out["author"] = author_row(c, data_dir, r["uid"])
+    out["commentsOn"] = not feed.comments_off(c, r["id"])
+    out["pendingReports"] = c.execute(
+        "SELECT COUNT(*) FROM feed_reports WHERE handled=0 AND (post_id=? AND kind IN ('post','comment'))",
+        (r["id"],),
+    ).fetchone()[0]
+    return out
+
+
+def feed_posts(h, c, ctx, q, b):
+    where, args = ["1=1"], []
+    text = (q.get("q") or "").strip()[:80]
+    if text:
+        where.append(
+            "(p.title LIKE ? ESCAPE '\\' OR p.excerpt LIKE ? ESCAPE '\\'"
+            " OR u.nickname LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR p.id=?)"
+        )
+        args += [like(text)] * 4 + [text]
+    if q.get("uid"):
+        where.append("p.uid=?")
+        args.append(to_int(q.get("uid")))
+    page = to_int(q.get("page"), 0, 0)
+    sql = " AND ".join(where)
+    base = f"FROM feed_posts p LEFT JOIN users u ON u.id=p.uid WHERE {sql}"
+    total = c.execute(f"SELECT COUNT(*) {base}", args).fetchone()[0]
+    rows = c.execute(
+        f"SELECT p.* {base} ORDER BY p.created DESC, p.id DESC LIMIT ? OFFSET ?",
+        args + [PAGE_SIZE, page * PAGE_SIZE],
+    ).fetchall()
+    return {
+        "total": total,
+        "page": page,
+        "pageSize": PAGE_SIZE,
+        "posts": [feed_card(c, ctx["data"], r) for r in rows],
+    }
+
+
+def feed_comment_row(c, data_dir, r):
+    reply = None
+    if r["reply_uid"]:
+        x = c.execute("SELECT nickname FROM users WHERE id=?", (r["reply_uid"],)).fetchone()
+        reply = x["nickname"] if x else "已注销用户"
+    return {
+        "id": r["id"],
+        "rootId": r["root_id"],
+        "replyTo": r["reply_to"],
+        "replyName": reply,
+        "text": r["text"],
+        "images": json.loads(r["images"] or "[]"),
+        "likes": r["likes"],
+        "created": r["created"],
+        "author": author_row(c, data_dir, r["uid"]),
+        "pendingReports": c.execute(
+            "SELECT COUNT(*) FROM feed_reports WHERE kind='comment' AND target=? AND handled=0",
+            (str(r["id"]),),
+        ).fetchone()[0],
+    }
+
+
+def feed_post_full(c, data_dir, r):
+    out = feed_card(c, data_dir, r)
+    out["body"] = r["body"]
+    out["imageList"] = json.loads(r["images"] or "[]")
+    rows = c.execute(
+        "SELECT * FROM feed_comments WHERE post_id=? ORDER BY id LIMIT 500", (r["id"],)
+    ).fetchall()
+    out["commentList"] = [feed_comment_row(c, data_dir, x) for x in rows]
+    return out
+
+
+def feed_post(h, c, ctx, q, b):
+    r = need_post(c, q.get("id"))
+    return {"post": feed_post_full(c, ctx["data"], r)}
+
+
+def feed_comment_remove(h, c, ctx, q, b):
+    m = c.execute("SELECT * FROM feed_comments WHERE id=?", (to_int(b.get("id"), -1),)).fetchone()
+    if not m:
+        raise AdminError(404, "no_comment", "这条评论已删除")
+    with feed._lock:
+        ids = feed.drop_comment(c, m)
+        for i in ids:
+            mark_feed_reports(c, "comment", i, "remove")
+        log(c, h, "删除喵见评论", f"喵见评论 {m['id']}", (m["text"] or "[图片]")[:80])
+        c.commit()
+    r = c.execute("SELECT * FROM feed_posts WHERE id=?", (m["post_id"],)).fetchone()
+    return {"removed": len(ids), "post": feed_post_full(c, ctx["data"], r) if r else None}
+
+
+def feed_image(h, c, ctx, q, b):
+    uid = to_int(q.get("u"), -1)
+    name = str(q.get("n") or "")
+    if uid < 0 or not feed.FILE_RE.match(name):
+        raise AdminError(404, "not_found", "图片不存在")
+    if not c.execute("SELECT 1 FROM feed_files WHERE uid=? AND name=?", (uid, name)).fetchone():
+        raise AdminError(404, "not_found", "图片不存在")
+    p = os.path.join(ctx["data"], "files", str(uid), name)
+    if not os.path.exists(p):
+        raise AdminError(404, "not_found", "图片不存在")
+    with open(p, "rb") as f:
+        raw = f.read()
+    h.reply(200, raw=raw, ctype=feed.image_type(raw), cache="private, max-age=600")
+    raise Replied()
+
+
+# ---------- 统一举报（分享页、喵见日记、评论、用户） ----------
+
+INBOX_KINDS = ("share", "post", "comment", "user")
+INBOX_ACTIONS = ("dismiss", "remove", "remove_ban", "ban")
+
+
+def inbox_groups(c, handled):
+    """把两张举报表按「类型 + 对象」合并成组，最新的在前。"""
+    groups = {}
+
+    def add(key, kind, target, item, base):
+        g = groups.get(key)
+        if g is None:
+            g = dict(base, key=key, kind=kind, target=target, items=[], reasons=[], latest=0)
+            groups[key] = g
+        g["items"].append(item)
+        g["latest"] = max(g["latest"], item["created"])
+        if item["reason"] not in g["reasons"]:
+            g["reasons"].append(item["reason"])
+
+    cond = "a.report_id IS NOT NULL" if handled else "a.report_id IS NULL"
+    for r in c.execute(
+        "SELECT r.*, a.action, a.handled, s.title, s.uid, s.kind AS skind, u.nickname, u.email"
+        " FROM share_reports r LEFT JOIN report_actions a ON a.report_id=r.id"
+        " LEFT JOIN shares s ON s.id=r.share_id LEFT JOIN users u ON u.id=s.uid"
+        f" WHERE {cond} ORDER BY r.id DESC LIMIT 2000"
+    ):
+        exists = r["title"] is not None
+        add(
+            "share:" + r["share_id"],
+            "share",
+            r["share_id"],
+            {"id": r["id"], "src": "share", "reason": r["reason"], "detail": r["detail"], "created": r["created"],
+             "reporter": "", "action": r["action"] or "", "handled": r["handled"] or 0},
+            {"title": (r["title"] or "无标题") if exists else "", "exists": exists, "uid": r["uid"] or 0,
+             "nickname": r["nickname"] or "", "email": r["email"] or "", "postId": "",
+             "url": ("/s/" if r["skind"] == "page" else "/r/") + r["share_id"]},
+        )
+    fcond = "handled>0" if handled else "handled=0"
+    for r in c.execute(f"SELECT * FROM feed_reports WHERE {fcond} ORDER BY id DESC LIMIT 2000"):
+        row = feed_report_row(c, r)
+        add(
+            r["kind"] + ":" + r["target"],
+            r["kind"],
+            r["target"],
+            {"id": r["id"], "src": "feed", "reason": r["reason"], "detail": r["detail"], "created": r["created"],
+             "reporter": row["reporterName"], "action": r["action"] or "", "handled": r["handled"] or 0},
+            {"title": r["snapshot"] or "", "exists": row["exists"], "uid": r["owner"], "nickname": row["nickname"],
+             "email": row["email"], "postId": r["post_id"], "url": ""},
+        )
+    out = sorted(groups.values(), key=lambda g: g["latest"], reverse=True)
+    for g in out:
+        g["count"] = len(g["items"])
+    return out
+
+
+def inbox(h, c, ctx, q, b):
+    handled = q.get("status") == "handled"
+    kind = q.get("kind") if q.get("kind") in INBOX_KINDS else ""
+    groups = inbox_groups(c, handled)
+    counts = {k: 0 for k in INBOX_KINDS}
+    for g in groups:
+        counts[g["kind"]] += 1
+    if kind:
+        groups = [g for g in groups if g["kind"] == kind]
+    page = to_int(q.get("page"), 0, 0)
+    reports = sum(g["count"] for g in groups)
+    return {
+        "total": len(groups),
+        "reports": reports,
+        "counts": counts,
+        "page": page,
+        "pageSize": PAGE_SIZE,
+        "groups": groups[page * PAGE_SIZE:(page + 1) * PAGE_SIZE],
+    }
+
+
+def inbox_handle(h, c, ctx, q, b):
+    keys = [str(k) for k in (b.get("keys") or [])][:200]
+    action = b.get("action")
+    if not keys or action not in INBOX_ACTIONS:
+        raise AdminError(400, "bad_action", "处理方式不正确")
+    days = to_int(b.get("days"), -1)
+    reason = str(b.get("reason") or "内容被举报").strip()[:100]
+    if action in ("remove_ban", "ban") and days not in BAN_DAYS:
+        raise AdminError(400, "bad_days", "封禁时长不正确")
+    handled = 0
+    owners = set()
+    t = now()
+    with feed._lock:
+        for key in keys:
+            kind, _, target = key.partition(":")
+            if kind not in INBOX_KINDS or not target:
+                continue
+            if kind == "share":
+                rows = c.execute(
+                    "SELECT r.id, s.uid FROM share_reports r LEFT JOIN shares s ON s.id=r.share_id"
+                    " LEFT JOIN report_actions a ON a.report_id=r.id WHERE r.share_id=? AND a.report_id IS NULL",
+                    (target,),
+                ).fetchall()
+                owner = c.execute("SELECT uid FROM shares WHERE id=?", (target,)).fetchone()
+                if action in ("remove", "remove_ban"):
+                    c.execute("DELETE FROM shares WHERE id=?", (target,))
+                tag = {"dismiss": "dismiss", "remove": "revoke", "remove_ban": "revoke_ban", "ban": "dismiss"}[action]
+                for r in rows:
+                    c.execute(
+                        "INSERT OR IGNORE INTO report_actions(report_id, action, handled) VALUES(?,?,?)",
+                        (r["id"], tag, t),
+                    )
+                handled += len(rows)
+                if owner and owner["uid"]:
+                    owners.add(owner["uid"])
+                continue
+            fr = c.execute(
+                "SELECT owner FROM feed_reports WHERE kind=? AND target=? ORDER BY id DESC LIMIT 1",
+                (kind, target),
+            ).fetchone()
+            if fr and fr["owner"]:
+                owners.add(fr["owner"])
+            if kind == "user" and action in ("remove", "remove_ban"):
+                raise AdminError(400, "bad_action", "用户举报只能忽略或封禁")
+            if action in ("remove", "remove_ban") and kind == "post":
+                p = c.execute("SELECT id FROM feed_posts WHERE id=?", (target,)).fetchone()
+                if p:
+                    feed.drop_post(c, p["id"])
+            elif action in ("remove", "remove_ban") and kind == "comment":
+                m = c.execute("SELECT * FROM feed_comments WHERE id=?", (to_int(target, -1),)).fetchone()
+                if m:
+                    feed.drop_comment(c, m)
+            tag = "remove" if action in ("remove", "remove_ban") else ("ban" if action == "ban" else "dismiss")
+            handled += mark_feed_reports(c, kind, target, tag)
+        if action in ("remove_ban", "ban"):
+            for uid in sorted(owners):
+                if c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+                    apply_ban(c, h, uid, days, reason)
+        label = {"dismiss": "举报：忽略", "remove": "举报：删除内容", "remove_ban": "举报：删除并封禁", "ban": "举报：封禁"}[action]
+        log(c, h, label, ",".join(keys)[:120], f"{handled} 条举报")
+        c.commit()
+    return {"handled": handled}
+
+
 def logs(h, c, ctx, q, b):
     page = to_int(q.get("page"), 0, 0)
     total = c.execute("SELECT COUNT(*) FROM admin_log").fetchone()[0]
@@ -818,4 +1274,15 @@ ROUTES = {
     ("GET", "/item"): item_detail,
     ("POST", "/item/state"): item_state,
     ("GET", "/logs"): logs,
+    ("GET", "/feed/users"): feed_users,
+    ("GET", "/feed/user"): feed_user,
+    ("GET", "/feed/post"): feed_post,
+    ("POST", "/feed/post/remove"): feed_post_remove,
+    ("GET", "/feed/reports"): feed_reports,
+    ("GET", "/feed/posts"): feed_posts,
+    ("GET", "/feed/img"): feed_image,
+    ("POST", "/feed/comment/remove"): feed_comment_remove,
+    ("GET", "/inbox"): inbox,
+    ("POST", "/inbox/handle"): inbox_handle,
+    ("POST", "/feed/report/handle"): feed_report_handle,
 }

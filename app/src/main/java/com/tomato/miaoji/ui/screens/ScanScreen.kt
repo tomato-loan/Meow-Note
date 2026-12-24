@@ -46,9 +46,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -97,7 +95,9 @@ import com.tomato.miaoji.ui.LocalNav
 import com.tomato.miaoji.ui.LocalReduceMotion
 import com.tomato.miaoji.ui.Route
 import com.tomato.miaoji.ui.kit.Busy
+import com.tomato.miaoji.ui.kit.Button
 import com.tomato.miaoji.ui.kit.Buzz
+import com.tomato.miaoji.ui.kit.FilledTonalButton
 import com.tomato.miaoji.ui.kit.MiaoSheet
 import com.tomato.miaoji.ui.kit.PageBar
 import com.tomato.miaoji.ui.kit.pageColor
@@ -494,16 +494,6 @@ private fun ScanFlow(
                         selected = attach,
                         onClick = tapped(if (attach) Buzz.Off else Buzz.On) { attach = !attach },
                         label = { Text("附上原图") },
-                        leadingIcon =
-                            if (attach)
-                                ({
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        null,
-                                        Modifier.size(FilterChipDefaults.IconSize),
-                                    )
-                                })
-                            else null,
                         modifier =
                             Modifier.padding(bottom = Space.s)
                                 .heightIn(min = Dim.touch)
@@ -616,7 +606,7 @@ private fun PhotoFrame(
                 )
                 .value
         } else -1f
-    val src = remember { MutableInteractionSource() }
+    val src = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val corner = if (bmp == null) scheme.primary else Color.White
     Box(
         Modifier.padding(horizontal = Space.page)

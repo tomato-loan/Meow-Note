@@ -36,9 +36,8 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.rounded.AddToHomeScreen
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -63,6 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
+import com.tomato.miaoji.ui.screens.feed.feedCardMorph
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -87,7 +88,6 @@ import com.tomato.miaoji.data.Markdown
 import com.tomato.miaoji.data.Md
 import com.tomato.miaoji.data.Note
 import com.tomato.miaoji.data.PdfWriter
-import com.tomato.miaoji.data.Related
 import com.tomato.miaoji.data.Reminders
 import com.tomato.miaoji.data.TableModel
 import com.tomato.miaoji.data.Templates
@@ -99,8 +99,10 @@ import com.tomato.miaoji.ui.Session
 import com.tomato.miaoji.ui.editor.*
 import com.tomato.miaoji.ui.kit.*
 import com.tomato.miaoji.ui.kit.Buzz
+import com.tomato.miaoji.ui.kit.IconButton
 import com.tomato.miaoji.ui.kit.IconTile
 import com.tomato.miaoji.ui.kit.InputDialog
+import com.tomato.miaoji.ui.kit.TextButton
 import com.tomato.miaoji.ui.kit.coachTarget
 import com.tomato.miaoji.ui.kit.lookaheadSized
 import com.tomato.miaoji.ui.kit.tapped
@@ -571,7 +573,10 @@ fun EditorScreen(route: Route.Editor) {
 
     Box(
         Modifier.fillMaxSize()
-            .sharedContainer(route.origin, RoundedCornerShape(Radius.lx))
+            .then(
+                if (route.origin.startsWith("note-")) Modifier.feedCardMorph(route.origin)
+                else Modifier.sharedContainer(route.origin, RoundedCornerShape(Radius.lx))
+            )
             .background(bg)
     ) {
         if (note.bg.isNotEmpty()) {
@@ -637,7 +642,7 @@ fun EditorScreen(route: Route.Editor) {
                         }
                     }
                     IconButton(
-                        modifier = Modifier.testTag("editor_share_button"),
+                        modifier = Modifier.coachTarget(coach, "share").testTag("editor_share_button"),
                         onClick =
                             tapped {
                                 keyboard?.hide()
@@ -685,7 +690,12 @@ fun EditorScreen(route: Route.Editor) {
                 )
             }
 
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {
+                    readerTop = it.positionInRoot().y
+                },
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 Column(
                     Modifier.widthIn(max = Space.readable)
                         .fillMaxWidth()
@@ -743,11 +753,7 @@ fun EditorScreen(route: Route.Editor) {
                         label = "mode",
                     ) { r ->
                         if (r)
-                            Column(
-                                Modifier.onGloballyPositioned {
-                                    readerTop = it.positionInParent().y
-                                }
-                            ) {
+                            Column {
                                 if (bodyText.isBlank())
                                     Text(
                                         "这条笔记还没有正文",
@@ -762,12 +768,6 @@ fun EditorScreen(route: Route.Editor) {
                                 )
                                 Backlinks(note, allNotes) {
                                     nav.go(Route.Editor(it.id, "backlink"))
-                                }
-                                RelatedNotes(
-                                    note.copy(title = doc.title.text, body = bodyText),
-                                    allNotes,
-                                ) {
-                                    nav.go(Route.Editor(it.id, "related"))
                                 }
                             }
                         else
@@ -842,13 +842,17 @@ fun EditorScreen(route: Route.Editor) {
                 }
             }
             // 工具栏隐藏时（阅读、专注）正文仍需避让键盘和导航栏
-            if (reading || focusMode)
+            if (reading || focusMode) {
+                val gap = LocalImeGap.current
                 Spacer(
-                    Modifier.fillMaxWidth()
-                        .windowInsetsBottomHeight(
-                            WindowInsets.ime.union(WindowInsets.navigationBars)
-                        )
+                    Modifier.fillMaxWidth().layout { m, c ->
+                        val h =
+                            (maxOf(imeBottom, navBottom) - gap).coerceAtLeast(0)
+                        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, h))
+                        layout(c.maxWidth, h) { p.place(0, 0) }
+                    }
                 )
+            }
         }
 
         if (coach != null && rememberEntered()) {
@@ -925,9 +929,12 @@ fun EditorScreen(route: Route.Editor) {
                                 st.close {
                                     if (reading)
                                         scope.launch {
+                                            // 标题与视口顶都按屏幕坐标记，跳转量 = 当前滚动 + 两者之差，留一点顶部余量
                                             headingY[e.line]?.let {
+                                                val pad = with(density) { Space.l.toPx() }
                                                 scroll.animateScrollTo(
-                                                    (readerTop + it).toInt() - 24
+                                                    (scroll.value + it - readerTop - pad).toInt().coerceAtLeast(0),
+                                                    Motion.defaultSpatial(),
                                                 )
                                             }
                                         }
@@ -1008,7 +1015,7 @@ fun EditorScreen(route: Route.Editor) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 IconTile(
-                                    Icons.Rounded.BookmarkAdded,
+                                    Icons.Rounded.Bookmark,
                                     container = scheme.primaryContainer,
                                     tint = scheme.onPrimaryContainer,
                                 )
@@ -1224,6 +1231,7 @@ fun EditorScreen(route: Route.Editor) {
     }
 
     if (remind) {
+        val inlinePanel = LocalImeGap.current > 0
         DateTimeDialog(
             note.remindAt,
             clearLabel = if (note.remindAt > 0) "清除提醒" else null,
@@ -1235,17 +1243,9 @@ fun EditorScreen(route: Route.Editor) {
         ) { at ->
             commit(note.copy(remindAt = at))
             Reminders.set(app, "note", note.id, at)
-            if (
-                activity != null &&
-                    !Reminders.canNotify(activity) &&
-                    android.os.Build.VERSION.SDK_INT >= 33
-            ) {
-                activity.requestPermissions(
-                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                    7,
-                )
-            }
             nav.toast("将在 ${Fmt.due(at)} 提醒")
+            persist()
+            guardReminder(activity, nav, inline = inlinePanel)
         }
     }
     if (confirmDelete) {
@@ -1322,12 +1322,23 @@ private fun MetaLine(
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
         )
+        // 边写边看字数逐位滚动，读屏仍读整句
         if (words >= 0)
-            Text(
-                if (words == 0) "0 字" else "$words 字，约 ${Markdown.readMinutes(words)} 分钟",
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
+            Row(
+                Modifier.semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.tomato.miaoji.ui.kit.RollingNumber(
+                    words.toLong(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    if (words == 0) " 字" else " 字，约 ${Markdown.readMinutes(words)} 分钟",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         if (folder != null) Tag(folder, Icons.Rounded.Folder, tint = accent)
         tags.take(6).forEach { t ->
             Box(Modifier.clip(RoundedCornerShape(Radius.s)).clickable { onTag(t) }) {
@@ -1411,6 +1422,9 @@ private val KeyboardSlack = 24.dp
 private const val KeyboardWait = 450L
 
 // 键盘与格式面板共用的底部空间：高度取键盘、导航栏、面板三者最大值，在布局阶段读取 insets，键盘动画期间不重组
+/** 编辑页底边到屏幕底的距离（像素）：主界面为 0；悬浮写作面板里为导航栏加面板下边距，底栏按它扣掉多余的避让 */
+val LocalImeGap = androidx.compose.runtime.compositionLocalOf { 0 }
+
 @Composable
 private fun KeyboardSpace(
     panel: Boolean,
@@ -1427,9 +1441,16 @@ private fun KeyboardSpace(
         if (panel && ime.getBottom(density) > navBar.getBottom(density)) grow.snapTo(target)
         else grow.animateTo(target, Motion.defaultSpatial())
     }
+    val gap = LocalImeGap.current
     Box(
         Modifier.fillMaxWidth().clipToBounds().layout { m, c ->
-            val h = maxOf(ime.getBottom(this), navBar.getBottom(this), grow.value.toInt())
+            // 悬浮写作面板的底边离屏幕底还有一段（导航栏加边距），键盘和导航栏只需垫出超出这段的部分
+            val h =
+                maxOf(
+                    (ime.getBottom(this) - gap).coerceAtLeast(0),
+                    (navBar.getBottom(this) - gap).coerceAtLeast(0),
+                    grow.value.toInt(),
+                )
             val p =
                 m.measure(
                     androidx.compose.ui.unit.Constraints.fixed(
@@ -1828,58 +1849,33 @@ private fun MoreSheet(
                                             null,
                                             tint = scheme.outline,
                                         )
-                                        DropdownMenu(
+                                        com.tomato.miaoji.ui.kit.Menu(
                                             folderMenu,
-                                            { folderMenu = false },
-                                            shape = RoundedCornerShape(Radius.l),
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("未分类") },
-                                                onClick =
-                                                    tapped {
-                                                        commit(note.copy(folderId = null))
-                                                        folderMenu = false
-                                                    },
-                                                trailingIcon = {
-                                                    if (note.folderId == null)
-                                                        Icon(
-                                                            Icons.Rounded.Check,
-                                                            null,
-                                                            tint = accent,
-                                                        )
-                                                },
-                                            )
-                                            folders.forEach { f ->
-                                                DropdownMenuItem(
-                                                    text = { Text(f.name) },
-                                                    onClick =
-                                                        tapped {
-                                                            commit(note.copy(folderId = f.id))
+                                            onDismiss = { folderMenu = false },
+                                            entries =
+                                                buildList {
+                                                    add(
+                                                        com.tomato.miaoji.ui.kit.MenuEntry("未分类", Icons.Rounded.FolderOff, selected = note.folderId == null) {
+                                                            commit(note.copy(folderId = null))
                                                             folderMenu = false
-                                                        },
-                                                    trailingIcon = {
-                                                        if (note.folderId == f.id)
-                                                            Icon(
-                                                                Icons.Rounded.Check,
-                                                                null,
-                                                                tint = accent,
-                                                            )
-                                                    },
-                                                )
-                                            }
-                                            HorizontalDivider()
-                                            DropdownMenuItem(
-                                                text = { Text("管理文件夹") },
-                                                leadingIcon = {
-                                                    Icon(Icons.Rounded.Settings, null)
+                                                        }
+                                                    )
+                                                    folders.forEach { f ->
+                                                        add(
+                                                            com.tomato.miaoji.ui.kit.MenuEntry(f.name, Icons.Rounded.Folder, selected = note.folderId == f.id) {
+                                                                commit(note.copy(folderId = f.id))
+                                                                folderMenu = false
+                                                            }
+                                                        )
+                                                    }
+                                                    add(
+                                                        com.tomato.miaoji.ui.kit.MenuEntry("管理文件夹", Icons.Rounded.Settings, group = 1) {
+                                                            folderMenu = false
+                                                            st.close { nav.go(Route.Folders) }
+                                                        }
+                                                    )
                                                 },
-                                                onClick =
-                                                    tapped(Buzz.Back) {
-                                                        folderMenu = false
-                                                        st.close { nav.go(Route.Folders) }
-                                                    },
-                                            )
-                                        }
+                                        )
                                     }
                                 },
                             ) {
@@ -1984,7 +1980,7 @@ private fun ToolButton(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Column(
         modifier
             .pressScale(source, 0.9f)
@@ -2018,7 +2014,7 @@ private fun QuickAction(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val bg by
         androidx.compose.animation.animateColorAsState(
             if (active) scheme.primary else scheme.secondaryContainer,
@@ -2064,7 +2060,7 @@ private fun ColorDot(
     val dot by animateFloatAsState(if (selected) 1f else 0f, Motion.bouncy(), label = "dot")
     val depth by
         animateFloatAsState(if (selected) 0.08f else 0f, Motion.fastSpatial(), label = "dotShape")
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Box(
         modifier
             .widthIn(max = 48.dp)
@@ -2085,17 +2081,7 @@ private fun ColorDot(
             .semantics { contentDescription = NoteColorNames[i] },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Rounded.Check,
-            null,
-            tint = noteAccent(i, dark, scheme.primary),
-            modifier =
-                Modifier.size(18.dp).graphicsLayer {
-                    scaleX = dot
-                    scaleY = dot
-                    alpha = dot.coerceIn(0f, 1f)
-                },
-        )
+
     }
 }
 
@@ -2105,7 +2091,7 @@ private fun BgDot(bg: String, busy: Boolean, modifier: Modifier, onClick: () -> 
     val scheme = MaterialTheme.colorScheme
     val on = bg.isNotEmpty()
     val depth by animateFloatAsState(if (on) 0.08f else 0f, Motion.fastSpatial(), label = "bgShape")
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val shape = CookieShape(6, depth)
     Box(
         modifier
@@ -2180,57 +2166,15 @@ private fun ImageViewer(name: String, onClose: () -> Unit) {
     }
 }
 
-@Composable
-private fun RelatedNotes(note: Note, all: List<Note>, onOpen: (Note) -> Unit) {
-    val list by
-        produceState(emptyList(), note.body, note.title, all) {
-            value = withContext(Dispatchers.Default) { Related.find(note, all) }
-        }
-    if (list.isEmpty()) return
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(top = Space.x3)) {
-        Text(
-            "相关笔记",
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.primary,
-            modifier = Modifier.padding(bottom = Space.s),
-        )
-        list.forEachIndexed { i, (n, score) ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .rise(i)
-                    .padding(vertical = Space.xxs)
-                    .clip(RoundedCornerShape(Radius.l))
-                    .background(scheme.surfaceContainerLow)
-                    .clickable { onOpen(n) }
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Space.l, vertical = Space.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Rounded.AutoAwesome,
-                    null,
-                    tint = scheme.tertiary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(Space.m))
-                Text(
-                    n.title.ifBlank { Markdown.strip(n.plain).take(20) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.outline)
-            }
-        }
-    }
-}
-
 private val EditorTour =
     listOf(
         CoachStep("toolbox", "打开工具箱", "点左侧按钮插入清单、图片或表格。再点一次回到键盘。"),
         CoachStep("mode", "编辑和阅读", "编辑时输入 #旅行 再加空格，就能打标签。切到阅读查看排版。"),
         CoachStep("undo", "撤销和重做", "点左箭头撤销上一步，点右箭头重做。"),
+        CoachStep(
+            "share",
+            "分享这篇日记",
+            "分享页是一个网页，别人打开链接就能读到排好版的日记，可设有效期和密码。直链只返回纯文本，开发者可以用它把内容接进自己的程序。",
+        ),
         CoachStep("more", "整理和找回旧版本", "点这里收藏、设提醒或分享。想找回改动前的内容，选“历史”。"),
     )

@@ -39,7 +39,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.view.WindowCompat
-import com.tomato.miaoji.ui.theme.Duration
 import com.tomato.miaoji.ui.theme.LocalDark
 import com.tomato.miaoji.ui.theme.Motion
 import com.tomato.miaoji.ui.theme.Space
@@ -105,7 +104,13 @@ internal constructor(private val scope: CoroutineScope, private val onDismiss: (
         if (closing) return
         closing = true
         scope.launch {
-            progress.animateTo(0f, Motion.exit(Duration.short4))
+            progress.animateTo(
+                0f,
+                androidx.compose.animation.core.tween(
+                    com.tomato.miaoji.ui.theme.Choreo.POP_OUT_MS,
+                    easing = com.tomato.miaoji.ui.theme.Easing.emphasizedAccelerate,
+                ),
+            )
             onDismiss()
             then()
         }
@@ -140,7 +145,16 @@ fun DialogFrame(
             ),
     ) {
         BareWindow()
-        BackHandler { if (dismissible) state.close() }
+        // 预测性返回：返回手势拉动时卡片跟着收小、遮罩变淡，松手即关闭，取消则弹回
+        androidx.activity.compose.PredictiveBackHandler(enabled = dismissible) { events ->
+            try {
+                events.collect { e -> state.progress.snapTo(1f - e.progress * DialogBackPeek) }
+                state.close()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                state.progress.animateTo(1f, Motion.fastSpatial())
+                throw e
+            }
+        }
         val scrim = MaterialTheme.colorScheme.scrim
         Box(Modifier.fillMaxSize()) {
             Box(
@@ -200,3 +214,6 @@ fun FullscreenLayer(
         }
     }
 }
+
+// 返回手势拉满时对话框退到打开进度的这个比例（缩小、变淡），不会直接消失
+private const val DialogBackPeek = 0.35f

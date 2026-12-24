@@ -157,7 +157,7 @@ fun DeveloperScreen() {
 // 开源仓库入口：反色深底卡片
 @Composable
 private fun RepoCard(onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
@@ -212,7 +212,7 @@ private fun Contact(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     Column(
         modifier
             .pressScale(source, PressedTile)
@@ -259,6 +259,7 @@ private val credits =
             "https://github.com/android/compose-samples",
             "共享元素转场与自适应布局写法",
         ),
+        Credit("chrisbanes/haze", "https://github.com/chrisbanes/haze", "背景图上的顶栏：重绘背后区域再模糊叠色"),
         Credit("android/nowinandroid", "https://github.com/android/nowinandroid", "离线优先的数据分层与推荐频道"),
         Credit("Fossify Notes", "https://github.com/FossifyOrg/Notes", "自动保存与桌面小组件"),
         Credit("Joplin", "https://github.com/laurent22/joplin", "Markdown 存储与备份导出"),

@@ -4,8 +4,7 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -62,6 +62,8 @@ import com.tomato.miaoji.ui.kit.CookieShape
 import com.tomato.miaoji.ui.kit.pressScale
 import com.tomato.miaoji.ui.kit.tapped
 import com.tomato.miaoji.ui.theme.Accents
+import com.tomato.miaoji.ui.theme.Choreo
+import com.tomato.miaoji.ui.theme.Easing
 import com.tomato.miaoji.ui.theme.Dim
 import com.tomato.miaoji.ui.theme.LocalDark
 import com.tomato.miaoji.ui.theme.Motion
@@ -222,7 +224,7 @@ private fun ModeCard(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
     val ring by animateDpAsState(if (selected) 3.dp else 1.dp, Motion.fastSpatial(), label = "ring")
     val ringColor by
         animateColorAsState(
@@ -264,24 +266,6 @@ private fun ModeCard(
                             }
                         clipPath(p) { mockup(night) }
                     }
-                }
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                selected,
-                Modifier.align(Alignment.TopEnd).padding(Space.s),
-                enter = scaleIn(Motion.bouncy()),
-                exit = scaleOut(Motion.fastSpatial()),
-            ) {
-                Box(
-                    Modifier.size(22.dp).clip(CircleShape).background(scheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        null,
-                        tint = scheme.onPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
                 }
             }
         }
@@ -340,14 +324,49 @@ private fun Swatch(
     onClick: () -> Unit,
 ) {
     val ui = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val morph by animateFloatAsState(if (selected) 1f else 0f, Motion.expressive(), label = "morph")
+    val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
+    val reduce = com.tomato.miaoji.ui.LocalReduceMotion.current
+    // 与后台 Web 主题色色板一致：外形 520ms 由圆变六瓣曲奇并转 45°，色盘反向转回；对勾 460ms 从 0 放大，随外形一起从斜 45° 转正
+    val morph by
+        animateFloatAsState(
+            if (selected) 1f else 0f,
+            if (reduce) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(Choreo.SWATCH_MS, easing = Easing.webSpring),
+            label = "morph",
+        )
+    val tick by
+        animateFloatAsState(
+            if (selected) 1f else 0f,
+            if (reduce) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(Choreo.PICK_MS, easing = Easing.webSpring),
+            label = "tick",
+        )
     val outer = CookieShape(lobes = 6, depth = 0.05f * morph.coerceIn(0f, 1f))
+    // 外框底色 200ms 过渡（后台 Web .swatch-shape 的 background-color 200ms）
+    val ring by
+        androidx.compose.animation.animateColorAsState(
+            if (selected) ui.onSurface.copy(alpha = 0.12f) else ui.surfaceContainerHigh,
+            if (reduce) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(200),
+            label = "ring",
+        )
+    // 小勾：选中时在色盘中央淡入并从略小处放大，取消时淡出缩小；跟外形同步转正
+    val check by
+        animateFloatAsState(
+            if (selected) 1f else 0f,
+            when {
+                reduce -> androidx.compose.animation.core.snap()
+                selected -> androidx.compose.animation.core.tween(Choreo.CHECK_IN_MS, delayMillis = Choreo.CHECK_DELAY_MS, easing = Easing.emphasizedDecelerate)
+                else -> androidx.compose.animation.core.tween(Choreo.CHECK_OUT_MS, easing = Easing.emphasizedAccelerate)
+            },
+            label = "check",
+        )
     Column(
         modifier
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = source,
                 indication = null,
+                role = androidx.compose.ui.semantics.Role.RadioButton,
                 onClick =
                     com.tomato.miaoji.ui.kit.tapped(com.tomato.miaoji.ui.kit.Buzz.Segment, onClick),
             )
@@ -359,9 +378,7 @@ private fun Swatch(
                 .pressScale(source, 0.9f)
                 .graphicsLayer { rotationZ = 45f * morph }
                 .clip(outer)
-                .background(
-                    if (selected) ui.onSurface.copy(alpha = 0.12f) else ui.surfaceContainerHigh
-                ),
+                .background(ring),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(
@@ -379,18 +396,36 @@ private fun Swatch(
                     Size(size.width / 2, size.height / 2),
                 )
             }
-            if (selected || wallpaper) {
+            if (check > 0f)
                 Box(
-                    Modifier.graphicsLayer { rotationZ = -45f * morph }
+                    Modifier.graphicsLayer {
+                            rotationZ = -45f * morph
+                            alpha = check.coerceIn(0f, 1f)
+                            val k = 0.6f + 0.4f * check
+                            scaleX = k
+                            scaleY = k
+                        }
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(scheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
+                }
+            // 背景图取色的标记：未选中时常驻，选中后让位给对勾
+            if (wallpaper && tick < 1f) {
+                Box(
+                    Modifier.graphicsLayer {
+                            rotationZ = -45f * morph
+                            alpha = (1f - tick).coerceIn(0f, 1f)
+                        }
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (selected) scheme.onPrimary else scheme.surface.copy(alpha = 0.85f)
-                        ),
+                        .background(scheme.surface.copy(alpha = 0.85f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        if (selected) Icons.Rounded.Check else Icons.Rounded.Wallpaper,
+                        Icons.Rounded.Wallpaper,
                         null,
                         tint = scheme.primary,
                         modifier = Modifier.size(16.dp),
@@ -455,7 +490,7 @@ fun WallpaperPanel(s: Settings) {
         )
     val has = s.wallpaper != 0L
     Column(Modifier.padding(horizontal = Space.l, vertical = Space.l)) {
-        val source = remember { MutableInteractionSource() }
+        val source = remember { com.tomato.miaoji.ui.kit.HeldInteractionSource() }
         Box(
             Modifier.fillMaxWidth()
                 .aspectRatio(if (has) 1.25f else 2.6f)
