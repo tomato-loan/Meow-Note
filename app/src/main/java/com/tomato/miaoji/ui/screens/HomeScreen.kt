@@ -17,9 +17,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -182,7 +184,7 @@ fun HomeScreen() {
     val sync by app.sync.state.collectAsState()
     val unlocked by Session.secretUnlocked
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     // 喵见模式：首页切换为社区内容，顶栏和浮动工具栏随之变形
     var feed by rememberSaveable { mutableStateOf(false) }
     // 喵见三个分区（最新、关注、话题）在同一页里切换，不再左右滑动翻页
@@ -254,28 +256,35 @@ fun HomeScreen() {
     val selecting = selection.isNotEmpty()
     val gridState = rememberLazyStaggeredGridState()
     val todoState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab) { 2 }
     val scope = rememberCoroutineScope()
     val buzz = rememberBuzz()
-    val page by remember { derivedStateOf { pager.targetPage } }
     fun goTab(t: Int) {
-        scope.launch { pager.animateScrollToPage(t, animationSpec = Motion.defaultSpatial()) }
+        feed = false
+        if (page != t) {
+            page = t
+            selection = emptySet()
+            dial = false
+        }
     }
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }
-            .collect { p ->
-                if (p != tab) {
-                    tab = p
-                    selection = emptySet()
-                    dial = false
-                }
-            }
+
+    // 手势只驱动指示块和目标页，内容和点按走同一个转场，不再横向推走整页。
+    var swipe by remember { mutableFloatStateOf(Float.NaN) }
+    var pageWidth by remember { mutableIntStateOf(1) }
+    val swipeState = rememberDraggableState { dx ->
+        val next = (swipe - dx / pageWidth).coerceIn(0f, 1f)
+        if ((swipe < 0.5f) != (next < 0.5f)) {
+            buzz(Buzz.Threshold)
+            goTab(if (next < 0.5f) 0 else 1)
+        }
+        swipe = next
     }
-    // 手指拖动翻页越过中线时轻震一次，程序翻页不震
-    val pageDragged by pager.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.collect { if (pageDragged) buzz(Buzz.Threshold) }
-    }
+    val pagePosition by animateFloatAsState(
+        if (swipe.isNaN()) page.toFloat() else swipe,
+        if (reduce || !swipe.isNaN()) androidx.compose.animation.core.snap() else Motion.defaultSpatial(),
+        label = "pagePosition",
+    )
+    val fling = with(density) { 400.dp.toPx() }
+    val pageStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     // 下滑隐藏底栏，上滑立即回来
     var dockHide by remember { mutableFloatStateOf(0f) }
@@ -385,7 +394,7 @@ fun HomeScreen() {
     val coach = if (guiding) remember { CoachState() } else null
     LaunchedEffect(guiding) {
         if (guiding) {
-            pager.scrollToPage(0)
+            goTab(0)
             gridState.scrollToItem(0)
             dockHide = 0f
         }
@@ -397,20 +406,27 @@ fun HomeScreen() {
             .background(com.tomato.miaoji.ui.kit.pageColor())
             .onGloballyPositioned { rootOrigin = it.boundsInRoot().topLeft }
     ) {
-        val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-        // 下拉越过刷新阈值时震一次
-        LaunchedEffect(pull) {
-            snapshotFlow { pull.distanceFraction >= 1f }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { over ->
-                    if (over && !app.sync.state.value.running) buzz(Buzz.Threshold)
-                }
-        }
-        // 喵记与喵见两套内容：切换时旧内容缩小下沉淡出，新内容从稍小的尺寸弹起，像同一张纸翻了个面
+        // 三个分区共用喵见的起落动效，快速反向时由同一个 AnimatedContent 接管。
         AnimatedContent(
-            feed,
-            modifier = Modifier.fillMaxSize(),
+            if (feed) 2 else page,
+            modifier = Modifier.fillMaxSize()
+                .onSizeChanged { pageWidth = it.width.coerceAtLeast(1) }
+                .draggable(
+                    state = swipeState,
+                    orientation = Orientation.Horizontal,
+                    enabled = !feed && !selecting && !dial,
+                    reverseDirection = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl,
+                    onDragStarted = { swipe = page.toFloat() },
+                    onDragStopped = { velocity ->
+                        if (!feed && !swipe.isNaN()) {
+                            when {
+                                velocity < -fling -> goTab(1)
+                                velocity > fling -> goTab(0)
+                            }
+                        }
+                        swipe = Float.NaN
+                    },
+                ),
             transitionSpec = {
                 if (reduce) EnterTransition.None togetherWith ExitTransition.None
                 else
@@ -423,12 +439,22 @@ fun HomeScreen() {
                         )
             },
             label = "space",
-        ) { inFeed ->
-        if (inFeed)
+        ) { p ->
+        if (p == 2)
             BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(hideDock)) {
                 com.tomato.miaoji.ui.screens.feed.FeedPages(feedTab, headerDp, maxWidth >= 600.dp, onTab = { goFeedTab(it) }, scroll = feedScroll)
             }
-        else
+        else {
+            val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+            // 下拉越过刷新阈值时震一次
+            LaunchedEffect(pull) {
+                snapshotFlow { pull.distanceFraction >= 1f }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { over ->
+                        if (over && !app.sync.state.value.running) buzz(Buzz.Threshold)
+                    }
+            }
             PullToRefreshBox(
                 isRefreshing = sync.running,
                 state = pull,
@@ -452,14 +478,7 @@ fun HomeScreen() {
                     val cell =
                         if (settings.grid) StaggeredGridCells.Adaptive(if (wide) 220.dp else 156.dp)
                         else StaggeredGridCells.Adaptive(if (wide) 420.dp else 600.dp)
-                    androidx.compose.foundation.pager.HorizontalPager(
-                        pager,
-                        Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 1,
-                        userScrollEnabled = !selecting && !dial,
-                        key = { it },
-                    ) { p ->
-                        // 翻页时离场页轻微缩小变淡，表达前后层级
+                    pageStates.SaveableStateProvider(p) {
                         val pageMod =
                             Modifier.fillMaxSize()
                                 .then(
@@ -468,20 +487,6 @@ fun HomeScreen() {
                                             .padding(bottom = Dim.fab + Space.l)
                                     else Modifier
                                 )
-                                .graphicsLayer {
-                                    val a =
-                                        kotlin.math
-                                            .abs(
-                                                (pager.currentPage - p) +
-                                                    pager.currentPageOffsetFraction
-                                            )
-                                            .coerceIn(0f, 1f)
-                                    alpha = 1f - 0.4f * a
-                                    val sc = 1f - 0.05f * a
-                                    scaleX = sc
-                                    scaleY = sc
-                                    clip = true
-                                }
                         if (p == 0)
                             CompositionLocalProvider(LocalRiseMemory provides homeRise) {
                                 LazyVerticalStaggeredGrid(
@@ -710,6 +715,7 @@ fun HomeScreen() {
                 }
             }
         }
+        }
 
         // 状态栏遮罩：内容滚到顶栏下方时渐显，避免文字与状态栏重叠
         val backdrop = com.tomato.miaoji.ui.kit.LocalBackdrop.current
@@ -735,7 +741,7 @@ fun HomeScreen() {
                         val status = statusInsets.getTop(this)
                         val shift =
                             if (feed) feedCollapsed()
-                            else collapsed(pager.currentPage)
+                            else collapsed(page)
                         val full = if (headerGlass > 0f) (headerPx - shift).toInt() else 0
                         val h = maxOf(status, (full * headerGlass).toInt()).coerceAtLeast(0)
                         val pl = m.measure(c.copy(minHeight = h, maxHeight = h))
@@ -761,12 +767,8 @@ fun HomeScreen() {
             Modifier.fillMaxWidth()
                 .onSizeChanged { headerPx = it.height }
                 .graphicsLayer {
-                    val f = pager.currentPageOffsetFraction
-                    val cur = pager.currentPage
-                    val next = (cur + if (f >= 0f) 1 else -1).coerceIn(0, 1)
-                    val shift =
-                        if (feed) feedCollapsed()
-                        else collapsed(cur) + (collapsed(next) - collapsed(cur)) * kotlin.math.abs(f)
+                    val shift = if (feed) feedCollapsed()
+                    else collapsed(0) + (collapsed(1) - collapsed(0)) * pagePosition.coerceIn(0f, 1f)
                     translationY = -shift
                     alpha = 1f - (shift / headerPx.coerceAtLeast(1)) * 0.9f
                 }
@@ -865,7 +867,7 @@ fun HomeScreen() {
                 if (feed) feedScroll.index() >= ToTopAfterFeed
                 else {
                     val i =
-                        if (pager.currentPage == 0) gridState.firstVisibleItemIndex
+                        if (page == 0) gridState.firstVisibleItemIndex
                         else todoState.firstVisibleItemIndex
                     i >= ToTopAfter
                 }
@@ -890,7 +892,7 @@ fun HomeScreen() {
                     buzz(Buzz.Tap)
                     scope.launch {
                         if (feed) feedScroll.toTop(reduce)
-                        else if (pager.currentPage == 0) {
+                        else if (page == 0) {
                             if (reduce) gridState.scrollToItem(0)
                             else gridState.animateScrollToItem(0)
                         } else {
@@ -996,15 +998,11 @@ fun HomeScreen() {
                     // 速拨展开时切换条淡出，给左侧标签让位
                     // 笔记、待办、喵见三段同一条轨道：切到喵见时指示块滑到第三段，工具栏本身不再换形，只有顶栏文案和图标换
                     Dock(
-                        pager,
+                        page,
+                        { pagePosition },
                         feed,
                         Modifier.coachTarget(coach, "dock").graphicsLayer { alpha = 1f - scrim },
-                        onTab = {
-                            if (feed) {
-                                feed = false
-                                scope.launch { pager.scrollToPage(it) }
-                            } else goTab(it)
-                        },
+                        onTab = ::goTab,
                         onFeed = {
                             buzz(Buzz.Segment)
                             selection = emptySet()
@@ -1831,11 +1829,11 @@ private fun SortMenu(
     )
 }
 
-// 分区切换：笔记、待办、喵见三段同一条轨道。指示块跟随翻页进度（喵见时滑到第三段）并朝移动方向拉伸，始终限制在轨道内；
-// 按住后左右拖动，三段都能拖过去：笔记与待办之间直接带动翻页，拖到第三段松手进入喵见，从喵见往回拖松手回到笔记或待办
+// 指示块按住时跟手，跨过各段中线就切换内容。松手吸附到最近一段。
 @Composable
 private fun Dock(
-    pager: androidx.compose.foundation.pager.PagerState,
+    page: Int,
+    pagePosition: () -> Float,
     feed: Boolean,
     modifier: Modifier,
     onTab: (Int) -> Unit,
@@ -1865,16 +1863,17 @@ private fun Dock(
             toFeed.snapTo(t)
         } else toFeed.animateTo(t, Motion.defaultSpatial())
     }
-    // 按住拖动时指示块直接跟手（单位：段，0 笔记、1 待办、2 喵见），内容随指示块实时切换：
-    // 笔记与待办之间直接带动翻页，越过待办与喵见之间的中线就把喵见显示出来，往回越过又换回待办；松手吸附到最近一段
-    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+    val currentPage by rememberUpdatedState(page)
+    val drag = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     val indicator = scheme.primary
-    fun pagePos() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-    fun restPos() = (pagePos() + (2f - pagePos()) * toFeed.value).coerceIn(0f, 2f)
+    fun restPos(): Float {
+        val from = pagePosition().coerceIn(0f, 1f)
+        return (from + (2f - from) * toFeed.value).coerceIn(0f, 2f)
+    }
     fun pos() = if (dragging) drag.value else restPos()
     fun tap(i: Int) {
-        buzz(if (feed || pager.targetPage != i) Buzz.Segment else Buzz.Tap)
+        buzz(if (feed || page != i) Buzz.Segment else Buzz.Tap)
         select(i)
     }
     Surface(
@@ -1885,28 +1884,30 @@ private fun Dock(
                     scaleX = s
                     scaleY = s
                 }
-                .pointerInput(pager) {
+                .pointerInput(span) {
                     var last = 0f
                     var cur = 0f
-                    fun follow(p: Float) {
-                        val showFeed = p > 1.5f
-                        if (showFeed && !inFeed) {
-                            settled.value = true
-                            openFeed()
-                        } else if (!showFeed && inFeed) {
-                            settled.value = true
-                            select(1)
-                        }
-                        if (!showFeed && !inFeed) {
-                            val target = p.coerceIn(0f, 1f)
-                            val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
-                            if (pageSize > 0) pager.dispatchRawDelta((target - pagePos()) * pageSize)
+                    var segment = 0
+                    fun follow(target: Int) {
+                        if (segment == target) return
+                        settled.value = (segment == 2 || target == 2)
+                        segment = target
+                        if (target == 2) openFeed() else select(target)
+                    }
+                    fun settle() {
+                        held = false
+                        scope.launch {
+                            drag.animateTo(segment.toFloat(), Motion.calmSpatial())
+                            settled.value = false
+                            toFeed.snapTo(if (segment == 2) 1f else 0f)
+                            dragging = false
                         }
                     }
                     detectHorizontalDragGestures(
                         onDragStart = {
                             held = true
-                            val p = restPos()
+                            segment = if (inFeed) 2 else currentPage
+                            val p = pos()
                             cur = p
                             scope.launch { drag.snapTo(p) }
                             dragging = true
@@ -1914,36 +1915,16 @@ private fun Dock(
                             buzz(Buzz.DragStart)
                         },
                         onDragEnd = {
-                            held = false
-                            val now = cur
-                            val t = kotlin.math.round(now).toInt().coerceIn(0, 2)
-                            val from = if (inFeed) 2 else pager.settledPage
-                            buzz(if (t != from) Buzz.Segment else Buzz.DragEnd)
-                            scope.launch {
-                                if (t < 2) launch { pager.animateScrollToPage(t, animationSpec = Motion.calmSpatial()) }
-                                drag.animateTo(t.toFloat(), Motion.calmSpatial())
-                                settled.value = false
-                                toFeed.snapTo(if (t == 2) 1f else 0f)
-                                dragging = false
-                            }
+                            buzz(Buzz.DragEnd)
+                            settle()
                         },
-                        onDragCancel = {
-                            held = false
-                            scope.launch {
-                                val t = kotlin.math.round(cur).toInt().coerceIn(0, 2)
-                                if (t < 2) launch { pager.animateScrollToPage(t, animationSpec = Motion.calmSpatial()) }
-                                drag.animateTo(t.toFloat(), Motion.calmSpatial())
-                                settled.value = false
-                                toFeed.snapTo(if (t == 2) 1f else 0f)
-                                dragging = false
-                            }
-                        },
+                        onDragCancel = { settle() },
                     ) { change, dx ->
                         change.consume()
                         val now = (cur + dx / span).coerceIn(0f, 2f)
                         cur = now
                         scope.launch { drag.snapTo(now) }
-                        follow(now)
+                        follow(kotlin.math.round(now).toInt())
                         // 越过两段之间的中线时轻轻一震
                         if (kotlin.math.round(last) != kotlin.math.round(now)) buzz(Buzz.DragPass)
                         last = now

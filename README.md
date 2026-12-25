@@ -6,7 +6,7 @@
 
 安卓上的 Markdown 笔记、待办与日记。
 
-[![版本](https://img.shields.io/badge/版本-1.1.1-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
+[![版本](https://img.shields.io/badge/版本-1.2.0-3b6ea8)](https://github.com/tomato-loan/Meow-Note/releases/latest)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2ea44f)](LICENSE)
 [![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?logo=android&logoColor=white)](#下载)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7f52ff?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
@@ -61,12 +61,12 @@
 
 | 方式 | 说明 |
 | --- | --- |
-| GitHub Release | [v1.1.1](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.1.1)，附 APK 与 SHA-256 校验文件 |
-| 仓库内安装包 | [`release/喵记-v1.1.1.apk`](release/喵记-v1.1.1.apk)（约 25 MB） |
+| GitHub Release | [v1.2.0](https://github.com/tomato-loan/Meow-Note/releases/tag/v1.2.0)，附 APK 与 SHA-256 校验文件 |
+| 仓库内安装包 | [`release/喵记-v1.2.0.apk`](release/喵记-v1.2.0.apk)（约 25 MB） |
 | 官网 | <https://note.tomato.loan>（之后的版本可在应用内直接更新） |
 
 - 系统要求：Android 7.0（API 24）及以上的手机和平板。
-- 包名 `com.tomato.miaoji`，versionName 1.1.1，versionCode 1003。
+- 包名 `com.tomato.miaoji`，versionName 1.2.0，versionCode 1005。
 - SHA-256：`74a61e82b7893080a2da5f341be8c8a56b59661f597c585858ffb38ac0c14151`
 - 签名证书 SHA-256：`81:00:DE:B0:04:86:5F:66:36:E7:0E:BC:07:4F:A9:D1:22:92:27:73:C6:0F:06:87:8F:7B:83:08:5E:E4:B0:C8`
 

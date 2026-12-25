@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f8f9fa">
 <meta name="color-scheme" content="light dark">
 <script>(function(){var d=document.documentElement;d.classList.add('js');var u=navigator.userAgent;if(!/Android|iPhone|iPad|iPod/i.test(u)&&!(navigator.maxTouchPoints>1&&/Mac/.test(u))&&!matchMedia('(pointer: coarse)').matches)d.classList.add('is-desktop');try{var p=localStorage.getItem('mj-theme')||'system';d.dataset.theme=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p}catch(e){}})()</script>
-<link rel="stylesheet" href="/assets/site.css?v=1.1.1-1223">
+<link rel="stylesheet" href="/assets/site.css?v=1.2.0-1223">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -34,7 +34,7 @@
   <div class="wrap">
     <a class="brand" href="#top" aria-label="喵记 首页"><picture><source type="image/avif" srcset="/assets/img/icon-128.avif"><img class="cookie" src="/assets/img/icon-128.webp" width="40" height="40" alt="" decoding="async"></picture><span>喵记</span></a>
     <nav class="nav" id="site-nav" aria-label="页面导航"><a href="#features">功能</a><a href="#looks">外观</a><a href="#opensource">开源</a><a href="#changelog">更新日志</a><a href="#faq">常见问题</a></nav>
-    <a class="btn btn--filled topbar-cta" href="/apk/%E5%96%B5%E8%AE%B0-1.1.1.apk" data-dl tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+    <a class="btn btn--filled topbar-cta" href="/apk/%E5%96%B5%E8%AE%B0-1.2.0.apk" data-dl tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
     <button class="icon-btn" id="theme-btn" type="button" aria-pressed="false" aria-label="深色模式"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
     <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="site-nav"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -48,7 +48,7 @@
       <div class="wrap">
         <h1 id="hero-title"><span class="ph" style="--i:0">安卓上的</span> <span class="ph" style="--i:1"><span class="accent">Markdown</span> 笔记、</span><span class="ph" style="--i:2">待办与日记</span></h1>
         <div class="hero-actions" style="--i:3">
-          <a class="btn btn--filled btn--l" id="hero-dl" href="/apk/%E5%96%B5%E8%AE%B0-1.1.1.apk" data-dl download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>下载 APK</a>
+          <a class="btn btn--filled btn--l" id="hero-dl" href="/apk/%E5%96%B5%E8%AE%B0-1.2.0.apk" data-dl download><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>下载 APK</a>
           <button class="btn btn--tonal btn--l qr-btn" type="button" data-dialog="qr-dialog"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg>扫码下载</button>
         </div>
         <p class="dl-note" data-ios-note hidden>喵记目前只有安卓版本，请在安卓设备上打开本页下载。</p>
@@ -185,7 +185,7 @@
 <footer class="footer">
   <div class="wrap">
     <div class="footer-brand"><picture><source type="image/avif" srcset="/assets/img/icon-128.avif"><img class="cookie" src="/assets/img/icon-128.webp" width="32" height="32" alt="" loading="lazy" decoding="async"></picture><span>© 2026 番茄酱诶</span></div>
-    <nav class="footer-links" aria-label="页脚导航"><a href="/apk/%E5%96%B5%E8%AE%B0-1.1.1.apk" data-dl>下载 APK</a><a href="/apk/%E5%96%B5%E8%AE%B0-1.1.1.apk.sha256">SHA-256 校验值</a><a href="https://github.com/tomato-loan/Meow-Note" target="_blank" rel="noopener">GitHub</a><a href="#changelog">更新日志</a><a href="#developer">联系开发者</a><a href="https://github.com/tomato-loan/Meow-Note/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可证</a></nav>
+    <nav class="footer-links" aria-label="页脚导航"><a href="/apk/%E5%96%B5%E8%AE%B0-1.2.0.apk" data-dl>下载 APK</a><a href="/apk/%E5%96%B5%E8%AE%B0-1.2.0.apk.sha256">SHA-256 校验值</a><a href="https://github.com/tomato-loan/Meow-Note" target="_blank" rel="noopener">GitHub</a><a href="#changelog">更新日志</a><a href="#developer">联系开发者</a><a href="https://github.com/tomato-loan/Meow-Note/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可证</a></nav>
   </div>
 </footer>
 <dialog class="dialog" id="qr-dialog" aria-labelledby="qr-title">
@@ -210,7 +210,7 @@
         <span class="dl-text"><span class="dl-name">网盘下载<span class="dl-badge">推荐</span></span><span class="dl-sub">夸克网盘</span><span class="sr-only">，在新标签页打开</span></span>
         <svg class="i dl-go" aria-hidden="true"><use href="#i-external"/></svg>
       </a></li>
-      <li><a class="dl-opt" id="dl-direct" href="/apk/%E5%96%B5%E8%AE%B0-1.1.1.apk" download data-close-after data-testid="download_direct">
+      <li><a class="dl-opt" id="dl-direct" href="/apk/%E5%96%B5%E8%AE%B0-1.2.0.apk" download data-close-after data-testid="download_direct">
         <span class="dl-ico"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></span>
         <span class="dl-text"><span class="dl-name">在线下载</span><span class="dl-sub" id="dl-direct-sub">官网安装包</span></span>
         <svg class="i dl-go" aria-hidden="true"><use href="#i-download"/></svg>
@@ -234,6 +234,6 @@
   </div>
 </dialog>
 <div class="snackbar" id="snackbar" role="status" aria-live="polite"></div>
-<script src="/assets/main.js?v=1.1.1-1219" defer></script>
+<script src="/assets/main.js?v=1.2.0-1219" defer></script>
 </body>
 </html>

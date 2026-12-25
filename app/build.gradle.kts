@@ -13,8 +13,8 @@ android {
         applicationId = "com.tomato.miaoji"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1004
-        versionName = "1.1.2"
+        versionCode = 1005
+        versionName = "1.2.0"
         buildConfigField("String", "SITE_BASE", "\"https://note.tomato.loan\"")
         // 仅本机联调：设置环境变量 MJ_TEST_API 时接口指向隔离的测试服务并允许明文；正式打包不设置，始终用线上地址
         val testApi = System.getenv("MJ_TEST_API")
