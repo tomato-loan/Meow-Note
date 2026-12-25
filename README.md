@@ -19,25 +19,38 @@
 
 ## 截图
 
-| 首页 | 编辑 | 阅读 | 格式工具 |
+| 首页 | 编辑 | 阅读 | 待办 |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home-light.png" width="200" alt="首页"> | <img src="docs/screenshots/editor-light.png" width="200" alt="编辑"> | <img src="docs/screenshots/reader-light.png" width="200" alt="阅读视图"> | <img src="docs/screenshots/panel-light.png" width="200" alt="格式工具"> |
-| **待办** | **写作统计** | **语音输入** | **自定义背景图** |
-| <img src="docs/screenshots/todo-light.png" width="200" alt="待办"> | <img src="docs/screenshots/stats-light.png" width="200" alt="写作统计"> | <img src="docs/screenshots/voice-light.png" width="200" alt="语音输入"> | <img src="docs/screenshots/wall-light.png" width="200" alt="自定义背景图"> |
+| <img src="docs/screenshots/home-light.webp" width="200" alt="首页"> | <img src="docs/screenshots/editor-light.webp" width="200" alt="编辑"> | <img src="docs/screenshots/reader-light.webp" width="200" alt="阅读"> | <img src="docs/screenshots/todo-light.webp" width="200" alt="待办"> |
+| **喵见** | **喵见日记** | **个人主页** | **消息** |
+| <img src="docs/screenshots/feed-light.webp" width="200" alt="喵见"> | <img src="docs/screenshots/post-light.webp" width="200" alt="喵见日记"> | <img src="docs/screenshots/profile-light.webp" width="200" alt="个人主页"> | <img src="docs/screenshots/msg-light.webp" width="200" alt="消息"> |
+| **分享** | **话题** | **评论** | **个人中心** |
+| <img src="docs/screenshots/share-light.webp" width="200" alt="分享"> | <img src="docs/screenshots/topics-light.webp" width="200" alt="话题"> | <img src="docs/screenshots/comments-light.webp" width="200" alt="评论"> | <img src="docs/screenshots/me-light.webp" width="200" alt="个人中心"> |
+| **格式工具** | **写作统计** | **语音输入** | **自定义背景图** |
+| <img src="docs/screenshots/panel-light.png" width="200" alt="格式工具"> | <img src="docs/screenshots/stats-light.png" width="200" alt="写作统计"> | <img src="docs/screenshots/voice-light.png" width="200" alt="语音输入"> | <img src="docs/screenshots/wall-light.png" width="200" alt="自定义背景图"> |
 
 <details>
 <summary>深色模式截图</summary>
 
-| 首页 | 编辑 | 阅读 | 格式工具 |
+| 首页 | 编辑 | 阅读 | 待办 |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home-dark.png" width="200" alt="首页（深色）"> | <img src="docs/screenshots/editor-dark.png" width="200" alt="编辑（深色）"> | <img src="docs/screenshots/reader-dark.png" width="200" alt="阅读视图（深色）"> | <img src="docs/screenshots/panel-dark.png" width="200" alt="格式工具（深色）"> |
-| **待办** | **写作统计** | **语音输入** | **自定义背景图** |
-| <img src="docs/screenshots/todo-dark.png" width="200" alt="待办（深色）"> | <img src="docs/screenshots/stats-dark.png" width="200" alt="写作统计（深色）"> | <img src="docs/screenshots/voice-dark.png" width="200" alt="语音输入（深色）"> | <img src="docs/screenshots/wall-dark.png" width="200" alt="自定义背景图（深色）"> |
+| <img src="docs/screenshots/home-dark.webp" width="200" alt="首页（深色）"> | <img src="docs/screenshots/editor-dark.webp" width="200" alt="编辑（深色）"> | <img src="docs/screenshots/reader-dark.webp" width="200" alt="阅读（深色）"> | <img src="docs/screenshots/todo-dark.webp" width="200" alt="待办（深色）"> |
+| **喵见** | **喵见日记** | **个人主页** | **消息** |
+| <img src="docs/screenshots/feed-dark.webp" width="200" alt="喵见（深色）"> | <img src="docs/screenshots/post-dark.webp" width="200" alt="喵见日记（深色）"> | <img src="docs/screenshots/profile-dark.webp" width="200" alt="个人主页（深色）"> | <img src="docs/screenshots/msg-dark.webp" width="200" alt="消息（深色）"> |
+| **分享** | **话题** | **评论** | **个人中心** |
+| <img src="docs/screenshots/share-dark.webp" width="200" alt="分享（深色）"> | <img src="docs/screenshots/topics-dark.webp" width="200" alt="话题（深色）"> | <img src="docs/screenshots/comments-dark.webp" width="200" alt="评论（深色）"> | <img src="docs/screenshots/me-dark.webp" width="200" alt="个人中心（深色）"> |
+| **格式工具** | **写作统计** | **语音输入** | **自定义背景图** |
+| <img src="docs/screenshots/panel-dark.png" width="200" alt="格式工具（深色）"> | <img src="docs/screenshots/stats-dark.png" width="200" alt="写作统计（深色）"> | <img src="docs/screenshots/voice-dark.png" width="200" alt="语音输入（深色）"> | <img src="docs/screenshots/wall-dark.png" width="200" alt="自定义背景图（深色）"> |
 
 </details>
 
 ## 功能
 
+- **喵见社区**：把日记分享到喵见，选话题、设置是否允许评论，发布后可更新或撤下。首页分最新、关注、话题三栏，可搜索喵友和话题，查看个人主页、关注与粉丝。
+- **点赞、收藏与评论**：喵见日记支持点赞、收藏、评论和回复，评论可带图片；消息页集中查看评论、赞和收藏、新关注。
+- **个人主页**：头图、头像、简介，日记与收藏一页看全；大字号下统计排版自动调整。
+- **笔记分享**：一键生成排版分享页或纯文本直链，可设访问密码和有效期，支持批量分享、修改和撤销；分享页带目录、阅读进度、代码复制和看图。
+- **我的分享**：集中管理所有链接，查看分享方式、有效期、访问密码和浏览次数，可批量修改或撤销。
 - **Markdown 编辑**：语法实时高亮，标题、清单、表格、代码与标注块即写即见。
 - **阅读视图**：编辑与阅读一键切换，代码、列表和引用按排版呈现，笔记里夹带的 HTML 也能正常显示。
 - **命令面板与格式工具**：行首输入 `/` 唤出命令面板，支持拼音首字母检索；格式面板收纳 30 多个工具。

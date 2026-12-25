@@ -137,7 +137,7 @@
   }
 
   /* ---------- 进场动效：进入视口时上移淡入，每块只播放一次 ---------- */
-  const reveals = $$('.section-head, .show, .duo, .feats > li, .oss, .grid-cells, .log > :last-child, .faq, .dev');
+  const reveals = $$('.section-head, .show, .duo, .feats > li, .oss, .grid-cells, .log > :last-child, .faq, .dev, .fact, .mj-head, .mj-points > li, .rail-item, .tile, .footer-cta');
   const term = $('#term');
   if ('IntersectionObserver' in window && !reduced()) {
     reveals.forEach(n => n.classList.add('reveal'));
