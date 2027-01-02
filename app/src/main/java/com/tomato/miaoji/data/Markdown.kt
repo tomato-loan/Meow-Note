@@ -338,17 +338,13 @@ object Markdown {
 
     fun readMinutes(words: Int) = (words / 400).coerceAtLeast(1)
 
-    // 切换第 line 行的任务勾选状态
+    // 切换第 line 行的任务勾选状态：只改列表项行首的复选框，正文里的 [ ] / [x] 保持原样
     fun toggleTask(src: String, line: Int): String {
         val lines = src.split('\n').toMutableList()
         val l = lines.getOrNull(line) ?: return src
-        lines[line] =
-            when {
-                l.contains("[ ]") -> l.replaceFirst("[ ]", "[x]")
-                l.contains("[x]") -> l.replaceFirst("[x]", "[ ]")
-                l.contains("[X]") -> l.replaceFirst("[X]", "[ ]")
-                else -> l
-            }
+        val box = item.matchEntire(l)?.groups?.get(3) ?: return src
+        val at = box.range.first + 1
+        lines[line] = l.substring(0, at) + (if (l[at] == ' ') "x" else " ") + l.substring(at + 1)
         return lines.joinToString("\n")
     }
 }
